@@ -482,7 +482,7 @@ export const BudgetPage: React.FC = () => {
         }}
         sx={{
           position: 'fixed',
-          bottom: 'calc(88px + env(safe-area-inset-bottom))',
+          bottom: 'calc(92px + env(safe-area-inset-bottom))',
           right: 20,
           zIndex: theme.zIndex.speedDial,
         }}
@@ -517,7 +517,7 @@ export const BudgetPage: React.FC = () => {
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: 'calc(88px + env(safe-area-inset-bottom))' }}
+        sx={{ bottom: 'calc(92px + env(safe-area-inset-bottom))' }}
       />
     </Box>
   );

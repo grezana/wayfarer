@@ -14,11 +14,14 @@ import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import DirectionsIcon from '@mui/icons-material/Directions';
 import FormatListNumberedIcon from '@mui/icons-material/FormatListNumbered';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
-import type { Place } from '../../db';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
+import type { Expense, Place } from '../../db';
+import { formatCurrency } from '../trips/tripCovers';
 import { getCategoryMeta, getDateForTripDay } from './placeCategories';
 
 interface PlaceDetailSheetProps {
   place: Place | null;
+  linkedExpense?: Expense;
   stopIndex: number;
   tripStartDate: string;
   onClose: () => void;
@@ -27,6 +30,7 @@ interface PlaceDetailSheetProps {
 
 export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
   place,
+  linkedExpense,
   stopIndex,
   tripStartDate,
   onClose,
@@ -126,6 +130,16 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                     sx={{ height: 24, fontSize: '0.72rem', fontWeight: 600 }}
                   />
                 )}
+                {linkedExpense && linkedExpense.amount > 0 && (
+                  <Chip
+                    size="small"
+                    icon={<PaymentsOutlinedIcon sx={{ fontSize: 14 }} />}
+                    label={formatCurrency(linkedExpense.amount, linkedExpense.currency)}
+                    variant="outlined"
+                    color="primary"
+                    sx={{ height: 24, fontSize: '0.72rem', fontWeight: 600 }}
+                  />
+                )}
               </Stack>
 
               <Typography variant="h6" fontWeight={700} sx={{ lineHeight: 1.25 }}>
@@ -137,6 +151,44 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
               <CloseIcon fontSize="small" />
             </IconButton>
           </Box>
+
+          {place.lodgingDetails && (
+            <Box
+              sx={{
+                mt: 2,
+                display: 'grid',
+                gridTemplateColumns: 'repeat(2, 1fr)',
+                gap: 1,
+              }}
+            >
+              <Box sx={{ p: 1.25, borderRadius: 2.5, bgcolor: 'background.paper' }}>
+                <Typography variant="caption" color="text.secondary" fontWeight={700} display="block">
+                  CHECK-IN
+                </Typography>
+                <Typography variant="body2" fontWeight={700}>
+                  {place.lodgingDetails.checkInDate || '—'}
+                </Typography>
+                {place.lodgingDetails.checkInTime && (
+                  <Typography variant="caption" color="text.secondary">
+                    {place.lodgingDetails.checkInTime}
+                  </Typography>
+                )}
+              </Box>
+              <Box sx={{ p: 1.25, borderRadius: 2.5, bgcolor: 'background.paper' }}>
+                <Typography variant="caption" color="text.secondary" fontWeight={700} display="block">
+                  CHECK-OUT
+                </Typography>
+                <Typography variant="body2" fontWeight={700}>
+                  {place.lodgingDetails.checkOutDate || '—'}
+                </Typography>
+                {place.lodgingDetails.checkOutTime && (
+                  <Typography variant="caption" color="text.secondary">
+                    {place.lodgingDetails.checkOutTime}
+                  </Typography>
+                )}
+              </Box>
+            </Box>
+          )}
 
           {place.notes && (
             <Box

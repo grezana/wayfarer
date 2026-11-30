@@ -122,6 +122,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
     >
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         <DialogTitle
+          component="div"
           sx={{
             display: 'flex',
             alignItems: 'center',
@@ -130,7 +131,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
             pb: 1.5,
           }}
         >
-          <Typography variant="h6" fontWeight={700}>
+          <Typography variant="h6" component="h2" fontWeight={700}>
             {initialTrip ? 'Edit Trip' : 'Plan a New Trip'}
           </Typography>
           <IconButton onClick={onClose} edge="end" aria-label="Close dialog">

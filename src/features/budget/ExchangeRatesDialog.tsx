@@ -114,6 +114,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     >
       <form onSubmit={handleSave}>
         <DialogTitle
+          component="div"
           sx={{
             display: 'flex',
             alignItems: 'center',
@@ -122,7 +123,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
           }}
         >
           <Box>
-            <Typography variant="h6" fontWeight={700}>
+            <Typography variant="h6" component="h2" fontWeight={700}>
               Exchange Rates
             </Typography>
             <Typography variant="caption" color="text.secondary">

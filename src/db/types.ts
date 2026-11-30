@@ -2,6 +2,7 @@ export type PlaceCategory =
   | 'sightseeing'
   | 'food'
   | 'lodging'
+  | 'flights'
   | 'transit'
   | 'activity'
   | 'shopping'
@@ -42,6 +43,34 @@ export interface Trip {
   updatedAt: number;
 }
 
+export interface FlightDetails {
+  airline: string;
+  flightNumber: string;
+  from: string;
+  to: string;
+  departureTime: string;
+  arrivalTime: string;
+  direction?: 'departure' | 'arrival' | 'connecting';
+  pnr?: string;
+  bookingCode?: string;
+  terminal?: string;
+  gate?: string;
+}
+
+export interface LodgingDetails {
+  hotelName: string;
+  checkInDate: string;
+  checkInTime: string;
+  checkOutDate: string;
+  checkOutTime: string;
+}
+
+export interface TransitDetails {
+  from: string;
+  to: string;
+  mode?: string;
+}
+
 export interface Place {
   id?: number;
   tripId: number;
@@ -53,6 +82,9 @@ export interface Place {
   notes?: string;
   time?: string;
   category: PlaceCategory;
+  flightDetails?: FlightDetails;
+  lodgingDetails?: LodgingDetails;
+  transitDetails?: TransitDetails;
 }
 
 export interface Expense {

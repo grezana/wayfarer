@@ -32,6 +32,7 @@ import {
   usePlaces,
   useTrip,
   useTrips,
+  type Expense,
   type NewPlace,
   type Place,
 } from '../../db';
@@ -40,9 +41,16 @@ import {
   getTripDurationDays,
   resolveCoverStyle,
 } from '../trips/tripCovers';
-import { getDateForTripDay } from './placeCategories';
+import {
+  getDateForTripDay,
+  getISODateForTripDay,
+  mapPlaceCategoryToExpenseCategory,
+} from './placeCategories';
 import { ItineraryStopCard } from './ItineraryStopCard';
-import { PlaceFormDialog } from './PlaceFormDialog';
+import { FlightCard } from './FlightCard';
+import { LodgingCard } from './LodgingCard';
+import { TransitCard } from './TransitCard';
+import { PlaceFormDialog, type PlaceExpenseInput } from './PlaceFormDialog';
 import { TripSummaryCard } from './TripSummaryCard';
 import { TripChecklistSection } from './TripChecklistSection';
 import { TripNotesDocsSection } from './TripNotesDocsSection';
@@ -65,7 +73,12 @@ export const TripDetailPage: React.FC = () => {
     deletePlace,
     reorderPlaces,
   } = usePlaces(numericTripId);
-  const { expenses } = useExpenses(numericTripId);
+  const {
+    expenses,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+  } = useExpenses(numericTripId);
   const { items: checklistItems } = useChecklist(numericTripId);
 
   const [section, setSection] = useState<TripSection>('itinerary');
@@ -93,6 +106,39 @@ export const TripDetailPage: React.FC = () => {
     [places, activeDay]
   );
 
+  const dayFlights = useMemo(
+    () => dayPlaces.filter((p) => p.category === 'flights'),
+    [dayPlaces]
+  );
+  const dayLodging = useMemo(
+    () => dayPlaces.filter((p) => p.category === 'lodging'),
+    [dayPlaces]
+  );
+  const dayTransit = useMemo(
+    () => dayPlaces.filter((p) => p.category === 'transit'),
+    [dayPlaces]
+  );
+  const dayStops = useMemo(
+    () =>
+      dayPlaces.filter(
+        (p) =>
+          p.category !== 'flights' &&
+          p.category !== 'lodging' &&
+          p.category !== 'transit'
+      ),
+    [dayPlaces]
+  );
+
+  const expenseByPlaceId = useMemo(() => {
+    const map = new Map<number, Expense>();
+    expenses.forEach((exp) => {
+      if (exp.placeId !== undefined) {
+        map.set(exp.placeId, exp);
+      }
+    });
+    return map;
+  }, [expenses]);
+
   const handleOpenAdd = () => {
     setEditingPlace(null);
     setDialogOpen(true);
@@ -103,14 +149,52 @@ export const TripDetailPage: React.FC = () => {
     setDialogOpen(true);
   };
 
-  const handleSavePlace = async (data: NewPlace, existingId?: number) => {
+  const handleSavePlace = async (
+    data: NewPlace,
+    existingId?: number,
+    expenseInput?: PlaceExpenseInput | null
+  ) => {
+    let savedPlaceId: number;
     if (existingId !== undefined) {
       await updatePlace(existingId, data);
+      savedPlaceId = existingId;
       setToastMessage(`Updated "${data.name}"`);
     } else {
-      await addPlace(data);
+      savedPlaceId = await addPlace(data);
       setToastMessage(`Added "${data.name}"`);
     }
+
+    if (trip) {
+      const existingExpense = expenseByPlaceId.get(savedPlaceId);
+      const expenseDate = getISODateForTripDay(trip.startDate, data.day);
+      const expenseCategory = mapPlaceCategoryToExpenseCategory(data.category);
+
+      if (expenseInput && expenseInput.amount > 0) {
+        if (existingExpense?.id !== undefined) {
+          await updateExpense(existingExpense.id, {
+            amount: expenseInput.amount,
+            currency: expenseInput.currency,
+            category: expenseCategory,
+            date: expenseDate,
+            note: data.name,
+            placeId: savedPlaceId,
+          });
+        } else {
+          await addExpense({
+            tripId: data.tripId,
+            amount: expenseInput.amount,
+            currency: expenseInput.currency,
+            category: expenseCategory,
+            date: expenseDate,
+            note: data.name,
+            placeId: savedPlaceId,
+          });
+        }
+      } else if (existingExpense?.id !== undefined) {
+        await deleteExpense(existingExpense.id);
+      }
+    }
+
     setSelectedDay(data.day);
   };
 
@@ -121,6 +205,14 @@ export const TripDetailPage: React.FC = () => {
       day: targetDay,
       order: targetDayCount,
     });
+
+    const linkedExpense = expenseByPlaceId.get(place.id);
+    if (trip && linkedExpense?.id !== undefined) {
+      await updateExpense(linkedExpense.id, {
+        date: getISODateForTripDay(trip.startDate, targetDay),
+      });
+    }
+
     setToastMessage(
       targetDay === 0
         ? `Moved "${place.name}" to Saved Ideas`
@@ -394,9 +486,9 @@ export const TripDetailPage: React.FC = () => {
                 ? 'SAVED IDEAS'
                 : `DAY ${activeDay} · ${getDateForTripDay(trip.startDate, activeDay).toUpperCase()}`}
             </Typography>
-            {dayPlaces.length > 1 && (
+            {dayStops.length > 1 && (
               <Typography variant="caption" color="text.secondary">
-                Drag cards to reorder
+                Drag stops to reorder
               </Typography>
             )}
           </Box>
@@ -425,7 +517,7 @@ export const TripDetailPage: React.FC = () => {
                   {activeDay === 0 ? 'No saved ideas yet' : `Nothing planned for Day ${activeDay}`}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 270 }}>
-                  Search restaurants, landmarks, or hotels to build out your route.
+                  Add flights, lodging, transit, restaurants, or landmarks to build out your route.
                 </Typography>
                 <Button
                   variant="outlined"
@@ -438,43 +530,164 @@ export const TripDetailPage: React.FC = () => {
               </CardContent>
             </Card>
           ) : (
-            <Stack spacing={1.5}>
-              {dayPlaces.map((place, index) => (
-                <ItineraryStopCard
-                  key={place.id}
-                  place={place}
-                  index={index}
-                  totalDays={totalDays}
-                  tripStartDate={trip.startDate}
-                  isDragging={draggedPlaceId === place.id}
-                  isDropTarget={dropTargetPlaceId === place.id}
-                  onDragStart={() => {
-                    if (place.id !== undefined) setDraggedPlaceId(place.id);
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (place.id !== undefined && place.id !== draggedPlaceId) {
-                      setDropTargetPlaceId(place.id);
-                    }
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    handleDropOnCard(place);
-                  }}
-                  onDragEnd={() => {
-                    setDraggedPlaceId(null);
-                    setDropTargetPlaceId(null);
-                  }}
-                  onEdit={handleOpenEdit}
-                  onMoveToDay={handleMoveToDay}
-                  onDelete={async (p) => {
-                    if (p.id !== undefined) {
-                      await deletePlace(p.id);
-                      setToastMessage(`Removed "${p.name}"`);
-                    }
-                  }}
-                />
-              ))}
+            <Stack spacing={2.5}>
+              {dayFlights.length > 0 && (
+                <Box>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    fontWeight={700}
+                    sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                  >
+                    FLIGHTS
+                  </Typography>
+                  <Stack spacing={1.5}>
+                    {dayFlights.map((place) => (
+                      <FlightCard
+                        key={place.id}
+                        place={place}
+                        linkedExpense={
+                          place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
+                        }
+                        totalDays={totalDays}
+                        tripStartDate={trip.startDate}
+                        onEdit={handleOpenEdit}
+                        onMoveToDay={handleMoveToDay}
+                        onDelete={async (p) => {
+                          if (p.id !== undefined) {
+                            await deletePlace(p.id);
+                            setToastMessage(`Removed "${p.name}"`);
+                          }
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              )}
+
+              {dayLodging.length > 0 && (
+                <Box>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    fontWeight={700}
+                    sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                  >
+                    LODGING
+                  </Typography>
+                  <Stack spacing={1.5}>
+                    {dayLodging.map((place) => (
+                      <LodgingCard
+                        key={place.id}
+                        place={place}
+                        linkedExpense={
+                          place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
+                        }
+                        totalDays={totalDays}
+                        tripStartDate={trip.startDate}
+                        onEdit={handleOpenEdit}
+                        onMoveToDay={handleMoveToDay}
+                        onDelete={async (p) => {
+                          if (p.id !== undefined) {
+                            await deletePlace(p.id);
+                            setToastMessage(`Removed "${p.name}"`);
+                          }
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              )}
+
+              {dayTransit.length > 0 && (
+                <Box>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    fontWeight={700}
+                    sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                  >
+                    TRANSIT
+                  </Typography>
+                  <Stack spacing={1.5}>
+                    {dayTransit.map((place) => (
+                      <TransitCard
+                        key={place.id}
+                        place={place}
+                        linkedExpense={
+                          place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
+                        }
+                        totalDays={totalDays}
+                        tripStartDate={trip.startDate}
+                        onEdit={handleOpenEdit}
+                        onMoveToDay={handleMoveToDay}
+                        onDelete={async (p) => {
+                          if (p.id !== undefined) {
+                            await deletePlace(p.id);
+                            setToastMessage(`Removed "${p.name}"`);
+                          }
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              )}
+
+              {dayStops.length > 0 && (
+                <Box>
+                  {(dayFlights.length > 0 || dayLodging.length > 0 || dayTransit.length > 0) && (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      fontWeight={700}
+                      sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                    >
+                      PLACES &amp; ACTIVITIES
+                    </Typography>
+                  )}
+                  <Stack spacing={1.5}>
+                    {dayStops.map((place, index) => (
+                      <ItineraryStopCard
+                        key={place.id}
+                        place={place}
+                        linkedExpense={
+                          place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
+                        }
+                        index={index}
+                        totalDays={totalDays}
+                        tripStartDate={trip.startDate}
+                        isDragging={draggedPlaceId === place.id}
+                        isDropTarget={dropTargetPlaceId === place.id}
+                        onDragStart={() => {
+                          if (place.id !== undefined) setDraggedPlaceId(place.id);
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          if (place.id !== undefined && place.id !== draggedPlaceId) {
+                            setDropTargetPlaceId(place.id);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          handleDropOnCard(place);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedPlaceId(null);
+                          setDropTargetPlaceId(null);
+                        }}
+                        onEdit={handleOpenEdit}
+                        onMoveToDay={handleMoveToDay}
+                        onDelete={async (p) => {
+                          if (p.id !== undefined) {
+                            await deletePlace(p.id);
+                            setToastMessage(`Removed "${p.name}"`);
+                          }
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              )}
             </Stack>
           )}
 
@@ -484,7 +697,7 @@ export const TripDetailPage: React.FC = () => {
             onClick={handleOpenAdd}
             sx={{
               position: 'fixed',
-              bottom: 'calc(88px + env(safe-area-inset-bottom))',
+              bottom: 'calc(92px + env(safe-area-inset-bottom))',
               right: 20,
               zIndex: theme.zIndex.speedDial,
             }}
@@ -509,10 +722,17 @@ export const TripDetailPage: React.FC = () => {
         open={dialogOpen}
         tripId={numericTripId}
         tripStartDate={trip.startDate}
+        tripCurrency={trip.currency}
+        tripExchangeRates={trip.exchangeRates}
         totalDays={totalDays}
         defaultDay={activeDay}
         nextOrder={dayPlaces.length}
         initialPlace={editingPlace}
+        initialExpense={
+          editingPlace?.id !== undefined
+            ? expenseByPlaceId.get(editingPlace.id)
+            : undefined
+        }
         destinationHint={trip.destination}
         onClose={() => setDialogOpen(false)}
         onSave={handleSavePlace}
@@ -523,7 +743,7 @@ export const TripDetailPage: React.FC = () => {
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: 'calc(88px + env(safe-area-inset-bottom))' }}
+        sx={{ bottom: 'calc(92px + env(safe-area-inset-bottom))' }}
       />
     </Box>
   );

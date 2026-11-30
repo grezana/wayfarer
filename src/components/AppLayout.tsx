@@ -86,15 +86,15 @@ export const AppLayout: React.FC = () => {
         position="sticky"
         elevation={0}
         sx={{
-          bgcolor: alpha(theme.palette.background.default, 0.8),
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
+          bgcolor: alpha(theme.palette.background.default, 0.78),
+          backdropFilter: 'blur(18px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(18px) saturate(160%)',
           borderBottom: `1px solid ${theme.palette.divider}`,
           color: 'text.primary',
           pt: 'env(safe-area-inset-top)',
         }}
       >
-        <Toolbar sx={{ minHeight: 60, justifyContent: 'space-between' }}>
+        <Toolbar sx={{ minHeight: 56, justifyContent: 'space-between' }}>
           <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
             {activeTitle === 'Trips' ? 'Wayfarer' : activeTitle}
           </Typography>
@@ -131,7 +131,7 @@ export const AppLayout: React.FC = () => {
         sx={{
           flex: 1,
           pt: 2,
-          pb: 'calc(88px + env(safe-area-inset-bottom))',
+          pb: 'calc(100px + env(safe-area-inset-bottom))',
           px: 2,
           display: 'flex',
           flexDirection: 'column',
@@ -140,33 +140,63 @@ export const AppLayout: React.FC = () => {
         <Outlet />
       </Container>
 
-      <Paper
+      <Box
+        component="nav"
+        aria-label="Primary navigation"
         sx={{
           position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
+          bottom: 'calc(14px + env(safe-area-inset-bottom))',
+          left: 16,
+          right: 16,
           zIndex: theme.zIndex.appBar,
-          pb: 'env(safe-area-inset-bottom)',
-          bgcolor: 'transparent',
+          pointerEvents: 'none',
+          display: 'flex',
+          justifyContent: 'center',
         }}
       >
-        <BottomNavigation
-          showLabels
-          value={currentTab === -1 ? 0 : currentTab}
-          onChange={(_, newValue: number) => {
-            navigate(NAV_ITEMS[newValue].path);
+        <Paper
+          elevation={0}
+          sx={{
+            pointerEvents: 'auto',
+            width: '100%',
+            maxWidth: 440,
+            borderRadius: 9999,
+            overflow: 'hidden',
+            px: 0.75,
+            bgcolor:
+              theme.palette.mode === 'light'
+                ? alpha(theme.palette.background.paper, 0.72)
+                : alpha(theme.palette.background.paper, 0.66),
+            backdropFilter: 'blur(24px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+            border: `1px solid ${
+              theme.palette.mode === 'light'
+                ? 'rgba(255, 255, 255, 0.75)'
+                : 'rgba(255, 255, 255, 0.14)'
+            }`,
+            boxShadow:
+              theme.palette.mode === 'light'
+                ? '0 10px 32px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8)'
+                : '0 14px 36px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08)',
           }}
         >
-          {NAV_ITEMS.map((item) => (
-            <BottomNavigationAction
-              key={item.path}
-              label={item.label}
-              icon={item.icon}
-            />
-          ))}
-        </BottomNavigation>
-      </Paper>
+          <BottomNavigation
+            showLabels
+            value={currentTab === -1 ? 0 : currentTab}
+            onChange={(_, newValue: number) => {
+              navigate(NAV_ITEMS[newValue].path);
+            }}
+          >
+            {NAV_ITEMS.map((item) => (
+              <BottomNavigationAction
+                key={item.path}
+                label={item.label}
+                icon={item.icon}
+              />
+            ))}
+          </BottomNavigation>
+        </Paper>
+      </Box>
 
       <IosInstallHelpDialog
         open={iosGuideOpen}

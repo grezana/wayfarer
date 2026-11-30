@@ -88,6 +88,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
           category,
           date,
           note: note.trim(),
+          placeId: initialExpense?.placeId,
         },
         initialExpense?.id
       );

@@ -1,7 +1,11 @@
 import React, { Suspense, lazy, useMemo } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Box, CircularProgress, CssBaseline, ThemeProvider, useMediaQuery } from '@mui/material';
+import { Box, CircularProgress, CssBaseline, ThemeProvider } from '@mui/material';
 import { getAppTheme } from './theme/theme';
+import {
+  ThemePreferenceProvider,
+  useThemePreference,
+} from './theme/ThemePreferenceContext';
 import { AppLayout } from './components/AppLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 
@@ -31,12 +35,12 @@ const RouteFallback: React.FC = () => (
   </Box>
 );
 
-export const App: React.FC = () => {
-  const prefersDarkMode = useMediaQuery('(prefers-color-scheme: dark)');
+const ThemedAppContent: React.FC = () => {
+  const { resolvedMode, materialThemeId } = useThemePreference();
 
   const theme = useMemo(
-    () => getAppTheme(prefersDarkMode ? 'dark' : 'light'),
-    [prefersDarkMode]
+    () => getAppTheme(resolvedMode, materialThemeId),
+    [resolvedMode, materialThemeId]
   );
 
   return (
@@ -61,5 +65,11 @@ export const App: React.FC = () => {
     </ThemeProvider>
   );
 };
+
+export const App: React.FC = () => (
+  <ThemePreferenceProvider>
+    <ThemedAppContent />
+  </ThemePreferenceProvider>
+);
 
 export default App;

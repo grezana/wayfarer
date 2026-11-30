@@ -15,7 +15,11 @@ import {
   Snackbar,
   Stack,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
+  alpha,
+  useTheme,
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
@@ -23,8 +27,18 @@ import TableChartIcon from '@mui/icons-material/TableChart';
 import StorageIcon from '@mui/icons-material/Storage';
 import InstallMobileIcon from '@mui/icons-material/InstallMobile';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
+import LightModeIcon from '@mui/icons-material/LightMode';
+import DarkModeIcon from '@mui/icons-material/DarkMode';
+import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightness';
+import CheckIcon from '@mui/icons-material/Check';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, useTrips } from '../../db';
+import {
+  MATERIAL_YOU_THEMES,
+  type ThemeModePreference,
+} from '../../theme/theme';
+import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import {
   IosInstallHelpDialog,
   usePwaInstall,
@@ -36,6 +50,14 @@ import {
 } from './dataTransfer';
 
 export const SettingsPage: React.FC = () => {
+  const theme = useTheme();
+  const {
+    themeMode,
+    setThemeMode,
+    materialThemeId,
+    setMaterialThemeId,
+    resolvedMode,
+  } = useThemePreference();
   const { trips } = useTrips();
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
 
@@ -119,6 +141,188 @@ export const SettingsPage: React.FC = () => {
           {errorMessage}
         </Alert>
       )}
+
+      <Card>
+        <CardContent sx={{ p: 2.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+            <PaletteOutlinedIcon color="primary" />
+            <Typography variant="subtitle1" fontWeight={700}>
+              Appearance &amp; Material You
+            </Typography>
+          </Box>
+
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            fontWeight={700}
+            sx={{ display: 'block', mb: 1 }}
+          >
+            COLOR MODE
+          </Typography>
+
+          <ToggleButtonGroup
+            value={themeMode}
+            exclusive
+            fullWidth
+            onChange={(_, next: ThemeModePreference | null) => {
+              if (next) setThemeMode(next);
+            }}
+            aria-label="Color mode"
+            sx={{
+              bgcolor: 'background.default',
+              p: 0.5,
+              borderRadius: 999,
+              border: 1,
+              borderColor: 'divider',
+              '& .MuiToggleButton-root': {
+                border: 'none',
+                borderRadius: '999px !important',
+                py: 0.85,
+                textTransform: 'none',
+                fontWeight: 600,
+                fontSize: '0.82rem',
+                gap: 0.75,
+                '&.Mui-selected': {
+                  bgcolor: 'primary.main',
+                  color: 'primary.contrastText',
+                  '&:hover': {
+                    bgcolor: 'primary.main',
+                  },
+                },
+              },
+            }}
+          >
+            <ToggleButton value="system" aria-label="Auto by system">
+              <SettingsBrightnessIcon fontSize="small" />
+              Auto
+            </ToggleButton>
+            <ToggleButton value="light" aria-label="Light mode">
+              <LightModeIcon fontSize="small" />
+              Light
+            </ToggleButton>
+            <ToggleButton value="dark" aria-label="Dark mode">
+              <DarkModeIcon fontSize="small" />
+              Dark
+            </ToggleButton>
+          </ToggleButtonGroup>
+
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.9, mb: 2.25 }}>
+            {themeMode === 'system'
+              ? `Following device setting (currently ${resolvedMode === 'dark' ? 'Dark' : 'Light'})`
+              : `${resolvedMode === 'dark' ? 'Dark' : 'Light'} mode active`}
+          </Typography>
+
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            fontWeight={700}
+            sx={{ display: 'block', mb: 1.25 }}
+          >
+            MATERIAL YOU PALETTE
+          </Typography>
+
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: 1.25,
+            }}
+          >
+            {MATERIAL_YOU_THEMES.map((preset) => {
+              const selected = materialThemeId === preset.id;
+              const modeTokens = resolvedMode === 'dark' ? preset.dark : preset.light;
+              return (
+                <Box
+                  key={preset.id}
+                  component="button"
+                  type="button"
+                  onClick={() => setMaterialThemeId(preset.id)}
+                  aria-pressed={selected}
+                  sx={{
+                    appearance: 'none',
+                    font: 'inherit',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 0.9,
+                    p: 1.25,
+                    minHeight: 44,
+                    borderRadius: 3.5,
+                    bgcolor: selected
+                      ? alpha(theme.palette.primary.main, 0.12)
+                      : 'background.default',
+                    border: '1.5px solid',
+                    borderColor: selected ? 'primary.main' : 'divider',
+                    transition: 'transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease',
+                    '&:active': { transform: 'scale(0.97)' },
+                    '&:focus-visible': {
+                      outline: `2px solid ${theme.palette.primary.main}`,
+                      outlineOffset: 2,
+                    },
+                  }}
+                >
+                  <Box
+                    sx={{
+                      position: 'relative',
+                      width: 44,
+                      height: 44,
+                      borderRadius: '50%',
+                      overflow: 'hidden',
+                      border: `2px solid ${
+                        selected ? modeTokens.primaryMain : 'rgba(128,128,128,0.2)'
+                      }`,
+                      boxShadow: selected
+                        ? `0 0 0 2px ${alpha(modeTokens.primaryMain, 0.25)}`
+                        : 'none',
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                    }}
+                  >
+                    <Box sx={{ bgcolor: modeTokens.primaryMain, height: '100%' }} />
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gridTemplateRows: '1fr 1fr',
+                        height: '100%',
+                      }}
+                    >
+                      <Box sx={{ bgcolor: modeTokens.primaryContainer }} />
+                      <Box sx={{ bgcolor: modeTokens.secondaryContainer }} />
+                    </Box>
+
+                    {selected && (
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          inset: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          bgcolor: alpha('#000000', 0.28),
+                          color: '#FFFFFF',
+                        }}
+                      >
+                        <CheckIcon sx={{ fontSize: 18 }} />
+                      </Box>
+                    )}
+                  </Box>
+
+                  <Typography
+                    variant="caption"
+                    fontWeight={selected ? 700 : 600}
+                    color={selected ? 'primary.main' : 'text.primary'}
+                    noWrap
+                    sx={{ maxWidth: '100%' }}
+                  >
+                    {preset.name}
+                  </Typography>
+                </Box>
+              );
+            })}
+          </Box>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardContent sx={{ p: 2.5 }}>
@@ -338,7 +542,7 @@ export const SettingsPage: React.FC = () => {
         autoHideDuration={3500}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: 'calc(88px + env(safe-area-inset-bottom))' }}
+        sx={{ bottom: 'calc(92px + env(safe-area-inset-bottom))' }}
       />
     </Stack>
   );

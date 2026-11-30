@@ -26,7 +26,7 @@ import {
   useMap,
 } from 'react-leaflet';
 import L from 'leaflet';
-import { usePlaces, useTrips, type Place } from '../../db';
+import { useExpenses, usePlaces, useTrips, type Place } from '../../db';
 import { getTripDurationDays } from '../trips/tripCovers';
 import { getDateForTripDay } from './placeCategories';
 import { createNumberedPinIcon, hasValidCoordinates } from './mapMarkers';
@@ -92,6 +92,7 @@ export const MapPage: React.FC = () => {
   );
 
   const { places, isLoading: placesLoading } = usePlaces(activeTripId);
+  const { expenses } = useExpenses(activeTripId);
 
   const [selectedDay, setSelectedDay] = useState<number | 'all'>(1);
   const [selectedPlaceId, setSelectedPlaceId] = useState<number | null>(null);
@@ -383,6 +384,11 @@ export const MapPage: React.FC = () => {
 
       <PlaceDetailSheet
         place={selectedPlace}
+        linkedExpense={
+          selectedPlace?.id !== undefined
+            ? expenses.find((e) => e.placeId === selectedPlace.id)
+            : undefined
+        }
         stopIndex={selectedPlaceIndex}
         tripStartDate={activeTrip.startDate}
         onClose={() => setSelectedPlaceId(null)}

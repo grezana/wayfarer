@@ -186,7 +186,7 @@ export const TripsPage: React.FC = () => {
         onClick={handleOpenCreate}
         sx={{
           position: 'fixed',
-          bottom: 'calc(88px + env(safe-area-inset-bottom))',
+          bottom: 'calc(92px + env(safe-area-inset-bottom))',
           right: 20,
           zIndex: theme.zIndex.speedDial,
         }}
@@ -220,7 +220,7 @@ export const TripsPage: React.FC = () => {
           </Button>
         }
         sx={{
-          bottom: 'calc(88px + env(safe-area-inset-bottom))',
+          bottom: 'calc(92px + env(safe-area-inset-bottom))',
         }}
       />
     </Box>
