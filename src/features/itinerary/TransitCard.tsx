@@ -58,7 +58,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
   );
 
   return (
-    <Card sx={{ borderRadius: 4, border: `1px solid ${theme.palette.divider}` }}>
+    <Card sx={{ borderRadius: '20px', border: `1px solid ${theme.palette.divider}` }}>
       <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, minWidth: 0, flex: 1 }}>
@@ -66,7 +66,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
               sx={{
                 width: 40,
                 height: 40,
-                borderRadius: 3,
+                borderRadius: '12px',
                 bgcolor: alpha('#006493', 0.15),
                 color: theme.palette.mode === 'dark' ? '#7CCBFF' : '#006493',
                 display: 'flex',
@@ -181,7 +181,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         slotProps={{
           paper: {
-            sx: { borderRadius: 3, minWidth: 190, maxHeight: 320 },
+            sx: { borderRadius: '16px', minWidth: 190, maxHeight: 320 },
           },
         }}
       >

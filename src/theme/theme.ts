@@ -10,6 +10,63 @@ export type MaterialYouThemeId =
   | 'amber'
   | 'violet';
 
+export type FontStyleId =
+  | 'jakarta'
+  | 'outfit'
+  | 'editorial'
+  | 'minimal'
+  | 'mono';
+
+export interface FontStylePreset {
+  id: FontStyleId;
+  name: string;
+  subtitle: string;
+  headingFamily: string;
+  bodyFamily: string;
+}
+
+export const FONT_STYLES: FontStylePreset[] = [
+  {
+    id: 'jakarta',
+    name: 'Modern',
+    subtitle: 'Plus Jakarta + DM Sans',
+    headingFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+    bodyFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+  },
+  {
+    id: 'outfit',
+    name: 'Geometric',
+    subtitle: 'Outfit + Manrope',
+    headingFamily: '"Outfit", -apple-system, BlinkMacSystemFont, sans-serif',
+    bodyFamily: '"Manrope", -apple-system, BlinkMacSystemFont, sans-serif',
+  },
+  {
+    id: 'editorial',
+    name: 'Editorial',
+    subtitle: 'Fraunces + Jakarta',
+    headingFamily: '"Fraunces", Georgia, serif',
+    bodyFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+  },
+  {
+    id: 'minimal',
+    name: 'Swiss Clean',
+    subtitle: 'DM Sans',
+    headingFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+    bodyFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+  },
+  {
+    id: 'mono',
+    name: 'Travel Log',
+    subtitle: 'JetBrains Mono + DM',
+    headingFamily: '"JetBrains Mono", monospace',
+    bodyFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+  },
+];
+
+export function getFontStylePreset(id?: FontStyleId): FontStylePreset {
+  return FONT_STYLES.find((f) => f.id === id) ?? FONT_STYLES[0];
+}
+
 interface PaletteTokens {
   primaryMain: string;
   primaryContainer: string;
@@ -57,7 +114,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#161D1D',
       textSecondary: '#3F4948',
       divider: 'rgba(0, 106, 106, 0.12)',
-      cardBorder: 'rgba(0, 106, 106, 0.08)',
+      cardBorder: 'rgba(0, 106, 106, 0.09)',
       fabShadow: '0 6px 16px rgba(0, 106, 106, 0.18)',
     },
     dark: {
@@ -75,7 +132,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#DEE4E3',
       textSecondary: '#BEC9C8',
       divider: 'rgba(77, 218, 218, 0.14)',
-      cardBorder: 'rgba(255, 255, 255, 0.06)',
+      cardBorder: 'rgba(255, 255, 255, 0.07)',
       fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
     },
   },
@@ -98,7 +155,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#181C22',
       textSecondary: '#43474E',
       divider: 'rgba(0, 97, 164, 0.12)',
-      cardBorder: 'rgba(0, 97, 164, 0.08)',
+      cardBorder: 'rgba(0, 97, 164, 0.09)',
       fabShadow: '0 6px 16px rgba(0, 97, 164, 0.18)',
     },
     dark: {
@@ -116,7 +173,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#E0E2EB',
       textSecondary: '#C3C7CF',
       divider: 'rgba(158, 202, 255, 0.15)',
-      cardBorder: 'rgba(255, 255, 255, 0.06)',
+      cardBorder: 'rgba(255, 255, 255, 0.07)',
       fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
     },
   },
@@ -139,7 +196,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#171D18',
       textSecondary: '#414941',
       divider: 'rgba(46, 107, 62, 0.12)',
-      cardBorder: 'rgba(46, 107, 62, 0.08)',
+      cardBorder: 'rgba(46, 107, 62, 0.09)',
       fabShadow: '0 6px 16px rgba(46, 107, 62, 0.18)',
     },
     dark: {
@@ -157,7 +214,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#DEE4DC',
       textSecondary: '#C0C9BF',
       divider: 'rgba(149, 213, 162, 0.14)',
-      cardBorder: 'rgba(255, 255, 255, 0.06)',
+      cardBorder: 'rgba(255, 255, 255, 0.07)',
       fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
     },
   },
@@ -180,7 +237,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#221919',
       textSecondary: '#524343',
       divider: 'rgba(156, 65, 70, 0.12)',
-      cardBorder: 'rgba(156, 65, 70, 0.08)',
+      cardBorder: 'rgba(156, 65, 70, 0.09)',
       fabShadow: '0 6px 16px rgba(156, 65, 70, 0.18)',
     },
     dark: {
@@ -198,7 +255,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#F0DEDF',
       textSecondary: '#D7C1C2',
       divider: 'rgba(255, 179, 180, 0.14)',
-      cardBorder: 'rgba(255, 255, 255, 0.06)',
+      cardBorder: 'rgba(255, 255, 255, 0.07)',
       fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
     },
   },
@@ -221,7 +278,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#221A13',
       textSecondary: '#50453A',
       divider: 'rgba(143, 78, 0, 0.12)',
-      cardBorder: 'rgba(143, 78, 0, 0.08)',
+      cardBorder: 'rgba(143, 78, 0, 0.09)',
       fabShadow: '0 6px 16px rgba(143, 78, 0, 0.18)',
     },
     dark: {
@@ -239,7 +296,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#EFE0D3',
       textSecondary: '#D5C3B5',
       divider: 'rgba(255, 184, 119, 0.14)',
-      cardBorder: 'rgba(255, 255, 255, 0.06)',
+      cardBorder: 'rgba(255, 255, 255, 0.07)',
       fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
     },
   },
@@ -262,7 +319,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#1D1B20',
       textSecondary: '#49454F',
       divider: 'rgba(103, 80, 164, 0.12)',
-      cardBorder: 'rgba(103, 80, 164, 0.08)',
+      cardBorder: 'rgba(103, 80, 164, 0.09)',
       fabShadow: '0 6px 16px rgba(103, 80, 164, 0.18)',
     },
     dark: {
@@ -280,7 +337,7 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       textPrimary: '#E6E0E9',
       textSecondary: '#CAC4D0',
       divider: 'rgba(208, 188, 255, 0.15)',
-      cardBorder: 'rgba(255, 255, 255, 0.06)',
+      cardBorder: 'rgba(255, 255, 255, 0.07)',
       fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
     },
   },
@@ -292,11 +349,13 @@ export function getMaterialYouPreset(id?: MaterialYouThemeId): MaterialYouThemeP
 
 export const getAppTheme = (
   mode: 'light' | 'dark',
-  themeId: MaterialYouThemeId = 'teal'
+  themeId: MaterialYouThemeId = 'teal',
+  fontStyleId: FontStyleId = 'jakarta'
 ) => {
   const isLight = mode === 'light';
   const preset = getMaterialYouPreset(themeId);
   const tokens = isLight ? preset.light : preset.dark;
+  const fontPreset = getFontStylePreset(fontStyleId);
 
   return createTheme({
     palette: {
@@ -323,25 +382,30 @@ export const getAppTheme = (
       divider: tokens.divider,
     },
     shape: {
-      borderRadius: 20,
+      borderRadius: 8,
     },
     typography: {
-      fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
+      fontFamily: fontPreset.bodyFamily,
       h4: {
-        fontFamily: '"Plus Jakarta Sans", sans-serif',
+        fontFamily: fontPreset.headingFamily,
         fontWeight: 700,
         letterSpacing: '-0.02em',
       },
       h5: {
-        fontFamily: '"Plus Jakarta Sans", sans-serif',
+        fontFamily: fontPreset.headingFamily,
         fontWeight: 700,
         letterSpacing: '-0.015em',
       },
       h6: {
-        fontFamily: '"Plus Jakarta Sans", sans-serif',
+        fontFamily: fontPreset.headingFamily,
+        fontWeight: 700,
+      },
+      subtitle1: {
+        fontFamily: fontPreset.headingFamily,
         fontWeight: 600,
       },
       button: {
+        fontFamily: fontPreset.bodyFamily,
         textTransform: 'none',
         fontWeight: 600,
         letterSpacing: '0.01em',
@@ -379,11 +443,25 @@ export const getAppTheme = (
       MuiChip: {
         styleOverrides: {
           root: {
-            borderRadius: 12,
+            borderRadius: 10,
             fontWeight: 600,
           },
           clickable: {
             minHeight: 36,
+          },
+        },
+      },
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            borderRadius: 14,
+          },
+        },
+      },
+      MuiDialog: {
+        styleOverrides: {
+          paper: {
+            borderRadius: 24,
           },
         },
       },
@@ -402,7 +480,7 @@ export const getAppTheme = (
         },
         styleOverrides: {
           root: {
-            borderRadius: 24,
+            borderRadius: 20,
             backgroundColor: tokens.surfaceContainer,
             border: `1px solid ${tokens.cardBorder}`,
             transition: 'transform 0.18s ease, background-color 0.2s ease',

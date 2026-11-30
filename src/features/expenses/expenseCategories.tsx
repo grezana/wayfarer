@@ -67,6 +67,19 @@ export function getExpenseCategoryMeta(category: ExpenseCategory): ExpenseCatego
   );
 }
 
+export const DEFAULT_SGD_RATES: Record<string, number> = {
+  MYR: 3.182,
+  USD: 0.745,
+  EUR: 0.69,
+  JPY: 113.5,
+  THB: 25.5,
+  VND: 18900,
+  IDR: 11900,
+  KRW: 1040,
+  GBP: 0.585,
+  AUD: 1.15,
+};
+
 export function convertToTripCurrency(
   amount: number,
   expenseCurrency: string,
@@ -77,7 +90,7 @@ export function convertToTripCurrency(
   }
   const rate = trip.exchangeRates?.[expenseCurrency];
   if (rate !== undefined && Number.isFinite(rate) && rate > 0) {
-    return amount * rate;
+    return amount / rate;
   }
   return amount;
 }

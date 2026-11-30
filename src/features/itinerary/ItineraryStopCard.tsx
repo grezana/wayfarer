@@ -157,7 +157,11 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
               )}
             </Box>
 
-            <Typography variant="subtitle1" fontWeight={700} sx={{ lineHeight: 1.3 }}>
+            <Typography
+              variant="subtitle1"
+              fontWeight={700}
+              sx={{ lineHeight: 1.3, wordBreak: 'break-word' }}
+            >
               {place.name}
             </Typography>
 
@@ -199,7 +203,7 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         slotProps={{
           paper: {
-            sx: { borderRadius: 3, minWidth: 190, maxHeight: 320 },
+            sx: { borderRadius: '16px', minWidth: 190, maxHeight: 320 },
           },
         }}
       >

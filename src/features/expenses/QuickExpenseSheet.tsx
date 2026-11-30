@@ -57,8 +57,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
       setNote(initialExpense.note);
     } else {
       setAmount('');
-      const configuredForeign = Object.keys(trip.exchangeRates ?? {})[0];
-      setCurrency(configuredForeign || trip.currency);
+      setCurrency(trip.currency || 'SGD');
       setCategory('food');
       setDate(getDefaultExpenseDate(trip));
       setNote('');
@@ -107,8 +106,8 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
       disableSwipeToOpen
       PaperProps={{
         sx: {
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
           bgcolor: 'background.default',
           maxWidth: 'sm',
           mx: 'auto',
@@ -154,8 +153,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
               label="Currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              sx={{ minWidth: 112 }}
-              InputProps={{ sx: { borderRadius: 3 } }}
+              sx={{ minWidth: 108 }}
             >
               {CURRENCIES.map((c) => (
                 <MenuItem key={c.code} value={c.code}>
@@ -176,8 +174,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
               inputProps={{ min: 0.01, step: 'any', inputMode: 'decimal' }}
               InputProps={{
                 sx: {
-                  borderRadius: 3,
-                  fontSize: '1.25rem',
+                  fontSize: '1.2rem',
                   fontWeight: 700,
                 },
                 endAdornment: isForeign && isValid && (
@@ -230,16 +227,15 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
             </Box>
           </Box>
 
-          <Stack direction="row" spacing={1.25}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
             <TextField
               label="Date"
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              sx={{ minWidth: 150 }}
+              sx={{ minWidth: { sm: 155 } }}
               required
               InputLabelProps={{ shrink: true }}
-              InputProps={{ sx: { borderRadius: 3 } }}
             />
 
             <TextField
@@ -248,7 +244,6 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               fullWidth
-              InputProps={{ sx: { borderRadius: 3 } }}
             />
           </Stack>
 

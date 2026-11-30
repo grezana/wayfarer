@@ -140,6 +140,11 @@ export const BudgetPage: React.FC = () => {
     };
   }, [expenses, activeTrip]);
 
+  const configuredRateEntries = useMemo(
+    () => Object.entries(activeTrip?.exchangeRates ?? {}).filter(([, val]) => val > 0),
+    [activeTrip?.exchangeRates]
+  );
+
   const budget = activeTrip?.budget ?? 0;
   const remaining = budget - totalSpent;
   const ratio = budget > 0 ? totalSpent / budget : 0;
@@ -213,7 +218,6 @@ export const BudgetPage: React.FC = () => {
               value={activeTripId ?? ''}
               onChange={(e) => setSearchParams({ tripId: String(e.target.value) })}
               fullWidth
-              InputProps={{ sx: { borderRadius: 3 } }}
             >
               {trips.map((trip) => (
                 <MenuItem key={trip.id} value={trip.id}>
@@ -232,11 +236,30 @@ export const BudgetPage: React.FC = () => {
               FX Rates
             </Button>
           </Stack>
+
+          {configuredRateEntries.length > 0 && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.25 }}>
+              {configuredRateEntries.map(([code, rate]) => (
+                <Chip
+                  key={code}
+                  size="small"
+                  label={`1 ${activeTrip.currency} = ${rate} ${code}`}
+                  onClick={() => setRatesDialogOpen(true)}
+                  sx={{
+                    height: 24,
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    bgcolor: 'background.default',
+                  }}
+                />
+              ))}
+            </Box>
+          )}
         </CardContent>
       </Card>
 
       {isOverBudget && (
-        <Alert severity="error" sx={{ borderRadius: 3, fontWeight: 500 }}>
+        <Alert severity="error" sx={{ borderRadius: '14px', fontWeight: 500 }}>
           <strong>Over budget!</strong> You have exceeded your{' '}
           {formatCurrency(budget, activeTrip.currency)} budget by{' '}
           {formatCurrency(Math.abs(remaining), activeTrip.currency)} (
@@ -245,7 +268,7 @@ export const BudgetPage: React.FC = () => {
       )}
 
       {isNearBudget && (
-        <Alert severity="warning" sx={{ borderRadius: 3, fontWeight: 500 }}>
+        <Alert severity="warning" sx={{ borderRadius: '14px', fontWeight: 500 }}>
           <strong>Heads up — {Math.round(ratio * 100)}% of budget used.</strong> Only{' '}
           {formatCurrency(remaining, activeTrip.currency)} remaining.
         </Alert>
@@ -254,7 +277,7 @@ export const BudgetPage: React.FC = () => {
       {unconfiguredCurrencies.length > 0 && (
         <Alert
           severity="info"
-          sx={{ borderRadius: 3 }}
+          sx={{ borderRadius: '14px' }}
           action={
             <Button color="inherit" size="small" onClick={() => setRatesDialogOpen(true)}>
               Set Rate
@@ -265,213 +288,235 @@ export const BudgetPage: React.FC = () => {
         </Alert>
       )}
 
-      <Card>
-        <CardContent sx={{ p: 2.5 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 0.5 }}>
-            <Typography variant="caption" color="text.secondary" fontWeight={700}>
-              TOTAL SPENT
-            </Typography>
-            <Typography variant="caption" color="text.secondary" fontWeight={600}>
-              Budget {formatCurrency(budget, activeTrip.currency)}
-            </Typography>
-          </Box>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', md: '5fr 7fr' },
+          gap: 2,
+          alignItems: 'start',
+        }}
+      >
+        <Stack spacing={2}>
+          <Card>
+            <CardContent sx={{ p: 2.5 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 0.5 }}>
+                <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                  TOTAL SPENT
+                </Typography>
+                <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                  Budget {formatCurrency(budget, activeTrip.currency)}
+                </Typography>
+              </Box>
 
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 1.5 }}>
-            <Typography variant="h4" fontWeight={700}>
-              {formatCurrency(totalSpent, activeTrip.currency)}
-            </Typography>
-            {budget > 0 && (
-              <Typography
-                variant="body2"
-                fontWeight={700}
-                color={
-                  isOverBudget
-                    ? 'error.main'
-                    : isNearBudget
-                      ? 'warning.main'
-                      : 'primary.main'
-                }
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  flexWrap: 'wrap',
+                  gap: 1,
+                  mb: 1.5,
+                }}
               >
-                {remaining >= 0
-                  ? `${formatCurrency(remaining, activeTrip.currency)} left`
-                  : `${formatCurrency(Math.abs(remaining), activeTrip.currency)} over`}
-              </Typography>
-            )}
+                <Typography variant="h4" fontWeight={700}>
+                  {formatCurrency(totalSpent, activeTrip.currency)}
+                </Typography>
+                {budget > 0 && (
+                  <Typography
+                    variant="body2"
+                    fontWeight={700}
+                    color={
+                      isOverBudget
+                        ? 'error.main'
+                        : isNearBudget
+                          ? 'warning.main'
+                          : 'primary.main'
+                    }
+                  >
+                    {remaining >= 0
+                      ? `${formatCurrency(remaining, activeTrip.currency)} left`
+                      : `${formatCurrency(Math.abs(remaining), activeTrip.currency)} over`}
+                  </Typography>
+                )}
+              </Box>
+
+              <LinearProgress
+                variant="determinate"
+                value={progressPercent}
+                color={isOverBudget ? 'error' : isNearBudget ? 'warning' : 'primary'}
+                sx={{
+                  height: 10,
+                  borderRadius: 999,
+                  bgcolor: alpha(theme.palette.primary.main, 0.12),
+                  '& .MuiLinearProgress-bar': {
+                    borderRadius: 999,
+                  },
+                }}
+              />
+
+              {budget > 0 && (
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {Math.round(ratio * 100)}% used
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
+                  </Typography>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+
+          <BudgetCharts
+            currency={activeTrip.currency}
+            totalSpent={totalSpent}
+            categoryData={categoryData}
+            dailyData={dailyData}
+          />
+        </Stack>
+
+        <Stack spacing={1.5}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 0.5 }}>
+            <Typography variant="subtitle2" color="text.secondary" fontWeight={700}>
+              RECENT EXPENSES ({expenses.length})
+            </Typography>
           </Box>
 
-          <LinearProgress
-            variant="determinate"
-            value={progressPercent}
-            color={isOverBudget ? 'error' : isNearBudget ? 'warning' : 'primary'}
-            sx={{
-              height: 10,
-              borderRadius: 999,
-              bgcolor: alpha(theme.palette.primary.main, 0.12),
-              '& .MuiLinearProgress-bar': {
-                borderRadius: 999,
-              },
-            }}
-          />
-
-          {budget > 0 && (
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
-              <Typography variant="caption" color="text.secondary">
-                {Math.round(ratio * 100)}% used
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
-              </Typography>
+          {expensesLoading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+              <CircularProgress size={28} />
             </Box>
-          )}
-        </CardContent>
-      </Card>
-
-      <BudgetCharts
-        currency={activeTrip.currency}
-        totalSpent={totalSpent}
-        categoryData={categoryData}
-        dailyData={dailyData}
-      />
-
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 0.5, mt: 0.5 }}>
-        <Typography variant="subtitle2" color="text.secondary" fontWeight={700}>
-          RECENT EXPENSES
-        </Typography>
-      </Box>
-
-      {expensesLoading ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-          <CircularProgress size={28} />
-        </Box>
-      ) : expenses.length === 0 ? (
-        <Card
-          sx={{
-            borderStyle: 'dashed',
-            borderWidth: 1.5,
-            borderColor: 'divider',
-            bgcolor: alpha(theme.palette.primary.main, 0.03),
-          }}
-        >
-          <CardContent sx={{ p: 3.5, textAlign: 'center' }}>
-            <Typography variant="subtitle1" fontWeight={700} gutterBottom>
-              No expenses recorded yet
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Tap &ldquo;+ Expense&rdquo; to log meals, flights, transit, or shopping in any currency.
-            </Typography>
-            <Button
-              variant="outlined"
-              startIcon={<AddIcon />}
-              onClick={() => {
-                setEditingExpense(null);
-                setExpenseSheetOpen(true);
+          ) : expenses.length === 0 ? (
+            <Card
+              sx={{
+                borderStyle: 'dashed',
+                borderWidth: 1.5,
+                borderColor: 'divider',
+                bgcolor: alpha(theme.palette.primary.main, 0.03),
               }}
             >
-              Add First Expense
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <Stack spacing={1.25}>
-          {expenses.map((expense) => {
-            const meta = getExpenseCategoryMeta(expense.category);
-            const isForeign = expense.currency !== activeTrip.currency;
-            const converted = convertToTripCurrency(
-              expense.amount,
-              expense.currency,
-              activeTrip
-            );
-
-            return (
-              <Card
-                key={expense.id}
-                onClick={() => {
-                  setEditingExpense(expense);
-                  setExpenseSheetOpen(true);
-                }}
-                sx={{
-                  cursor: 'pointer',
-                  '&:active': { transform: 'scale(0.99)' },
-                }}
-              >
-                <CardContent
-                  sx={{
-                    p: 2,
-                    '&:last-child': { pb: 2 },
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.5,
+              <CardContent sx={{ p: 3.5, textAlign: 'center' }}>
+                <Typography variant="subtitle1" fontWeight={700} gutterBottom>
+                  No expenses recorded yet
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                  Tap &ldquo;+ Expense&rdquo; to log meals, flights, transit, or shopping in any currency.
+                </Typography>
+                <Button
+                  variant="outlined"
+                  startIcon={<AddIcon />}
+                  onClick={() => {
+                    setEditingExpense(null);
+                    setExpenseSheetOpen(true);
                   }}
                 >
-                  <Box
+                  Add First Expense
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <Stack spacing={1.25}>
+              {expenses.map((expense) => {
+                const meta = getExpenseCategoryMeta(expense.category);
+                const isForeign = expense.currency !== activeTrip.currency;
+                const converted = convertToTripCurrency(
+                  expense.amount,
+                  expense.currency,
+                  activeTrip
+                );
+
+                return (
+                  <Card
+                    key={expense.id}
+                    onClick={() => {
+                      setEditingExpense(expense);
+                      setExpenseSheetOpen(true);
+                    }}
                     sx={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 3,
-                      bgcolor: alpha(meta.color, 0.15),
-                      color: meta.color,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
+                      cursor: 'pointer',
+                      '&:active': { transform: 'scale(0.99)' },
                     }}
                   >
-                    {meta.icon}
-                  </Box>
-
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography variant="subtitle2" fontWeight={700} noWrap>
-                      {expense.note || meta.label}
-                    </Typography>
-                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.25 }}>
-                      <Chip
-                        size="small"
-                        label={meta.label}
+                    <CardContent
+                      sx={{
+                        p: 2,
+                        '&:last-child': { pb: 2 },
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1.5,
+                      }}
+                    >
+                      <Box
                         sx={{
-                          height: 20,
-                          fontSize: '0.68rem',
-                          fontWeight: 600,
-                          bgcolor: alpha(meta.color, 0.12),
+                          width: 40,
+                          height: 40,
+                          borderRadius: '12px',
+                          bgcolor: alpha(meta.color, 0.15),
                           color: meta.color,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
                         }}
-                      />
-                      <Typography variant="caption" color="text.secondary">
-                        {expense.date}
-                      </Typography>
-                    </Stack>
-                  </Box>
+                      >
+                        {meta.icon}
+                      </Box>
 
-                  <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
-                    <Typography variant="subtitle2" fontWeight={700}>
-                      {formatCurrency(expense.amount, expense.currency)}
-                    </Typography>
-                    {isForeign && (
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        ≈ {formatCurrency(converted, activeTrip.currency)}
-                      </Typography>
-                    )}
-                  </Box>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography variant="subtitle2" fontWeight={700} noWrap>
+                          {expense.note || meta.label}
+                        </Typography>
+                        <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.25 }} flexWrap="wrap">
+                          <Chip
+                            size="small"
+                            label={meta.label}
+                            sx={{
+                              height: 20,
+                              fontSize: '0.68rem',
+                              fontWeight: 600,
+                              bgcolor: alpha(meta.color, 0.12),
+                              color: meta.color,
+                            }}
+                          />
+                          <Typography variant="caption" color="text.secondary">
+                            {expense.date}
+                          </Typography>
+                        </Stack>
+                      </Box>
 
-                  <IconButton
-                    size="small"
-                    aria-label="Delete expense"
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      if (expense.id !== undefined) {
-                        await deleteExpense(expense.id);
-                        setToastMessage('Expense deleted');
-                      }
-                    }}
-                    sx={{ color: 'text.secondary' }}
-                  >
-                    <DeleteOutlineIcon fontSize="small" />
-                  </IconButton>
-                </CardContent>
-              </Card>
-            );
-          })}
+                      <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                        <Typography variant="subtitle2" fontWeight={700}>
+                          {formatCurrency(expense.amount, expense.currency)}
+                        </Typography>
+                        {isForeign && (
+                          <Typography variant="caption" color="text.secondary" display="block">
+                            ≈ {formatCurrency(converted, activeTrip.currency)}
+                          </Typography>
+                        )}
+                      </Box>
+
+                      <IconButton
+                        size="small"
+                        aria-label="Delete expense"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          if (expense.id !== undefined) {
+                            await deleteExpense(expense.id);
+                            setToastMessage('Expense deleted');
+                          }
+                        }}
+                        sx={{ color: 'text.secondary' }}
+                      >
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </Stack>
+          )}
         </Stack>
-      )}
+      </Box>
 
       <Fab
         variant="extended"
@@ -482,8 +527,8 @@ export const BudgetPage: React.FC = () => {
         }}
         sx={{
           position: 'fixed',
-          bottom: 'calc(92px + env(safe-area-inset-bottom))',
-          right: 20,
+          bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
+          right: { xs: 20, md: 32 },
           zIndex: theme.zIndex.speedDial,
         }}
       >
@@ -517,7 +562,7 @@ export const BudgetPage: React.FC = () => {
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: 'calc(92px + env(safe-area-inset-bottom))' }}
+        sx={{ bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 } }}
       />
     </Box>
   );

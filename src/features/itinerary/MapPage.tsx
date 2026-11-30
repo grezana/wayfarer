@@ -28,7 +28,7 @@ import {
 import L from 'leaflet';
 import { useExpenses, usePlaces, useTrips, type Place } from '../../db';
 import { getTripDurationDays } from '../trips/tripCovers';
-import { getDateForTripDay } from './placeCategories';
+import { getCategoryMeta, getDateForTripDay } from './placeCategories';
 import { createNumberedPinIcon, hasValidCoordinates } from './mapMarkers';
 import { PlaceDetailSheet } from './PlaceDetailSheet';
 
@@ -179,101 +179,196 @@ export const MapPage: React.FC = () => {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flex: 1 }}>
-      <Card sx={{ overflow: 'hidden' }}>
-        <Box sx={{ p: 1.75, pb: 1 }}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <TextField
-              select
-              size="small"
-              label="Active Trip"
-              value={activeTripId ?? ''}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setSearchParams({ tripId: String(nextId) });
-                setSelectedPlaceId(null);
-              }}
-              fullWidth
-              InputProps={{ sx: { borderRadius: 3 } }}
-            >
-              {trips.map((trip) => (
-                <MenuItem key={trip.id} value={trip.id}>
-                  {trip.name} ({trip.destination})
-                </MenuItem>
-              ))}
-            </TextField>
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: '1fr', md: '360px minmax(0, 1fr)' },
+        gap: 2,
+        flex: 1,
+        alignItems: 'stretch',
+      }}
+    >
+      <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+        <Card sx={{ overflow: 'hidden' }}>
+          <Box sx={{ p: 1.75, pb: 1 }}>
+            <Stack direction="row" spacing={1} alignItems="center">
+              <TextField
+                select
+                size="small"
+                label="Active Trip"
+                value={activeTripId ?? ''}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSearchParams({ tripId: String(nextId) });
+                  setSelectedPlaceId(null);
+                }}
+                fullWidth
+              >
+                {trips.map((trip) => (
+                  <MenuItem key={trip.id} value={trip.id}>
+                    {trip.name} ({trip.destination})
+                  </MenuItem>
+                ))}
+              </TextField>
 
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<FormatListNumberedIcon />}
-              onClick={() => navigate(`/trips/${activeTrip.id}`)}
-              sx={{ flexShrink: 0, height: 40, px: 1.75 }}
-            >
-              Stops
-            </Button>
-          </Stack>
-        </Box>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<FormatListNumberedIcon />}
+                onClick={() => navigate(`/trips/${activeTrip.id}`)}
+                sx={{ flexShrink: 0, height: 40, px: 1.75 }}
+              >
+                Stops
+              </Button>
+            </Stack>
+          </Box>
 
-        <Tabs
-          value={selectedDay}
-          onChange={(_, val: number | 'all') => {
-            setSelectedDay(val);
-            setSelectedPlaceId(null);
-          }}
-          variant="scrollable"
-          scrollButtons="auto"
-          allowScrollButtonsMobile
+          <Tabs
+            value={selectedDay}
+            onChange={(_, val: number | 'all') => {
+              setSelectedDay(val);
+              setSelectedPlaceId(null);
+            }}
+            variant="scrollable"
+            scrollButtons="auto"
+            allowScrollButtonsMobile
+            sx={{
+              px: 1,
+              borderTop: 1,
+              borderColor: 'divider',
+              '& .MuiTab-root': {
+                textTransform: 'none',
+                fontWeight: 600,
+                minHeight: 46,
+                py: 0.75,
+              },
+            }}
+          >
+            {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((dayNum) => {
+              const count = places.filter(
+                (p) => p.day === dayNum && hasValidCoordinates(p)
+              ).length;
+              return (
+                <Tab
+                  key={dayNum}
+                  value={dayNum}
+                  label={
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      <span>Day {dayNum}</span>
+                      {count > 0 && (
+                        <Chip
+                          size="small"
+                          label={count}
+                          sx={{ height: 18, fontSize: '0.68rem', fontWeight: 700 }}
+                        />
+                      )}
+                    </Box>
+                  }
+                />
+              );
+            })}
+            <Tab value="all" label="All Days" />
+            <Tab value={0} label="Ideas" />
+          </Tabs>
+        </Card>
+
+        {/* Desktop clickable stops list */}
+        <Card
           sx={{
-            px: 1,
-            borderTop: 1,
-            borderColor: 'divider',
-            '& .MuiTab-root': {
-              textTransform: 'none',
-              fontWeight: 600,
-              minHeight: 46,
-              py: 0.75,
-            },
+            display: { xs: 'none', md: 'flex' },
+            flexDirection: 'column',
+            flex: 1,
+            maxHeight: 'calc(100dvh - 330px)',
+            overflow: 'hidden',
           }}
         >
-          {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((dayNum) => {
-            const count = places.filter(
-              (p) => p.day === dayNum && hasValidCoordinates(p)
-            ).length;
-            return (
-              <Tab
-                key={dayNum}
-                value={dayNum}
-                label={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <span>Day {dayNum}</span>
-                    {count > 0 && (
-                      <Chip
-                        size="small"
-                        label={count}
-                        sx={{ height: 18, fontSize: '0.68rem', fontWeight: 700 }}
-                      />
-                    )}
+          <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
+            <Typography variant="caption" color="text.secondary" fontWeight={700}>
+              {filteredPlaces.length} MAPPED {filteredPlaces.length === 1 ? 'STOP' : 'STOPS'}
+            </Typography>
+          </Box>
+          {filteredPlaces.length === 0 ? (
+            <Box sx={{ p: 3, textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary">
+                No mapped coordinates for this day yet. Places searched via OpenStreetMap appear here automatically.
+              </Typography>
+            </Box>
+          ) : (
+            <Stack
+              spacing={0.75}
+              sx={{ p: 1.25, overflowY: 'auto', flex: 1 }}
+            >
+              {filteredPlaces.map((place, index) => {
+                const meta = getCategoryMeta(place.category);
+                const isSelected = place.id !== undefined && place.id === selectedPlaceId;
+                return (
+                  <Box
+                    key={place.id ?? `${place.name}-${index}`}
+                    onClick={() => {
+                      if (place.id !== undefined) setSelectedPlaceId(place.id);
+                    }}
+                    sx={{
+                      p: 1.25,
+                      borderRadius: '14px',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.25,
+                      bgcolor: isSelected
+                        ? alpha(theme.palette.primary.main, 0.12)
+                        : 'background.default',
+                      border: '1px solid',
+                      borderColor: isSelected ? 'primary.main' : 'transparent',
+                      transition: 'background-color 0.15s ease, border-color 0.15s ease',
+                      '&:hover': {
+                        bgcolor: alpha(theme.palette.primary.main, 0.08),
+                      },
+                    }}
+                  >
+                    <Box
+                      sx={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: '50%',
+                        bgcolor: meta.color,
+                        color: '#FFFFFF',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {index + 1}
+                    </Box>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography variant="body2" fontWeight={700} noWrap>
+                        {place.name}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" noWrap display="block">
+                        {meta.label}
+                        {place.time ? ` · ${place.time}` : ''}
+                      </Typography>
+                    </Box>
                   </Box>
-                }
-              />
-            );
-          })}
-          <Tab value="all" label="All Days" />
-          <Tab value={0} label="Ideas" />
-        </Tabs>
-      </Card>
+                );
+              })}
+            </Stack>
+          )}
+        </Card>
+      </Stack>
 
       <Card
         sx={{
           flex: 1,
-          minHeight: 380,
+          minHeight: { xs: 420, md: 'calc(100dvh - 190px)' },
           position: 'relative',
           overflow: 'hidden',
           '& .leaflet-container': {
             width: '100%',
             height: '100%',
-            minHeight: 380,
+            minHeight: { xs: 420, md: 'calc(100dvh - 190px)' },
             zIndex: 1,
             fontFamily: theme.typography.fontFamily,
           },
@@ -289,7 +384,8 @@ export const MapPage: React.FC = () => {
               display: 'flex',
               justifyContent: 'center',
               alignItems: 'center',
-              height: 380,
+              height: '100%',
+              minHeight: 420,
             }}
           >
             <CircularProgress />
@@ -299,7 +395,7 @@ export const MapPage: React.FC = () => {
             center={DEFAULT_CENTER}
             zoom={12}
             zoomControl={false}
-            style={{ width: '100%', height: '100%', minHeight: 380 }}
+            style={{ width: '100%', height: '100%', minHeight: 420 }}
           >
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'

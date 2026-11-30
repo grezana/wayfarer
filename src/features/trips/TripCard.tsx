@@ -58,12 +58,24 @@ export const TripCard: React.FC<TripCardProps> = ({
       sx={{
         position: 'relative',
         overflow: 'hidden',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
         '&:active': {
           transform: 'scale(0.99)',
         },
       }}
     >
-      <CardActionArea onClick={() => onSelect(trip)} sx={{ display: 'block' }}>
+      <CardActionArea
+        onClick={() => onSelect(trip)}
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'stretch',
+          justifyContent: 'flex-start',
+          height: '100%',
+        }}
+      >
         <Box
           sx={{
             height: 118,
@@ -125,6 +137,7 @@ export const TripCard: React.FC<TripCardProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
               gap: 1,
               mt: 1.5,
               pt: 1.5,
@@ -178,7 +191,7 @@ export const TripCard: React.FC<TripCardProps> = ({
         slotProps={{
           paper: {
             sx: {
-              borderRadius: 3,
+              borderRadius: '16px',
               minWidth: 160,
               mt: 0.5,
             },

@@ -124,7 +124,14 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   };
 
   return (
-    <Stack spacing={2}>
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
+        gap: 2,
+        alignItems: 'start',
+      }}
+    >
       <Card>
         <CardContent sx={{ p: 2.25 }}>
           <Box
@@ -161,7 +168,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                     key={doc.id}
                     sx={{
                       p: 1.5,
-                      borderRadius: 3,
+                      borderRadius: '14px',
                       bgcolor: 'background.default',
                       display: 'flex',
                       alignItems: 'flex-start',
@@ -172,7 +179,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                       sx={{
                         width: 36,
                         height: 36,
-                        borderRadius: 2.5,
+                        borderRadius: '10px',
                         bgcolor: alpha(meta.color, 0.14),
                         color: meta.color,
                         display: 'flex',
@@ -259,8 +266,8 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
 
           <TextField
             multiline
-            minRows={5}
-            maxRows={14}
+            minRows={6}
+            maxRows={16}
             fullWidth
             placeholder="Jot down local phrases, emergency contacts, transit tips, or restaurant recommendations..."
             value={notes}
@@ -271,7 +278,6 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             onBlur={handleSaveNotes}
             InputProps={{
               sx: {
-                borderRadius: 3,
                 bgcolor: 'background.default',
               },
             }}
@@ -284,7 +290,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
         onClose={() => setDocDialogOpen(false)}
         fullWidth
         maxWidth="xs"
-        PaperProps={{ sx: { borderRadius: 4, bgcolor: 'background.default' } }}
+        PaperProps={{ sx: { borderRadius: '24px', bgcolor: 'background.default' } }}
       >
         <form onSubmit={handleAddDocument}>
           <DialogTitle sx={{ fontWeight: 700 }}>Add Booking or Document</DialogTitle>
@@ -296,7 +302,6 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                 value={docType}
                 onChange={(e) => setDocType(e.target.value as DocumentType)}
                 fullWidth
-                InputProps={{ sx: { borderRadius: 3 } }}
               >
                 {DOC_TYPES.map((t) => (
                   <MenuItem key={t.value} value={t.value}>
@@ -313,7 +318,6 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                 required
                 fullWidth
                 autoFocus
-                InputProps={{ sx: { borderRadius: 3 } }}
               />
 
               <TextField
@@ -322,7 +326,6 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                 value={docRef}
                 onChange={(e) => setDocRef(e.target.value)}
                 fullWidth
-                InputProps={{ sx: { borderRadius: 3 } }}
               />
 
               <TextField
@@ -333,7 +336,6 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                 multiline
                 minRows={2}
                 fullWidth
-                InputProps={{ sx: { borderRadius: 3 } }}
               />
             </Stack>
           </DialogContent>
@@ -347,6 +349,6 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
           </DialogActions>
         </form>
       </Dialog>
-    </Stack>
+    </Box>
   );
 };

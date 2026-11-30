@@ -94,7 +94,16 @@ export const AppLayout: React.FC = () => {
           pt: 'env(safe-area-inset-top)',
         }}
       >
-        <Toolbar sx={{ minHeight: 56, justifyContent: 'space-between' }}>
+        <Toolbar
+          sx={{
+            minHeight: 56,
+            justifyContent: 'space-between',
+            width: '100%',
+            maxWidth: 'lg',
+            mx: 'auto',
+            px: { xs: 2, sm: 3 },
+          }}
+        >
           <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
             {activeTitle === 'Trips' ? 'Wayfarer' : activeTitle}
           </Typography>
@@ -127,12 +136,12 @@ export const AppLayout: React.FC = () => {
 
       <Container
         component="main"
-        maxWidth="sm"
+        maxWidth="lg"
         sx={{
           flex: 1,
-          pt: 2,
-          pb: 'calc(100px + env(safe-area-inset-bottom))',
-          px: 2,
+          pt: { xs: 2, md: 3 },
+          pb: 'calc(104px + env(safe-area-inset-bottom))',
+          px: { xs: 2, sm: 3 },
           display: 'flex',
           flexDirection: 'column',
         }}

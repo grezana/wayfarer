@@ -115,7 +115,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       maxWidth="sm"
       PaperProps={{
         sx: {
-          borderRadius: isMobile ? 0 : 4,
+          borderRadius: isMobile ? 0 : '24px',
           bgcolor: 'background.default',
         },
       }}
@@ -164,7 +164,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
                       sx={{
                         width: 44,
                         height: 44,
-                        borderRadius: 3,
+                        borderRadius: '12px',
                         background: preset.gradient,
                         display: 'flex',
                         alignItems: 'center',
@@ -191,7 +191,6 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
               fullWidth
               required
               autoFocus={!isMobile}
-              InputProps={{ sx: { borderRadius: 3 } }}
             />
 
             <TextField
@@ -201,10 +200,9 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
               onChange={(e) => setDestination(e.target.value)}
               fullWidth
               required
-              InputProps={{ sx: { borderRadius: 3 } }}
             />
 
-            <Stack direction="row" spacing={1.5}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
               <TextField
                 label="Start Date"
                 type="date"
@@ -219,7 +217,6 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
                 fullWidth
                 required
                 InputLabelProps={{ shrink: true }}
-                InputProps={{ sx: { borderRadius: 3 } }}
               />
               <TextField
                 label="End Date"
@@ -232,7 +229,6 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
                 helperText={dateInvalid ? 'Must be on or after start date' : undefined}
                 inputProps={{ min: startDate }}
                 InputLabelProps={{ shrink: true }}
-                InputProps={{ sx: { borderRadius: 3 } }}
               />
             </Stack>
 
@@ -242,8 +238,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
                 label="Currency"
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                sx={{ minWidth: 130 }}
-                InputProps={{ sx: { borderRadius: 3 } }}
+                sx={{ minWidth: 120 }}
               >
                 {CURRENCIES.map((c) => (
                   <MenuItem key={c.code} value={c.code}>
@@ -259,7 +254,6 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
                 onChange={(e) => setBudget(e.target.value)}
                 fullWidth
                 inputProps={{ min: 0, step: 'any' }}
-                InputProps={{ sx: { borderRadius: 3 } }}
               />
             </Stack>
           </Stack>

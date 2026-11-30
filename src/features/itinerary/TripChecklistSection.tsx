@@ -84,7 +84,14 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
   };
 
   return (
-    <Stack spacing={2}>
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: '1fr', md: '5fr 7fr' },
+        gap: 2,
+        alignItems: 'start',
+      }}
+    >
       <Card>
         <CardContent sx={{ p: 2.25 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
@@ -111,38 +118,38 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
           />
 
           <Box component="form" onSubmit={handleAdd} sx={{ mt: 2 }}>
-            <Stack direction="row" spacing={1}>
+            <Stack spacing={1}>
               <TextField
                 size="small"
                 placeholder="Add item to pack..."
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 fullWidth
-                InputProps={{ sx: { borderRadius: 3 } }}
               />
-              <TextField
-                select
-                size="small"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                sx={{ minWidth: 118 }}
-                InputProps={{ sx: { borderRadius: 3 } }}
-              >
-                {CHECKLIST_CATEGORIES.map((cat) => (
-                  <MenuItem key={cat} value={cat}>
-                    {cat}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <Button
-                type="submit"
-                variant="contained"
-                disabled={!text.trim() || adding}
-                sx={{ minWidth: 44, px: 1.5 }}
-                aria-label="Add checklist item"
-              >
-                <AddIcon />
-              </Button>
+              <Stack direction="row" spacing={1}>
+                <TextField
+                  select
+                  size="small"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  fullWidth
+                >
+                  {CHECKLIST_CATEGORIES.map((cat) => (
+                    <MenuItem key={cat} value={cat}>
+                      {cat}
+                    </MenuItem>
+                  ))}
+                </TextField>
+                <Button
+                  type="submit"
+                  variant="contained"
+                  disabled={!text.trim() || adding}
+                  sx={{ minWidth: 52, px: 2, flexShrink: 0 }}
+                  aria-label="Add checklist item"
+                >
+                  <AddIcon />
+                </Button>
+              </Stack>
             </Stack>
           </Box>
         </CardContent>
@@ -163,7 +170,7 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
               Empty packing list
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Add your own items above or load a starter travel essentials list.
+              Add your own items or load a starter travel essentials list.
             </Typography>
             <Button variant="outlined" onClick={handleAddStarterPack}>
               Load Travel Essentials
@@ -227,6 +234,6 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
           </Stack>
         </Card>
       )}
-    </Stack>
+    </Box>
   );
 };

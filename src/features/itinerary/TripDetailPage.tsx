@@ -406,7 +406,7 @@ export const TripDetailPage: React.FC = () => {
                   textTransform: 'none',
                   fontWeight: 600,
                   minHeight: 54,
-                  borderRadius: 2,
+                  borderRadius: '12px',
                   my: 0.5,
                 },
               }}
@@ -530,112 +530,147 @@ export const TripDetailPage: React.FC = () => {
               </CardContent>
             </Card>
           ) : (
-            <Stack spacing={2.5}>
-              {dayFlights.length > 0 && (
-                <Box>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    fontWeight={700}
-                    sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
-                  >
-                    FLIGHTS
-                  </Typography>
-                  <Stack spacing={1.5}>
-                    {dayFlights.map((place) => (
-                      <FlightCard
-                        key={place.id}
-                        place={place}
-                        linkedExpense={
-                          place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
-                        }
-                        totalDays={totalDays}
-                        tripStartDate={trip.startDate}
-                        onEdit={handleOpenEdit}
-                        onMoveToDay={handleMoveToDay}
-                        onDelete={async (p) => {
-                          if (p.id !== undefined) {
-                            await deletePlace(p.id);
-                            setToastMessage(`Removed "${p.name}"`);
-                          }
-                        }}
-                      />
-                    ))}
-                  </Stack>
-                </Box>
-              )}
+            (() => {
+              const hasLogistics =
+                dayFlights.length > 0 || dayLodging.length > 0 || dayTransit.length > 0;
+              const hasStops = dayStops.length > 0;
 
-              {dayLodging.length > 0 && (
-                <Box>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    fontWeight={700}
-                    sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
-                  >
-                    LODGING
-                  </Typography>
-                  <Stack spacing={1.5}>
-                    {dayLodging.map((place) => (
-                      <LodgingCard
-                        key={place.id}
-                        place={place}
-                        linkedExpense={
-                          place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
-                        }
-                        totalDays={totalDays}
-                        tripStartDate={trip.startDate}
-                        onEdit={handleOpenEdit}
-                        onMoveToDay={handleMoveToDay}
-                        onDelete={async (p) => {
-                          if (p.id !== undefined) {
-                            await deletePlace(p.id);
-                            setToastMessage(`Removed "${p.name}"`);
-                          }
+              const logisticsBlock = hasLogistics ? (
+                <Stack spacing={2.5}>
+                  {dayFlights.length > 0 && (
+                    <Box>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        fontWeight={700}
+                        sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                      >
+                        FLIGHTS
+                      </Typography>
+                      <Box
+                        sx={{
+                          display: 'grid',
+                          gridTemplateColumns:
+                            !hasStops && dayFlights.length > 1
+                              ? { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }
+                              : '1fr',
+                          gap: 1.5,
                         }}
-                      />
-                    ))}
-                  </Stack>
-                </Box>
-              )}
+                      >
+                        {dayFlights.map((place) => (
+                          <FlightCard
+                            key={place.id}
+                            place={place}
+                            linkedExpense={
+                              place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
+                            }
+                            totalDays={totalDays}
+                            tripStartDate={trip.startDate}
+                            onEdit={handleOpenEdit}
+                            onMoveToDay={handleMoveToDay}
+                            onDelete={async (p) => {
+                              if (p.id !== undefined) {
+                                await deletePlace(p.id);
+                                setToastMessage(`Removed "${p.name}"`);
+                              }
+                            }}
+                          />
+                        ))}
+                      </Box>
+                    </Box>
+                  )}
 
-              {dayTransit.length > 0 && (
-                <Box>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    fontWeight={700}
-                    sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
-                  >
-                    TRANSIT
-                  </Typography>
-                  <Stack spacing={1.5}>
-                    {dayTransit.map((place) => (
-                      <TransitCard
-                        key={place.id}
-                        place={place}
-                        linkedExpense={
-                          place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
-                        }
-                        totalDays={totalDays}
-                        tripStartDate={trip.startDate}
-                        onEdit={handleOpenEdit}
-                        onMoveToDay={handleMoveToDay}
-                        onDelete={async (p) => {
-                          if (p.id !== undefined) {
-                            await deletePlace(p.id);
-                            setToastMessage(`Removed "${p.name}"`);
-                          }
+                  {dayLodging.length > 0 && (
+                    <Box>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        fontWeight={700}
+                        sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                      >
+                        LODGING
+                      </Typography>
+                      <Box
+                        sx={{
+                          display: 'grid',
+                          gridTemplateColumns:
+                            !hasStops && dayLodging.length > 1
+                              ? { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }
+                              : '1fr',
+                          gap: 1.5,
                         }}
-                      />
-                    ))}
-                  </Stack>
-                </Box>
-              )}
+                      >
+                        {dayLodging.map((place) => (
+                          <LodgingCard
+                            key={place.id}
+                            place={place}
+                            linkedExpense={
+                              place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
+                            }
+                            totalDays={totalDays}
+                            tripStartDate={trip.startDate}
+                            onEdit={handleOpenEdit}
+                            onMoveToDay={handleMoveToDay}
+                            onDelete={async (p) => {
+                              if (p.id !== undefined) {
+                                await deletePlace(p.id);
+                                setToastMessage(`Removed "${p.name}"`);
+                              }
+                            }}
+                          />
+                        ))}
+                      </Box>
+                    </Box>
+                  )}
 
-              {dayStops.length > 0 && (
+                  {dayTransit.length > 0 && (
+                    <Box>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        fontWeight={700}
+                        sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                      >
+                        TRANSIT
+                      </Typography>
+                      <Box
+                        sx={{
+                          display: 'grid',
+                          gridTemplateColumns:
+                            !hasStops && dayTransit.length > 1
+                              ? { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }
+                              : '1fr',
+                          gap: 1.5,
+                        }}
+                      >
+                        {dayTransit.map((place) => (
+                          <TransitCard
+                            key={place.id}
+                            place={place}
+                            linkedExpense={
+                              place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
+                            }
+                            totalDays={totalDays}
+                            tripStartDate={trip.startDate}
+                            onEdit={handleOpenEdit}
+                            onMoveToDay={handleMoveToDay}
+                            onDelete={async (p) => {
+                              if (p.id !== undefined) {
+                                await deletePlace(p.id);
+                                setToastMessage(`Removed "${p.name}"`);
+                              }
+                            }}
+                          />
+                        ))}
+                      </Box>
+                    </Box>
+                  )}
+                </Stack>
+              ) : null;
+
+              const stopsBlock = hasStops ? (
                 <Box>
-                  {(dayFlights.length > 0 || dayLodging.length > 0 || dayTransit.length > 0) && (
+                  {hasLogistics && (
                     <Typography
                       variant="caption"
                       color="text.secondary"
@@ -645,7 +680,16 @@ export const TripDetailPage: React.FC = () => {
                       PLACES &amp; ACTIVITIES
                     </Typography>
                   )}
-                  <Stack spacing={1.5}>
+                  <Box
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns:
+                        !hasLogistics && dayStops.length > 1
+                          ? { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' }
+                          : '1fr',
+                      gap: 1.5,
+                    }}
+                  >
                     {dayStops.map((place, index) => (
                       <ItineraryStopCard
                         key={place.id}
@@ -685,10 +729,27 @@ export const TripDetailPage: React.FC = () => {
                         }}
                       />
                     ))}
-                  </Stack>
+                  </Box>
                 </Box>
-              )}
-            </Stack>
+              ) : null;
+
+              return (
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns:
+                      hasLogistics && hasStops
+                        ? { xs: '1fr', md: '5fr 7fr' }
+                        : '1fr',
+                    gap: 2.5,
+                    alignItems: 'start',
+                  }}
+                >
+                  {logisticsBlock}
+                  {stopsBlock}
+                </Box>
+              );
+            })()
           )}
 
           <Fab
@@ -697,8 +758,8 @@ export const TripDetailPage: React.FC = () => {
             onClick={handleOpenAdd}
             sx={{
               position: 'fixed',
-              bottom: 'calc(92px + env(safe-area-inset-bottom))',
-              right: 20,
+              bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
+              right: { xs: 20, md: 32 },
               zIndex: theme.zIndex.speedDial,
             }}
           >
@@ -743,7 +804,7 @@ export const TripDetailPage: React.FC = () => {
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: 'calc(92px + env(safe-area-inset-bottom))' }}
+        sx={{ bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 } }}
       />
     </Box>
   );

@@ -16,8 +16,10 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import type { Trip } from '../../db';
-import { CURRENCIES } from '../trips/tripCovers';
+import { CURRENCIES, formatCurrency } from '../trips/tripCovers';
+import { DEFAULT_SGD_RATES } from '../expenses/expenseCategories';
 
 interface ExchangeRatesDialogProps {
   open: boolean;
@@ -38,42 +40,66 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   const [newCurrency, setNewCurrency] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const baseCurrency = trip.currency || 'SGD';
+
   useEffect(() => {
     if (!open) return;
     const initial: Record<string, string> = {};
 
     Object.entries(trip.exchangeRates ?? {}).forEach(([code, val]) => {
-      if (code !== trip.currency) {
+      if (code !== baseCurrency) {
         initial[code] = String(val);
       }
     });
 
     usedCurrencies.forEach((code) => {
-      if (code !== trip.currency && !(code in initial)) {
-        initial[code] = '';
+      if (code !== baseCurrency && !(code in initial)) {
+        initial[code] =
+          baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
+            ? String(DEFAULT_SGD_RATES[code])
+            : '';
       }
     });
 
     setRates(initial);
 
     const firstAvailable = CURRENCIES.find(
-      (c) => c.code !== trip.currency && !(c.code in initial)
+      (c) => c.code !== baseCurrency && !(c.code in initial)
     );
     setNewCurrency(firstAvailable?.code ?? '');
-  }, [open, trip, usedCurrencies]);
+  }, [open, trip, usedCurrencies, baseCurrency]);
 
   const availableCurrencies = CURRENCIES.filter(
-    (c) => c.code !== trip.currency && !(c.code in rates)
+    (c) => c.code !== baseCurrency && !(c.code in rates)
   );
 
   const handleAddCurrency = () => {
     if (!newCurrency || newCurrency in rates) return;
-    const updated = { ...rates, [newCurrency]: '' };
+    const defaultHint =
+      baseCurrency === 'SGD' && DEFAULT_SGD_RATES[newCurrency]
+        ? String(DEFAULT_SGD_RATES[newCurrency])
+        : '';
+    const updated = { ...rates, [newCurrency]: defaultHint };
     setRates(updated);
     const next = CURRENCIES.find(
-      (c) => c.code !== trip.currency && !(c.code in updated)
+      (c) => c.code !== baseCurrency && !(c.code in updated)
     );
     setNewCurrency(next?.code ?? '');
+  };
+
+  const handleAutoFillSgdDefaults = () => {
+    const next = { ...rates };
+    Object.keys(next).forEach((code) => {
+      if (DEFAULT_SGD_RATES[code]) {
+        next[code] = String(DEFAULT_SGD_RATES[code]);
+      }
+    });
+    if (Object.keys(next).length === 0) {
+      next.MYR = String(DEFAULT_SGD_RATES.MYR);
+      next.JPY = String(DEFAULT_SGD_RATES.JPY);
+      next.THB = String(DEFAULT_SGD_RATES.THB);
+    }
+    setRates(next);
   };
 
   const handleRemoveCurrency = (code: string) => {
@@ -109,7 +135,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
       fullWidth
       maxWidth="xs"
       PaperProps={{
-        sx: { borderRadius: 4, bgcolor: 'background.default' },
+        sx: { borderRadius: 3, bgcolor: 'background.default' },
       }}
     >
       <form onSubmit={handleSave}>
@@ -127,7 +153,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
               Exchange Rates
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Base trip currency: <strong>{trip.currency}</strong>
+              Base currency: <strong>1 {baseCurrency}</strong> = foreign currency
             </Typography>
           </Box>
           <IconButton size="small" onClick={onClose} aria-label="Close">
@@ -137,16 +163,28 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
 
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 0.5 }}>
-            <Typography variant="body2" color="text.secondary">
-              Enter how much <strong>1 unit</strong> of a foreign currency equals in{' '}
-              <strong>{trip.currency}</strong> (e.g., 1 JPY = 0.0088 {trip.currency}).
-            </Typography>
+            <Box>
+              <Typography variant="body2" color="text.secondary">
+                Enter how much <strong>1 {baseCurrency}</strong> equals in each currency (e.g.,{' '}
+                <strong>1 {baseCurrency} = 3.182 MYR</strong>).
+              </Typography>
+              {baseCurrency === 'SGD' && (
+                <Button
+                  size="small"
+                  startIcon={<AutoFixHighIcon fontSize="small" />}
+                  onClick={handleAutoFillSgdDefaults}
+                  sx={{ mt: 1, px: 1.5, py: 0.5 }}
+                >
+                  Fill typical 1 SGD rates
+                </Button>
+              )}
+            </Box>
 
             {rateEntries.length === 0 ? (
               <Box
                 sx={{
                   p: 2,
-                  borderRadius: 3,
+                  borderRadius: 2,
                   bgcolor: 'background.paper',
                   textAlign: 'center',
                 }}
@@ -157,35 +195,63 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
               </Box>
             ) : (
               <Stack spacing={1.5}>
-                {rateEntries.map(([code, value]) => (
-                  <Box key={code} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <TextField
-                      label={`1 ${code} in ${trip.currency}`}
-                      type="number"
-                      placeholder="e.g. 1.35"
-                      value={value}
-                      onChange={(e) =>
-                        setRates((prev) => ({ ...prev, [code]: e.target.value }))
-                      }
-                      fullWidth
-                      size="small"
-                      inputProps={{ min: 0.000001, step: 'any', inputMode: 'decimal' }}
-                      InputProps={{
-                        sx: { borderRadius: 3 },
-                        endAdornment: (
-                          <InputAdornment position="end">{trip.currency}</InputAdornment>
-                        ),
-                      }}
-                    />
-                    <IconButton
-                      size="small"
-                      onClick={() => handleRemoveCurrency(code)}
-                      aria-label={`Remove ${code}`}
-                    >
-                      <DeleteOutlineIcon fontSize="small" />
-                    </IconButton>
-                  </Box>
-                ))}
+                {rateEntries.map(([code, value]) => {
+                  const numericVal = Number(value);
+                  const placeholder =
+                    baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
+                      ? String(DEFAULT_SGD_RATES[code])
+                      : 'e.g. 3.182';
+                  return (
+                    <Box key={code}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <TextField
+                          label={`1 ${baseCurrency} equals`}
+                          type="number"
+                          placeholder={placeholder}
+                          value={value}
+                          onChange={(e) =>
+                            setRates((prev) => ({ ...prev, [code]: e.target.value }))
+                          }
+                          fullWidth
+                          size="small"
+                          inputProps={{ min: 0.000001, step: 'any', inputMode: 'decimal' }}
+                          InputProps={{
+                            startAdornment: (
+                              <InputAdornment position="start">
+                                <Typography variant="caption" fontWeight={700} color="text.secondary">
+                                  1 {baseCurrency} =
+                                </Typography>
+                              </InputAdornment>
+                            ),
+                            endAdornment: (
+                              <InputAdornment position="end">
+                                <Typography variant="caption" fontWeight={700}>
+                                  {code}
+                                </Typography>
+                              </InputAdornment>
+                            ),
+                          }}
+                        />
+                        <IconButton
+                          size="small"
+                          onClick={() => handleRemoveCurrency(code)}
+                          aria-label={`Remove ${code}`}
+                        >
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </Box>
+                      {Number.isFinite(numericVal) && numericVal > 0 && (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ display: 'block', mt: 0.4, pl: 0.5 }}
+                        >
+                          100 {code} ≈ {formatCurrency(100 / numericVal, baseCurrency)}
+                        </Typography>
+                      )}
+                    </Box>
+                  );
+                })}
               </Stack>
             )}
 
@@ -198,7 +264,6 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                   value={newCurrency}
                   onChange={(e) => setNewCurrency(e.target.value)}
                   fullWidth
-                  InputProps={{ sx: { borderRadius: 3 } }}
                 >
                   {availableCurrencies.map((c) => (
                     <MenuItem key={c.code} value={c.code}>

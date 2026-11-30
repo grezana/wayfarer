@@ -66,7 +66,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
   );
 
   return (
-    <Card sx={{ borderRadius: 4, border: `1px solid ${theme.palette.divider}` }}>
+    <Card sx={{ borderRadius: '20px', border: `1px solid ${theme.palette.divider}` }}>
       <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
@@ -74,7 +74,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
               sx={{
                 width: 40,
                 height: 40,
-                borderRadius: 3,
+                borderRadius: '12px',
                 bgcolor: alpha('#5B4B8A', 0.16),
                 color: theme.palette.mode === 'dark' ? '#C7B8F5' : '#5B4B8A',
                 display: 'flex',
@@ -140,14 +140,14 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
             sx={{
               mt: 1.5,
               display: 'grid',
-              gridTemplateColumns: 'repeat(2, 1fr)',
+              gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
               gap: 1,
             }}
           >
             <Box
               sx={{
-                p: 1.25,
-                borderRadius: 2.5,
+                p: 1.5,
+                borderRadius: '14px',
                 bgcolor: 'background.default',
               }}
             >
@@ -169,8 +169,8 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
 
             <Box
               sx={{
-                p: 1.25,
-                borderRadius: 2.5,
+                p: 1.5,
+                borderRadius: '14px',
                 bgcolor: 'background.default',
               }}
             >
@@ -217,7 +217,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         slotProps={{
           paper: {
-            sx: { borderRadius: 3, minWidth: 190, maxHeight: 320 },
+            sx: { borderRadius: '16px', minWidth: 190, maxHeight: 320 },
           },
         }}
       >

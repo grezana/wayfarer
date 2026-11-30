@@ -82,12 +82,15 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
 
   return (
     <Card>
-      <CardContent sx={{ p: 1.75, '&:last-child': { pb: 1.75 } }}>
+      <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
         <Box
           sx={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(2, 1fr)',
-            gap: 1.25,
+            gridTemplateColumns: {
+              xs: 'repeat(2, minmax(0, 1fr))',
+              md: 'repeat(4, minmax(0, 1fr))',
+            },
+            gap: { xs: 1.25, sm: 1.5 },
           }}
         >
           {stats.map((item) => (
@@ -95,13 +98,16 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
               key={item.label}
               onClick={item.onClick}
               sx={{
-                p: 1.5,
-                borderRadius: 3,
+                p: { xs: 1.5, sm: 1.75 },
+                borderRadius: '14px',
                 bgcolor: 'background.default',
+                border: `1px solid ${theme.palette.divider}`,
                 cursor: 'pointer',
-                transition: 'background-color 0.15s ease',
+                minWidth: 0,
+                transition: 'background-color 0.15s ease, border-color 0.15s ease',
                 '&:hover': {
                   bgcolor: alpha(theme.palette.primary.main, 0.08),
+                  borderColor: alpha(theme.palette.primary.main, 0.3),
                 },
               }}
             >
@@ -111,18 +117,18 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
                   alignItems: 'center',
                   gap: 0.75,
                   color: 'primary.main',
-                  mb: 0.5,
+                  mb: 0.65,
                 }}
               >
                 {item.icon}
-                <Typography variant="caption" fontWeight={700} color="text.secondary">
+                <Typography variant="caption" fontWeight={700} color="text.secondary" noWrap>
                   {item.label.toUpperCase()}
                 </Typography>
               </Box>
               <Typography variant="subtitle2" fontWeight={700} noWrap>
                 {item.value}
               </Typography>
-              <Divider sx={{ my: 0.5, opacity: 0.5 }} />
+              <Divider sx={{ my: 0.6, opacity: 0.5 }} />
               <Typography variant="caption" color="text.secondary" noWrap display="block">
                 {item.sub}
               </Typography>

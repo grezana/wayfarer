@@ -479,7 +479,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
       maxWidth="sm"
       PaperProps={{
         sx: {
-          borderRadius: isMobile ? 0 : 4,
+          borderRadius: isMobile ? 0 : '24px',
           bgcolor: 'background.default',
         },
       }}
@@ -603,7 +603,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   </ToggleButtonGroup>
                 </Box>
 
-                <Stack direction="row" spacing={1.5}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                   <TextField
                     label="Airline"
                     placeholder="e.g., Emirates, SQ"
@@ -611,7 +611,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     onChange={(e) => setAirline(e.target.value)}
                     required
                     fullWidth
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                   <TextField
                     label="Flight Number"
@@ -619,8 +618,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     value={flightNumber}
                     onChange={(e) => setFlightNumber(e.target.value)}
                     required
-                    sx={{ minWidth: 145 }}
-                    InputProps={{ sx: { borderRadius: 3 } }}
+                    sx={{ minWidth: { sm: 150 } }}
                   />
                 </Stack>
 
@@ -632,7 +630,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     onChange={(e) => setFlightFrom(e.target.value)}
                     required
                     fullWidth
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                   <TextField
                     label="To"
@@ -641,7 +638,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     onChange={(e) => setFlightTo(e.target.value)}
                     required
                     fullWidth
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                 </Stack>
 
@@ -654,7 +650,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     required
                     fullWidth
                     InputLabelProps={{ shrink: true }}
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                   <TextField
                     label="Arrival Time"
@@ -664,7 +659,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     required
                     fullWidth
                     InputLabelProps={{ shrink: true }}
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                 </Stack>
 
@@ -674,7 +668,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   value={day}
                   onChange={(e) => setDay(Number(e.target.value))}
                   fullWidth
-                  InputProps={{ sx: { borderRadius: 3 } }}
                 >
                   <MenuItem value={0}>Saved Ideas (Unscheduled)</MenuItem>
                   {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
@@ -701,7 +694,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                         value={pnr}
                         onChange={(e) => setPnr(e.target.value)}
                         fullWidth
-                        InputProps={{ sx: { borderRadius: 3 } }}
                       />
                       <TextField
                         label="Booking Code"
@@ -709,7 +701,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                         value={bookingCode}
                         onChange={(e) => setBookingCode(e.target.value)}
                         fullWidth
-                        InputProps={{ sx: { borderRadius: 3 } }}
                       />
                     </Stack>
                     <Stack direction="row" spacing={1.5}>
@@ -719,7 +710,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                         value={terminal}
                         onChange={(e) => setTerminal(e.target.value)}
                         fullWidth
-                        InputProps={{ sx: { borderRadius: 3 } }}
                       />
                       <TextField
                         label="Gate"
@@ -727,7 +717,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                         value={gate}
                         onChange={(e) => setGate(e.target.value)}
                         fullWidth
-                        InputProps={{ sx: { borderRadius: 3 } }}
                       />
                     </Stack>
                   </Stack>
@@ -791,7 +780,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                       required
                       InputProps={{
                         ...params.InputProps,
-                        sx: { borderRadius: 3 },
                         startAdornment: (
                           <SearchIcon sx={{ color: 'text.secondary', mr: 1, fontSize: 20 }} />
                         ),
@@ -812,7 +800,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   value={day}
                   onChange={(e) => setDay(Number(e.target.value))}
                   fullWidth
-                  InputProps={{ sx: { borderRadius: 3 } }}
                 >
                   <MenuItem value={0}>Saved Ideas (Unscheduled)</MenuItem>
                   {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
@@ -822,7 +809,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   ))}
                 </TextField>
 
-                <Stack direction="row" spacing={1.5}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                   <TextField
                     label="Check-in Date"
                     type="date"
@@ -831,20 +818,18 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     required
                     fullWidth
                     InputLabelProps={{ shrink: true }}
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                   <TextField
                     label="Check-in Time"
                     type="time"
                     value={checkInTime}
                     onChange={(e) => setCheckInTime(e.target.value)}
-                    sx={{ minWidth: 145 }}
+                    sx={{ minWidth: { sm: 145 } }}
                     InputLabelProps={{ shrink: true }}
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                 </Stack>
 
-                <Stack direction="row" spacing={1.5}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                   <TextField
                     label="Check-out Date"
                     type="date"
@@ -853,16 +838,14 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     required
                     fullWidth
                     InputLabelProps={{ shrink: true }}
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                   <TextField
                     label="Check-out Time"
                     type="time"
                     value={checkOutTime}
                     onChange={(e) => setCheckOutTime(e.target.value)}
-                    sx={{ minWidth: 145 }}
+                    sx={{ minWidth: { sm: 145 } }}
                     InputLabelProps={{ shrink: true }}
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                 </Stack>
               </>
@@ -870,7 +853,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
             {category === 'transit' && (
               <>
-                <Stack direction="row" spacing={1.5}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                   <TextField
                     label="From"
                     placeholder="e.g., Da Nang Airport"
@@ -878,7 +861,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     onChange={(e) => setTransitFrom(e.target.value)}
                     required
                     fullWidth
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                   <TextField
                     label="To"
@@ -887,7 +869,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     onChange={(e) => setTransitTo(e.target.value)}
                     required
                     fullWidth
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                 </Stack>
 
@@ -897,17 +878,15 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   value={transitMode}
                   onChange={(e) => setTransitMode(e.target.value)}
                   fullWidth
-                  InputProps={{ sx: { borderRadius: 3 } }}
                 />
 
-                <Stack direction="row" spacing={1.5}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                   <TextField
                     select
                     label="Day"
                     value={day}
                     onChange={(e) => setDay(Number(e.target.value))}
                     fullWidth
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   >
                     <MenuItem value={0}>Saved Ideas (Unscheduled)</MenuItem>
                     {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
@@ -922,9 +901,8 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     type="time"
                     value={time}
                     onChange={(e) => setTime(e.target.value)}
-                    sx={{ minWidth: 145 }}
+                    sx={{ minWidth: { sm: 145 } }}
                     InputLabelProps={{ shrink: true }}
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                 </Stack>
               </>
@@ -986,7 +964,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                       required
                       InputProps={{
                         ...params.InputProps,
-                        sx: { borderRadius: 3 },
                         startAdornment: (
                           <SearchIcon sx={{ color: 'text.secondary', mr: 1, fontSize: 20 }} />
                         ),
@@ -1001,14 +978,13 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   )}
                 />
 
-                <Stack direction="row" spacing={1.5}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                   <TextField
                     select
                     label="Day"
                     value={day}
                     onChange={(e) => setDay(Number(e.target.value))}
                     fullWidth
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   >
                     <MenuItem value={0}>Saved Ideas (Unscheduled)</MenuItem>
                     {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
@@ -1023,9 +999,8 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     type="time"
                     value={time}
                     onChange={(e) => setTime(e.target.value)}
-                    sx={{ minWidth: 145 }}
+                    sx={{ minWidth: { sm: 145 } }}
                     InputLabelProps={{ shrink: true }}
-                    InputProps={{ sx: { borderRadius: 3 } }}
                   />
                 </Stack>
               </>
@@ -1047,8 +1022,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   label="Currency"
                   value={expenseCurrency}
                   onChange={(e) => setExpenseCurrency(e.target.value)}
-                  sx={{ minWidth: 110 }}
-                  InputProps={{ sx: { borderRadius: 3 } }}
+                  sx={{ minWidth: 108 }}
                 >
                   {CURRENCIES.map((c) => (
                     <MenuItem key={c.code} value={c.code}>
@@ -1068,7 +1042,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   error={!expenseValid && trimmedExpense !== ''}
                   inputProps={{ min: 0, step: 'any', inputMode: 'decimal' }}
                   InputProps={{
-                    sx: { borderRadius: 3 },
                     endAdornment: isForeignExpense && parsedExpense > 0 && (
                       <InputAdornment position="end">
                         <Typography variant="caption" color="text.secondary" fontWeight={600}>
@@ -1114,7 +1087,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               multiline
               minRows={2}
               maxRows={4}
-              InputProps={{ sx: { borderRadius: 3 } }}
             />
           </Stack>
         </DialogContent>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -14,6 +14,7 @@ import {
   useTheme,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import LuggageIcon from '@mui/icons-material/Luggage';
 import {
   db,
@@ -24,6 +25,7 @@ import {
   type Place,
   type Trip,
 } from '../../db';
+import { seedSampleTrips, seedSampleTripsIfEmpty } from '../../db/demoData';
 import { TripCard } from './TripCard';
 import { TripFormDialog } from './TripFormDialog';
 
@@ -42,6 +44,21 @@ export const TripsPage: React.FC = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
   const [deletedSnapshot, setDeletedSnapshot] = useState<DeletedTripSnapshot | null>(null);
+  const [seeding, setSeeding] = useState(false);
+
+  useEffect(() => {
+    void seedSampleTripsIfEmpty();
+  }, []);
+
+  const handleLoadSamples = async () => {
+    if (seeding) return;
+    setSeeding(true);
+    try {
+      await seedSampleTrips();
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   const handleOpenCreate = () => {
     setEditingTrip(null);
@@ -133,7 +150,7 @@ export const TripsPage: React.FC = () => {
               sx={{
                 width: 64,
                 height: 64,
-                borderRadius: 4,
+                borderRadius: '18px',
                 bgcolor: 'primary.light',
                 color: theme.palette.mode === 'light' ? '#002020' : '#6FF7F6',
                 display: 'flex',
@@ -147,36 +164,58 @@ export const TripsPage: React.FC = () => {
             <Typography variant="h6" fontWeight={700}>
               No trips yet
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 280 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 320 }}>
               Start planning your next getaway with day-by-day itineraries, offline maps, and expense tracking.
             </Typography>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={handleOpenCreate}
-              sx={{ mt: 1 }}
-            >
-              Create First Trip
-            </Button>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ mt: 1 }}>
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={handleOpenCreate}
+              >
+                Create First Trip
+              </Button>
+              <Button
+                variant="outlined"
+                startIcon={<AutoAwesomeIcon />}
+                onClick={handleLoadSamples}
+                disabled={seeding}
+              >
+                Load Sample Trips
+              </Button>
+            </Stack>
           </CardContent>
         </Card>
       ) : (
         <Stack spacing={2}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 0.5 }}>
-            <Typography variant="subtitle2" color="text.secondary" fontWeight={600}>
+            <Typography variant="subtitle2" color="text.secondary" fontWeight={700}>
               {trips.length} {trips.length === 1 ? 'TRIP' : 'TRIPS'}
             </Typography>
           </Box>
 
-          {trips.map((trip) => (
-            <TripCard
-              key={trip.id}
-              trip={trip}
-              onSelect={handleSelectTrip}
-              onEdit={handleOpenEdit}
-              onDelete={handleDeleteTrip}
-            />
-          ))}
+          <Box
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: {
+                xs: '1fr',
+                sm: 'repeat(2, minmax(0, 1fr))',
+                lg: 'repeat(3, minmax(0, 1fr))',
+              },
+              gap: 2,
+              alignItems: 'stretch',
+            }}
+          >
+            {trips.map((trip) => (
+              <TripCard
+                key={trip.id}
+                trip={trip}
+                onSelect={handleSelectTrip}
+                onEdit={handleOpenEdit}
+                onDelete={handleDeleteTrip}
+              />
+            ))}
+          </Box>
         </Stack>
       )}
 
@@ -186,8 +225,8 @@ export const TripsPage: React.FC = () => {
         onClick={handleOpenCreate}
         sx={{
           position: 'fixed',
-          bottom: 'calc(92px + env(safe-area-inset-bottom))',
-          right: 20,
+          bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
+          right: { xs: 20, md: 32 },
           zIndex: theme.zIndex.speedDial,
         }}
       >
@@ -220,7 +259,7 @@ export const TripsPage: React.FC = () => {
           </Button>
         }
         sx={{
-          bottom: 'calc(92px + env(safe-area-inset-bottom))',
+          bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
         }}
       />
     </Box>

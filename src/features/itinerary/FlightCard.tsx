@@ -101,7 +101,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
     <>
       <Card
         sx={{
-          borderRadius: 5,
+          borderRadius: '20px',
           border: `1px solid ${theme.palette.divider}`,
         }}
       >
@@ -177,7 +177,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
               display: 'grid',
               gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
               alignItems: 'center',
-              gap: 1.5,
+              gap: { xs: 1, sm: 1.5 },
               mb: 2,
             }}
           >
@@ -186,7 +186,11 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                 variant="h5"
                 fontWeight={800}
                 noWrap
-                sx={{ letterSpacing: '-0.02em', lineHeight: 1.15 }}
+                sx={{
+                  fontSize: { xs: '1.25rem', sm: '1.5rem' },
+                  letterSpacing: '-0.02em',
+                  lineHeight: 1.15,
+                }}
               >
                 {from}
               </Typography>
@@ -211,7 +215,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                minWidth: 88,
+                minWidth: { xs: 74, sm: 92 },
                 px: 0.5,
               }}
             >
@@ -270,7 +274,11 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                 variant="h5"
                 fontWeight={800}
                 noWrap
-                sx={{ letterSpacing: '-0.02em', lineHeight: 1.15 }}
+                sx={{
+                  fontSize: { xs: '1.25rem', sm: '1.5rem' },
+                  letterSpacing: '-0.02em',
+                  lineHeight: 1.15,
+                }}
               >
                 {to}
               </Typography>
@@ -301,6 +309,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
               gap: 1.5,
             }}
           >
@@ -355,7 +364,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         slotProps={{
           paper: {
-            sx: { borderRadius: 3, minWidth: 190, maxHeight: 320 },
+            sx: { borderRadius: '16px', minWidth: 190, maxHeight: 320 },
           },
         }}
       >
@@ -425,7 +434,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         fullWidth
         maxWidth="xs"
         PaperProps={{
-          sx: { borderRadius: 4, bgcolor: 'background.default' },
+          sx: { borderRadius: '24px', bgcolor: 'background.default' },
         }}
       >
         <DialogTitle
@@ -473,7 +482,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
             <Box
               sx={{
                 p: 1.75,
-                borderRadius: 3,
+                borderRadius: '14px',
                 bgcolor: 'background.paper',
                 display: 'grid',
                 gridTemplateColumns: '1fr auto 1fr',
@@ -538,8 +547,8 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                 <Box
                   key={item.label}
                   sx={{
-                    p: 1.25,
-                    borderRadius: 2.5,
+                    p: 1.5,
+                    borderRadius: '14px',
                     bgcolor: alpha(theme.palette.background.paper, 0.8),
                     border: `1px solid ${theme.palette.divider}`,
                   }}
@@ -563,7 +572,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
               <Box
                 sx={{
                   p: 1.5,
-                  borderRadius: 2.5,
+                  borderRadius: '14px',
                   bgcolor: 'background.paper',
                 }}
               >

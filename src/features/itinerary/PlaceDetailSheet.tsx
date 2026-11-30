@@ -51,8 +51,8 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
       disableSwipeToOpen
       PaperProps={{
         sx: {
-          borderTopLeftRadius: 28,
-          borderTopRightRadius: 28,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
           bgcolor: 'background.default',
           maxWidth: 'sm',
           mx: 'auto',
@@ -161,7 +161,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 gap: 1,
               }}
             >
-              <Box sx={{ p: 1.25, borderRadius: 2.5, bgcolor: 'background.paper' }}>
+              <Box sx={{ p: 1.5, borderRadius: '14px', bgcolor: 'background.paper' }}>
                 <Typography variant="caption" color="text.secondary" fontWeight={700} display="block">
                   CHECK-IN
                 </Typography>
@@ -174,7 +174,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                   </Typography>
                 )}
               </Box>
-              <Box sx={{ p: 1.25, borderRadius: 2.5, bgcolor: 'background.paper' }}>
+              <Box sx={{ p: 1.5, borderRadius: '14px', bgcolor: 'background.paper' }}>
                 <Typography variant="caption" color="text.secondary" fontWeight={700} display="block">
                   CHECK-OUT
                 </Typography>
@@ -195,7 +195,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
               sx={{
                 mt: 2,
                 p: 1.75,
-                borderRadius: 3,
+                borderRadius: '14px',
                 bgcolor: 'background.paper',
               }}
             >

@@ -1,20 +1,25 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useMediaQuery } from '@mui/material';
 import {
+  FONT_STYLES,
   MATERIAL_YOU_THEMES,
   getMaterialYouPreset,
+  type FontStyleId,
   type MaterialYouThemeId,
   type ThemeModePreference,
 } from './theme';
 
 const MODE_STORAGE_KEY = 'wayfarer_theme_mode';
 const PALETTE_STORAGE_KEY = 'wayfarer_material_theme';
+const FONT_STORAGE_KEY = 'wayfarer_font_style';
 
 interface ThemePreferenceContextValue {
   themeMode: ThemeModePreference;
   setThemeMode: (mode: ThemeModePreference) => void;
   materialThemeId: MaterialYouThemeId;
   setMaterialThemeId: (id: MaterialYouThemeId) => void;
+  fontStyleId: FontStyleId;
+  setFontStyleId: (id: FontStyleId) => void;
   resolvedMode: 'light' | 'dark';
   systemPrefersDark: boolean;
 }
@@ -45,6 +50,18 @@ function readStoredPalette(): MaterialYouThemeId {
   return 'teal';
 }
 
+function readStoredFont(): FontStyleId {
+  try {
+    const val = localStorage.getItem(FONT_STORAGE_KEY);
+    if (val && FONT_STYLES.some((f) => f.id === val)) {
+      return val as FontStyleId;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'jakarta';
+}
+
 export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -52,6 +69,7 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
   const [themeMode, setThemeModeState] = useState<ThemeModePreference>(readStoredMode);
   const [materialThemeId, setMaterialThemeIdState] =
     useState<MaterialYouThemeId>(readStoredPalette);
+  const [fontStyleId, setFontStyleIdState] = useState<FontStyleId>(readStoredFont);
 
   const setThemeMode = (mode: ThemeModePreference) => {
     setThemeModeState(mode);
@@ -66,6 +84,15 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     setMaterialThemeIdState(id);
     try {
       localStorage.setItem(PALETTE_STORAGE_KEY, id);
+    } catch {
+      // ignore
+    }
+  };
+
+  const setFontStyleId = (id: FontStyleId) => {
+    setFontStyleIdState(id);
+    try {
+      localStorage.setItem(FONT_STORAGE_KEY, id);
     } catch {
       // ignore
     }
@@ -91,10 +118,12 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       setThemeMode,
       materialThemeId,
       setMaterialThemeId,
+      fontStyleId,
+      setFontStyleId,
       resolvedMode,
       systemPrefersDark,
     }),
-    [themeMode, materialThemeId, resolvedMode, systemPrefersDark]
+    [themeMode, materialThemeId, fontStyleId, resolvedMode, systemPrefersDark]
   );
 
   return (

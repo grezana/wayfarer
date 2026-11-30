@@ -36,11 +36,11 @@ const RouteFallback: React.FC = () => (
 );
 
 const ThemedAppContent: React.FC = () => {
-  const { resolvedMode, materialThemeId } = useThemePreference();
+  const { resolvedMode, materialThemeId, fontStyleId } = useThemePreference();
 
   const theme = useMemo(
-    () => getAppTheme(resolvedMode, materialThemeId),
-    [resolvedMode, materialThemeId]
+    () => getAppTheme(resolvedMode, materialThemeId, fontStyleId),
+    [resolvedMode, materialThemeId, fontStyleId]
   );
 
   return (
