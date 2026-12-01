@@ -35,7 +35,8 @@ import type {
   PlaceCategory,
   TransitDetails,
 } from '../../db';
-import { CURRENCIES, formatCurrency } from '../trips/tripCovers';
+import { formatCurrency } from '../trips/tripCovers';
+import { CurrencyField } from '../../components/CurrencyField';
 import {
   convertToTripCurrency,
   getExpenseCategoryMeta,
@@ -307,18 +308,22 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
     initialPlace?.lodgingDetails?.hotelName,
   ]);
 
+  const normalizedExpenseCurrency =
+    expenseCurrency.trim().toUpperCase() || tripCurrency || 'SGD';
   const trimmedExpense = expenseAmount.trim();
   const parsedExpense = trimmedExpense === '' ? 0 : Number(trimmedExpense);
   const expenseRequired = category === 'flights';
-  const expenseValid = expenseRequired
-    ? Number.isFinite(parsedExpense) && parsedExpense > 0
-    : trimmedExpense === '' || (Number.isFinite(parsedExpense) && parsedExpense >= 0);
+  const expenseValid =
+    expenseCurrency.trim().length > 0 &&
+    (expenseRequired
+      ? Number.isFinite(parsedExpense) && parsedExpense > 0
+      : trimmedExpense === '' || (Number.isFinite(parsedExpense) && parsedExpense >= 0));
 
-  const isForeignExpense = expenseCurrency !== tripCurrency;
-  const hasConfiguredRate = Boolean(tripExchangeRates?.[expenseCurrency]);
+  const isForeignExpense = normalizedExpenseCurrency !== tripCurrency;
+  const hasConfiguredRate = Boolean(tripExchangeRates?.[normalizedExpenseCurrency]);
   const convertedExpense =
     parsedExpense > 0
-      ? convertToTripCurrency(parsedExpense, expenseCurrency, {
+      ? convertToTripCurrency(parsedExpense, normalizedExpenseCurrency, {
           currency: tripCurrency,
           exchangeRates: tripExchangeRates,
         })
@@ -390,7 +395,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
     try {
       const expensePayload: PlaceExpenseInput | null =
         parsedExpense > 0
-          ? { amount: parsedExpense, currency: expenseCurrency }
+          ? { amount: parsedExpense, currency: normalizedExpenseCurrency }
           : null;
 
       let resolvedName = name.trim();
@@ -1017,19 +1022,12 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                 {expenseRequired ? 'EXPENSE *' : 'EXPENSE (OPTIONAL)'}
               </Typography>
               <Stack direction="row" spacing={1.25}>
-                <TextField
-                  select
-                  label="Currency"
+                <CurrencyField
                   value={expenseCurrency}
-                  onChange={(e) => setExpenseCurrency(e.target.value)}
-                  sx={{ minWidth: 108 }}
-                >
-                  {CURRENCIES.map((c) => (
-                    <MenuItem key={c.code} value={c.code}>
-                      {c.code}
-                    </MenuItem>
-                  ))}
-                </TextField>
+                  onChange={setExpenseCurrency}
+                  extraCodes={Object.keys(tripExchangeRates ?? {})}
+                  sx={{ width: { xs: 120, sm: 136 }, flexShrink: 0 }}
+                />
 
                 <TextField
                   label="Cost / Expense"

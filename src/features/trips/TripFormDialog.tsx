@@ -7,7 +7,6 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
-  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -17,7 +16,8 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import CheckIcon from '@mui/icons-material/Check';
 import type { NewTrip, Trip } from '../../db';
-import { COVER_PRESETS, CURRENCIES } from './tripCovers';
+import { COVER_PRESETS } from './tripCovers';
+import { CurrencyField } from '../../components/CurrencyField';
 
 interface TripFormDialogProps {
   open: boolean;
@@ -73,6 +73,8 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
     }
   }, [open, initialTrip]);
 
+  const normalizedCurrency = currency.trim().toUpperCase() || 'SGD';
+
   const dateInvalid = Boolean(startDate && endDate && endDate < startDate);
   const isFormValid =
     name.trim().length > 0 &&
@@ -80,6 +82,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
     Boolean(startDate) &&
     Boolean(endDate) &&
     !dateInvalid &&
+    currency.trim().length > 0 &&
     Number(budget) >= 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -94,7 +97,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
           destination: destination.trim(),
           startDate,
           endDate,
-          currency,
+          currency: normalizedCurrency,
           budget: Number(budget) || 0,
           cover,
         },
@@ -233,19 +236,12 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
             </Stack>
 
             <Stack direction="row" spacing={1.5}>
-              <TextField
-                select
-                label="Currency"
+              <CurrencyField
                 value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                sx={{ minWidth: 120 }}
-              >
-                {CURRENCIES.map((c) => (
-                  <MenuItem key={c.code} value={c.code}>
-                    {c.code}
-                  </MenuItem>
-                ))}
-              </TextField>
+                onChange={setCurrency}
+                extraCodes={initialTrip ? Object.keys(initialTrip.exchangeRates ?? {}) : []}
+                sx={{ width: { xs: 124, sm: 140 }, flexShrink: 0 }}
+              />
 
               <TextField
                 label="Total Budget"

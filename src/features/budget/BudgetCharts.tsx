@@ -54,14 +54,14 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
   }
 
   return (
-    <Stack spacing={2}>
-      <Card>
-        <CardContent sx={{ p: 2.5 }}>
+    <Stack spacing={2} sx={{ minWidth: 0, width: '100%' }}>
+      <Card sx={{ minWidth: 0, overflow: 'hidden' }}>
+        <CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
           <Typography variant="subtitle1" fontWeight={700} gutterBottom>
             Spending by Category
           </Typography>
 
-          <Box sx={{ position: 'relative', width: '100%', height: 220 }}>
+          <Box sx={{ position: 'relative', width: '100%', height: 220, minWidth: 0 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -103,12 +103,14 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                 alignItems: 'center',
                 justifyContent: 'center',
                 pointerEvents: 'none',
+                px: 4,
+                textAlign: 'center',
               }}
             >
               <Typography variant="caption" color="text.secondary" fontWeight={600}>
                 TOTAL
               </Typography>
-              <Typography variant="subtitle2" fontWeight={700}>
+              <Typography variant="subtitle2" fontWeight={700} noWrap sx={{ maxWidth: 108 }}>
                 {formatCurrency(totalSpent, currency)}
               </Typography>
             </Box>
@@ -125,9 +127,10 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 1,
+                    minWidth: 0,
                   }}
                 >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: 1 }}>
                     <Box
                       sx={{
                         width: 10,
@@ -141,7 +144,11 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                       {item.label}
                     </Typography>
                   </Box>
-                  <Typography variant="body2" fontWeight={600}>
+                  <Typography
+                    variant="body2"
+                    fontWeight={600}
+                    sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+                  >
                     {formatCurrency(item.value, currency)}{' '}
                     <Typography component="span" variant="caption" color="text.secondary">
                       ({pct}%)
@@ -155,15 +162,15 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
       </Card>
 
       {dailyData.length > 0 && (
-        <Card>
-          <CardContent sx={{ p: 2.5 }}>
+        <Card sx={{ minWidth: 0, overflow: 'hidden' }}>
+          <CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
             <Typography variant="subtitle1" fontWeight={700} gutterBottom>
               Daily Spending
             </Typography>
 
-            <Box sx={{ width: '100%', height: 210, mt: 1 }}>
+            <Box sx={{ width: '100%', height: 210, mt: 1, minWidth: 0 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dailyData} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                <BarChart data={dailyData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
@@ -176,6 +183,7 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                     tickLine={false}
                   />
                   <YAxis
+                    width={42}
                     tick={{ fill: theme.palette.text.secondary, fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}

@@ -39,16 +39,24 @@ export const COVER_PRESETS: CoverPreset[] = [
 
 export const CURRENCIES = [
   { code: 'SGD', label: 'SGD — Singapore Dollar' },
+  { code: 'MYR', label: 'MYR — Malaysian Ringgit' },
   { code: 'USD', label: 'USD — US Dollar' },
   { code: 'EUR', label: 'EUR — Euro' },
   { code: 'JPY', label: 'JPY — Japanese Yen' },
-  { code: 'MYR', label: 'MYR — Malaysian Ringgit' },
   { code: 'THB', label: 'THB — Thai Baht' },
   { code: 'VND', label: 'VND — Vietnamese Dong' },
   { code: 'IDR', label: 'IDR — Indonesian Rupiah' },
   { code: 'KRW', label: 'KRW — South Korean Won' },
+  { code: 'HKD', label: 'HKD — Hong Kong Dollar' },
+  { code: 'TWD', label: 'TWD — New Taiwan Dollar' },
+  { code: 'CNY', label: 'CNY — Chinese Yuan' },
   { code: 'GBP', label: 'GBP — British Pound' },
   { code: 'AUD', label: 'AUD — Australian Dollar' },
+  { code: 'CHF', label: 'CHF — Swiss Franc' },
+  { code: 'CAD', label: 'CAD — Canadian Dollar' },
+  { code: 'NZD', label: 'NZD — New Zealand Dollar' },
+  { code: 'PHP', label: 'PHP — Philippine Peso' },
+  { code: 'INR', label: 'INR — Indian Rupee' },
 ];
 
 export function resolveCoverStyle(cover?: string): string {
@@ -90,13 +98,18 @@ export function getTripDurationDays(startDate: string, endDate: string): number 
 }
 
 export function formatCurrency(amount: number, currency: string): string {
+  const code = (currency || 'SGD').trim().toUpperCase();
   try {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency,
-      maximumFractionDigits: currency === 'JPY' || currency === 'VND' || currency === 'IDR' || currency === 'KRW' ? 0 : 2,
+      currency: code,
+      maximumFractionDigits:
+        code === 'JPY' || code === 'VND' || code === 'IDR' || code === 'KRW' ? 0 : 2,
     }).format(amount);
   } catch {
-    return `${currency} ${amount.toLocaleString()}`;
+    return `${code} ${amount.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
   }
 }

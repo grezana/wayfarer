@@ -31,6 +31,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import CloseIcon from '@mui/icons-material/Close';
 import type { Expense, Place } from '../../db';
 import { formatCurrency } from '../trips/tripCovers';
+import { ExpenseBadge } from './ExpenseBadge';
 import {
   computeFlightDuration,
   formatShortDisplayDate,
@@ -313,13 +314,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
               gap: 1.5,
             }}
           >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="h6" fontWeight={800} sx={{ lineHeight: 1.15 }}>
-                {linkedExpense && linkedExpense.amount > 0
-                  ? formatCurrency(linkedExpense.amount, linkedExpense.currency)
-                  : '—'}
-              </Typography>
-              <Typography variant="caption" color="text.secondary" noWrap display="block" sx={{ mt: 0.25 }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.65, minWidth: 0 }}>
+              <ExpenseBadge expense={linkedExpense} />
+              <Typography variant="caption" color="text.secondary" noWrap display="block">
                 {quickTags.length > 0
                   ? quickTags.join(' · ')
                   : flightNumber

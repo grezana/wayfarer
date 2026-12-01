@@ -19,6 +19,7 @@ import ExploreIcon from '@mui/icons-material/Explore';
 import MapIcon from '@mui/icons-material/Map';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import TuneIcon from '@mui/icons-material/Tune';
+import FormatListNumberedIcon from '@mui/icons-material/FormatListNumbered';
 import InstallMobileIcon from '@mui/icons-material/InstallMobile';
 import CloudOffIcon from '@mui/icons-material/CloudOff';
 import {
@@ -33,6 +34,22 @@ const NAV_ITEMS = [
   { label: 'Budget', path: '/budget', icon: <AccountBalanceWalletIcon /> },
   { label: 'Settings', path: '/settings', icon: <TuneIcon /> },
 ];
+
+function getPageHeader(pathname: string): { title: string; icon: React.ReactElement } {
+  if (pathname.startsWith('/trips/')) {
+    return { title: 'Itinerary', icon: <FormatListNumberedIcon fontSize="small" /> };
+  }
+  if (pathname.startsWith('/map')) {
+    return { title: 'Map', icon: <MapIcon fontSize="small" /> };
+  }
+  if (pathname.startsWith('/budget')) {
+    return { title: 'Budget', icon: <AccountBalanceWalletIcon fontSize="small" /> };
+  }
+  if (pathname.startsWith('/settings')) {
+    return { title: 'Settings', icon: <TuneIcon fontSize="small" /> };
+  }
+  return { title: 'Trips', icon: <ExploreIcon fontSize="small" /> };
+}
 
 export const AppLayout: React.FC = () => {
   const location = useLocation();
@@ -68,8 +85,7 @@ export const AppLayout: React.FC = () => {
     location.pathname.startsWith(item.path)
   );
 
-  const activeTitle =
-    NAV_ITEMS[currentTab >= 0 ? currentTab : 0]?.label ?? 'Wayfarer';
+  const pageHeader = getPageHeader(location.pathname);
 
   return (
     <Box
@@ -78,6 +94,7 @@ export const AppLayout: React.FC = () => {
         flexDirection: 'column',
         minHeight: '100dvh',
         bgcolor: 'background.default',
+        overflowX: 'clip',
       }}
     >
       <PwaUpdatePrompt />
@@ -104,11 +121,32 @@ export const AppLayout: React.FC = () => {
             px: { xs: 2, sm: 3 },
           }}
         >
-          <Typography variant="h6" sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}>
-            {activeTitle === 'Trips' ? 'Wayfarer' : activeTitle}
-          </Typography>
+          <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
+            <Box
+              sx={{
+                width: 34,
+                height: 34,
+                borderRadius: '10px',
+                bgcolor: alpha(theme.palette.primary.main, 0.14),
+                color: 'primary.main',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              {pageHeader.icon}
+            </Box>
+            <Typography
+              variant="h6"
+              noWrap
+              sx={{ fontWeight: 700, letterSpacing: '-0.02em' }}
+            >
+              {pageHeader.title}
+            </Typography>
+          </Stack>
 
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
             {!isOnline && (
               <Chip
                 size="small"
@@ -139,6 +177,7 @@ export const AppLayout: React.FC = () => {
         maxWidth="lg"
         sx={{
           flex: 1,
+          minWidth: 0,
           pt: { xs: 2, md: 3 },
           pb: 'calc(104px + env(safe-area-inset-bottom))',
           px: { xs: 2, sm: 3 },

@@ -19,9 +19,8 @@ import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import EditIcon from '@mui/icons-material/Edit';
 import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import type { Expense, Place } from '../../db';
-import { formatCurrency } from '../trips/tripCovers';
+import { ExpenseBadge } from './ExpenseBadge';
 import { getCategoryMeta, getDateForTripDay } from './placeCategories';
 
 interface ItineraryStopCardProps {
@@ -140,21 +139,7 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
                   sx={{ height: 24, fontSize: '0.72rem', fontWeight: 600 }}
                 />
               )}
-              {linkedExpense && linkedExpense.amount > 0 && (
-                <Chip
-                  size="small"
-                  icon={<PaymentsOutlinedIcon sx={{ fontSize: 14 }} />}
-                  label={formatCurrency(linkedExpense.amount, linkedExpense.currency)}
-                  variant="outlined"
-                  sx={{
-                    height: 24,
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    color: 'primary.main',
-                    borderColor: 'primary.main',
-                  }}
-                />
-              )}
+              <ExpenseBadge expense={linkedExpense} />
             </Box>
 
             <Typography

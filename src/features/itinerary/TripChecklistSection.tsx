@@ -8,7 +8,6 @@ import {
   Chip,
   IconButton,
   LinearProgress,
-  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -16,7 +15,10 @@ import {
   useTheme,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import CheckIcon from '@mui/icons-material/Check';
+import CloseIcon from '@mui/icons-material/Close';
 import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import { useChecklist } from '../../db';
 
@@ -24,25 +26,29 @@ interface TripChecklistSectionProps {
   tripId: number;
 }
 
-const CHECKLIST_CATEGORIES = ['Essentials', 'Clothing', 'Tech', 'Documents', 'Toiletries'];
-
-const STARTER_PACKING_ITEMS: Array<{ text: string; category: string }> = [
-  { text: 'Passport & travel insurance PDF', category: 'Documents' },
-  { text: 'Universal travel adapter & charger', category: 'Tech' },
-  { text: 'Power bank & charging cables', category: 'Tech' },
-  { text: 'Local currency / travel card', category: 'Essentials' },
-  { text: 'Daily medications & basic first-aid', category: 'Essentials' },
-  { text: 'Comfortable walking shoes', category: 'Clothing' },
+const STARTER_PACKING_ITEMS: string[] = [
+  'Passport & travel insurance PDF',
+  'Universal travel adapter & charger',
+  'Power bank & charging cables',
+  'Local currency / travel card',
+  'Daily medications & basic first-aid',
+  'Comfortable walking shoes',
 ];
 
 export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ tripId }) => {
   const theme = useTheme();
-  const { items, addChecklistItem, toggleChecklistItem, deleteChecklistItem } =
-    useChecklist(tripId);
+  const {
+    items,
+    addChecklistItem,
+    updateChecklistItem,
+    toggleChecklistItem,
+    deleteChecklistItem,
+  } = useChecklist(tripId);
 
   const [text, setText] = useState('');
-  const [category, setCategory] = useState('Essentials');
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState('');
 
   const completedCount = items.filter((i) => i.completed).length;
   const progress = items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
@@ -57,7 +63,6 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
       await addChecklistItem({
         tripId,
         text: trimmed,
-        category,
         completed: false,
         order: items.length,
       });
@@ -70,12 +75,11 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
   const handleAddStarterPack = async () => {
     const existingTexts = new Set(items.map((i) => i.text.toLowerCase()));
     let nextOrder = items.length;
-    for (const starter of STARTER_PACKING_ITEMS) {
-      if (!existingTexts.has(starter.text.toLowerCase())) {
+    for (const starterText of STARTER_PACKING_ITEMS) {
+      if (!existingTexts.has(starterText.toLowerCase())) {
         await addChecklistItem({
           tripId,
-          text: starter.text,
-          category: starter.category,
+          text: starterText,
           completed: false,
           order: nextOrder++,
         });
@@ -83,20 +87,39 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
     }
   };
 
+  const startEditing = (id: number, currentText: string) => {
+    setEditingId(id);
+    setEditingText(currentText);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditingText('');
+  };
+
+  const saveEditing = async () => {
+    if (editingId === null) return;
+    const trimmed = editingText.trim();
+    if (!trimmed) return;
+    await updateChecklistItem(editingId, { text: trimmed });
+    setEditingId(null);
+    setEditingText('');
+  };
+
   return (
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: '5fr 7fr' },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 5fr) minmax(0, 7fr)' },
         gap: 2,
         alignItems: 'start',
       }}
     >
       <Card>
-        <CardContent sx={{ p: 2.25 }}>
+        <CardContent sx={{ p: 2 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
             <Typography variant="subtitle1" fontWeight={700}>
-              Packing & Prep Checklist
+              Packing Checklist
             </Typography>
             <Chip
               size="small"
@@ -117,39 +140,24 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
             }}
           />
 
-          <Box component="form" onSubmit={handleAdd} sx={{ mt: 2 }}>
-            <Stack spacing={1}>
+          <Box component="form" onSubmit={handleAdd} sx={{ mt: 1.75 }}>
+            <Stack direction="row" spacing={1} alignItems="center">
               <TextField
                 size="small"
-                placeholder="Add item to pack..."
+                placeholder="Add packing item..."
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 fullWidth
               />
-              <Stack direction="row" spacing={1}>
-                <TextField
-                  select
-                  size="small"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  fullWidth
-                >
-                  {CHECKLIST_CATEGORIES.map((cat) => (
-                    <MenuItem key={cat} value={cat}>
-                      {cat}
-                    </MenuItem>
-                  ))}
-                </TextField>
-                <Button
-                  type="submit"
-                  variant="contained"
-                  disabled={!text.trim() || adding}
-                  sx={{ minWidth: 52, px: 2, flexShrink: 0 }}
-                  aria-label="Add checklist item"
-                >
-                  <AddIcon />
-                </Button>
-              </Stack>
+              <Button
+                type="submit"
+                variant="contained"
+                startIcon={<AddIcon />}
+                disabled={!text.trim() || adding}
+                sx={{ flexShrink: 0, height: 40, px: 2 }}
+              >
+                Add
+              </Button>
             </Stack>
           </Box>
         </CardContent>
@@ -180,57 +188,129 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
       ) : (
         <Card>
           <Stack divider={<Box sx={{ borderBottom: 1, borderColor: 'divider' }} />}>
-            {items.map((item) => (
-              <Box
-                key={item.id}
-                onClick={() => item.id !== undefined && toggleChecklistItem(item.id)}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1,
-                  px: 1.5,
-                  py: 1,
-                  cursor: 'pointer',
-                  '&:hover': { bgcolor: 'action.hover' },
-                }}
-              >
-                <Checkbox
-                  checked={item.completed}
-                  onChange={() => item.id !== undefined && toggleChecklistItem(item.id)}
-                  onClick={(e) => e.stopPropagation()}
-                  color="primary"
-                />
+            {items.map((item) => {
+              const isEditing = item.id !== undefined && editingId === item.id;
 
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography
-                    variant="body2"
-                    fontWeight={500}
-                    sx={{
-                      textDecoration: item.completed ? 'line-through' : 'none',
-                      color: item.completed ? 'text.secondary' : 'text.primary',
-                    }}
-                  >
-                    {item.text}
-                  </Typography>
-                  {item.category && (
-                    <Typography variant="caption" color="text.secondary">
-                      {item.category}
-                    </Typography>
-                  )}
-                </Box>
-
-                <IconButton
-                  size="small"
-                  aria-label="Delete item"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (item.id !== undefined) deleteChecklistItem(item.id);
+              return (
+                <Box
+                  key={item.id}
+                  onClick={() => {
+                    if (!isEditing && item.id !== undefined) {
+                      toggleChecklistItem(item.id);
+                    }
+                  }}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 0.75,
+                    px: 1.25,
+                    py: 0.45,
+                    minHeight: 42,
+                    cursor: isEditing ? 'default' : 'pointer',
+                    '&:hover': { bgcolor: isEditing ? 'transparent' : 'action.hover' },
                   }}
                 >
-                  <DeleteOutlineIcon fontSize="small" />
-                </IconButton>
-              </Box>
-            ))}
+                  <Checkbox
+                    size="small"
+                    checked={item.completed}
+                    disabled={isEditing}
+                    onChange={() => item.id !== undefined && toggleChecklistItem(item.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    color="primary"
+                    sx={{ p: 0.5 }}
+                  />
+
+                  {isEditing ? (
+                    <Box
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1, minWidth: 0 }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <TextField
+                        size="small"
+                        fullWidth
+                        autoFocus
+                        value={editingText}
+                        onChange={(e) => setEditingText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            saveEditing();
+                          } else if (e.key === 'Escape') {
+                            cancelEditing();
+                          }
+                        }}
+                        sx={{
+                          '& .MuiInputBase-input': {
+                            py: 0.55,
+                            fontSize: '0.875rem',
+                          },
+                        }}
+                      />
+                      <IconButton
+                        size="small"
+                        color="primary"
+                        aria-label="Save item"
+                        disabled={!editingText.trim()}
+                        onClick={saveEditing}
+                      >
+                        <CheckIcon fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        aria-label="Cancel edit"
+                        onClick={cancelEditing}
+                      >
+                        <CloseIcon fontSize="small" />
+                      </IconButton>
+                    </Box>
+                  ) : (
+                    <>
+                      <Typography
+                        variant="body2"
+                        fontWeight={500}
+                        sx={{
+                          flex: 1,
+                          minWidth: 0,
+                          wordBreak: 'break-word',
+                          textDecoration: item.completed ? 'line-through' : 'none',
+                          color: item.completed ? 'text.secondary' : 'text.primary',
+                        }}
+                      >
+                        {item.text}
+                      </Typography>
+
+                      <IconButton
+                        size="small"
+                        aria-label="Edit item"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (item.id !== undefined) {
+                            startEditing(item.id, item.text);
+                          }
+                        }}
+                        sx={{ color: 'text.secondary', p: 0.6 }}
+                      >
+                        <EditOutlinedIcon sx={{ fontSize: 18 }} />
+                      </IconButton>
+
+                      <IconButton
+                        size="small"
+                        aria-label="Delete item"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (item.id !== undefined) {
+                            deleteChecklistItem(item.id);
+                          }
+                        }}
+                        sx={{ color: 'text.secondary', p: 0.6 }}
+                      >
+                        <DeleteOutlineIcon sx={{ fontSize: 18 }} />
+                      </IconButton>
+                    </>
+                  )}
+                </Box>
+              );
+            })}
           </Stack>
         </Card>
       )}

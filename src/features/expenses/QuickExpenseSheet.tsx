@@ -5,7 +5,6 @@ import {
   Chip,
   IconButton,
   InputAdornment,
-  MenuItem,
   Stack,
   SwipeableDrawer,
   TextField,
@@ -13,7 +12,8 @@ import {
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import type { Expense, ExpenseCategory, NewExpense, Trip } from '../../db';
-import { CURRENCIES, formatCurrency } from '../trips/tripCovers';
+import { formatCurrency } from '../trips/tripCovers';
+import { CurrencyField } from '../../components/CurrencyField';
 import {
   EXPENSE_CATEGORIES,
   convertToTripCurrency,
@@ -64,13 +64,19 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
     }
   }, [open, initialExpense, trip]);
 
+  const normalizedCurrency = currency.trim().toUpperCase();
   const numericAmount = Number(amount);
-  const isValid = Number.isFinite(numericAmount) && numericAmount > 0 && Boolean(date);
+  const isValid =
+    Number.isFinite(numericAmount) &&
+    numericAmount > 0 &&
+    Boolean(date) &&
+    normalizedCurrency.length > 0;
 
-  const isForeign = currency !== trip.currency;
-  const hasConfiguredRate = Boolean(trip.exchangeRates?.[currency]);
+  const effectiveCurrency = normalizedCurrency || trip.currency || 'SGD';
+  const isForeign = effectiveCurrency !== trip.currency;
+  const hasConfiguredRate = Boolean(trip.exchangeRates?.[effectiveCurrency]);
   const convertedAmount = isValid
-    ? convertToTripCurrency(numericAmount, currency, trip)
+    ? convertToTripCurrency(numericAmount, effectiveCurrency, trip)
     : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -83,7 +89,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
         {
           tripId: trip.id,
           amount: numericAmount,
-          currency,
+          currency: effectiveCurrency,
           category,
           date,
           note: note.trim(),
@@ -148,19 +154,12 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
 
         <Stack spacing={2.25}>
           <Stack direction="row" spacing={1.25}>
-            <TextField
-              select
-              label="Currency"
+            <CurrencyField
               value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              sx={{ minWidth: 108 }}
-            >
-              {CURRENCIES.map((c) => (
-                <MenuItem key={c.code} value={c.code}>
-                  {c.code}
-                </MenuItem>
-              ))}
-            </TextField>
+              onChange={setCurrency}
+              extraCodes={Object.keys(trip.exchangeRates ?? {})}
+              sx={{ width: { xs: 120, sm: 136 }, flexShrink: 0 }}
+            />
 
             <TextField
               label="Amount"

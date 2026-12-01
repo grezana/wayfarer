@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -8,7 +8,6 @@ import {
   DialogTitle,
   IconButton,
   InputAdornment,
-  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -18,8 +17,9 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import type { Trip } from '../../db';
-import { CURRENCIES, formatCurrency } from '../trips/tripCovers';
+import { formatCurrency } from '../trips/tripCovers';
 import { DEFAULT_SGD_RATES } from '../expenses/expenseCategories';
+import { CurrencyField } from '../../components/CurrencyField';
 
 interface ExchangeRatesDialogProps {
   open: boolean;
@@ -29,6 +29,12 @@ interface ExchangeRatesDialogProps {
   onSaveRates: (rates: Record<string, number>) => Promise<void>;
 }
 
+interface RateRow {
+  id: string;
+  code: string;
+  rate: string;
+}
+
 export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   open,
   trip,
@@ -36,76 +42,111 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   onClose,
   onSaveRates,
 }) => {
-  const [rates, setRates] = useState<Record<string, string>>({});
+  const [rows, setRows] = useState<RateRow[]>([]);
   const [newCurrency, setNewCurrency] = useState('');
+  const [newRate, setNewRate] = useState('');
   const [saving, setSaving] = useState(false);
+  const nextRowId = useRef(1);
 
-  const baseCurrency = trip.currency || 'SGD';
+  const baseCurrency = (trip.currency || 'SGD').toUpperCase();
 
   useEffect(() => {
     if (!open) return;
-    const initial: Record<string, string> = {};
+    const seen = new Set<string>();
+    const initialRows: RateRow[] = [];
 
-    Object.entries(trip.exchangeRates ?? {}).forEach(([code, val]) => {
-      if (code !== baseCurrency) {
-        initial[code] = String(val);
+    Object.entries(trip.exchangeRates ?? {}).forEach(([rawCode, val]) => {
+      const code = rawCode.trim().toUpperCase();
+      if (code && code !== baseCurrency && !seen.has(code)) {
+        seen.add(code);
+        initialRows.push({
+          id: `row-${nextRowId.current++}`,
+          code,
+          rate: String(val),
+        });
       }
     });
 
-    usedCurrencies.forEach((code) => {
-      if (code !== baseCurrency && !(code in initial)) {
-        initial[code] =
-          baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
-            ? String(DEFAULT_SGD_RATES[code])
-            : '';
+    usedCurrencies.forEach((rawCode) => {
+      const code = rawCode.trim().toUpperCase();
+      if (code && code !== baseCurrency && !seen.has(code)) {
+        seen.add(code);
+        initialRows.push({
+          id: `row-${nextRowId.current++}`,
+          code,
+          rate:
+            baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
+              ? String(DEFAULT_SGD_RATES[code])
+              : '',
+        });
       }
     });
 
-    setRates(initial);
-
-    const firstAvailable = CURRENCIES.find(
-      (c) => c.code !== baseCurrency && !(c.code in initial)
-    );
-    setNewCurrency(firstAvailable?.code ?? '');
+    setRows(initialRows);
+    setNewCurrency('');
+    setNewRate('');
   }, [open, trip, usedCurrencies, baseCurrency]);
 
-  const availableCurrencies = CURRENCIES.filter(
-    (c) => c.code !== baseCurrency && !(c.code in rates)
-  );
+  const existingCodes = rows
+    .map((r) => r.code.trim().toUpperCase())
+    .filter(Boolean);
+
+  const handleNewCurrencyChange = (nextCode: string) => {
+    setNewCurrency(nextCode);
+    const upper = nextCode.trim().toUpperCase();
+    if (baseCurrency === 'SGD' && DEFAULT_SGD_RATES[upper] && !newRate) {
+      setNewRate(String(DEFAULT_SGD_RATES[upper]));
+    }
+  };
 
   const handleAddCurrency = () => {
-    if (!newCurrency || newCurrency in rates) return;
-    const defaultHint =
-      baseCurrency === 'SGD' && DEFAULT_SGD_RATES[newCurrency]
-        ? String(DEFAULT_SGD_RATES[newCurrency])
-        : '';
-    const updated = { ...rates, [newCurrency]: defaultHint };
-    setRates(updated);
-    const next = CURRENCIES.find(
-      (c) => c.code !== baseCurrency && !(c.code in updated)
-    );
-    setNewCurrency(next?.code ?? '');
+    const code = newCurrency.trim().toUpperCase();
+    if (!code || code === baseCurrency) return;
+    if (rows.some((r) => r.code.trim().toUpperCase() === code)) return;
+
+    const fallbackRate =
+      newRate.trim() ||
+      (baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
+        ? String(DEFAULT_SGD_RATES[code])
+        : '');
+
+    setRows((prev) => [
+      ...prev,
+      {
+        id: `row-${nextRowId.current++}`,
+        code,
+        rate: fallbackRate,
+      },
+    ]);
+    setNewCurrency('');
+    setNewRate('');
   };
 
   const handleAutoFillSgdDefaults = () => {
-    const next = { ...rates };
-    Object.keys(next).forEach((code) => {
-      if (DEFAULT_SGD_RATES[code]) {
-        next[code] = String(DEFAULT_SGD_RATES[code]);
+    setRows((prev) => {
+      if (prev.length === 0) {
+        return ['MYR', 'JPY', 'THB'].map((code) => ({
+          id: `row-${nextRowId.current++}`,
+          code,
+          rate: String(DEFAULT_SGD_RATES[code]),
+        }));
       }
+      return prev.map((row) => {
+        const upper = row.code.trim().toUpperCase();
+        if (DEFAULT_SGD_RATES[upper]) {
+          return { ...row, rate: String(DEFAULT_SGD_RATES[upper]) };
+        }
+        return row;
+      });
     });
-    if (Object.keys(next).length === 0) {
-      next.MYR = String(DEFAULT_SGD_RATES.MYR);
-      next.JPY = String(DEFAULT_SGD_RATES.JPY);
-      next.THB = String(DEFAULT_SGD_RATES.THB);
-    }
-    setRates(next);
   };
 
-  const handleRemoveCurrency = (code: string) => {
-    const copy = { ...rates };
-    delete copy[code];
-    setRates(copy);
+  const handleUpdateRow = (id: string, patch: Partial<RateRow>) => {
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  };
+
+  const handleRemoveRow = (id: string) => {
+    setRows((prev) => prev.filter((r) => r.id !== id));
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -113,12 +154,25 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     setSaving(true);
     try {
       const parsed: Record<string, number> = {};
-      Object.entries(rates).forEach(([code, valStr]) => {
-        const num = Number(valStr);
-        if (Number.isFinite(num) && num > 0) {
+      rows.forEach((row) => {
+        const code = row.code.trim().toUpperCase();
+        const num = Number(row.rate);
+        if (code && code !== baseCurrency && Number.isFinite(num) && num > 0) {
           parsed[code] = num;
         }
       });
+
+      const pendingCode = newCurrency.trim().toUpperCase();
+      const pendingNum = Number(newRate);
+      if (
+        pendingCode &&
+        pendingCode !== baseCurrency &&
+        Number.isFinite(pendingNum) &&
+        pendingNum > 0
+      ) {
+        parsed[pendingCode] = pendingNum;
+      }
+
       await onSaveRates(parsed);
       onClose();
     } finally {
@@ -126,14 +180,18 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     }
   };
 
-  const rateEntries = Object.entries(rates);
+  const pendingCode = newCurrency.trim().toUpperCase();
+  const canAddCurrency =
+    pendingCode.length > 0 &&
+    pendingCode !== baseCurrency &&
+    !existingCodes.includes(pendingCode);
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
       fullWidth
-      maxWidth="xs"
+      maxWidth="sm"
       PaperProps={{
         sx: { borderRadius: 3, bgcolor: 'background.default' },
       }}
@@ -165,7 +223,8 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
           <Stack spacing={2} sx={{ mt: 0.5 }}>
             <Box>
               <Typography variant="body2" color="text.secondary">
-                Enter how much <strong>1 {baseCurrency}</strong> equals in each currency (e.g.,{' '}
+                Edit any currency code or rate freely. Enter how much{' '}
+                <strong>1 {baseCurrency}</strong> equals (e.g.,{' '}
                 <strong>1 {baseCurrency} = 3.182 MYR</strong>).
               </Typography>
               {baseCurrency === 'SGD' && (
@@ -180,7 +239,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
               )}
             </Box>
 
-            {rateEntries.length === 0 ? (
+            {rows.length === 0 ? (
               <Box
                 sx={{
                   p: 2,
@@ -190,64 +249,90 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                 }}
               >
                 <Typography variant="body2" color="text.secondary">
-                  No foreign currencies added yet.
+                  No foreign currencies added yet. Add any preset or custom currency below.
                 </Typography>
               </Box>
             ) : (
               <Stack spacing={1.5}>
-                {rateEntries.map(([code, value]) => {
-                  const numericVal = Number(value);
+                {rows.map((row) => {
+                  const code = row.code.trim().toUpperCase();
+                  const numericVal = Number(row.rate);
+                  const isDuplicate =
+                    Boolean(code) &&
+                    rows.filter((r) => r.code.trim().toUpperCase() === code).length > 1;
                   const placeholder =
                     baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
                       ? String(DEFAULT_SGD_RATES[code])
-                      : 'e.g. 3.182';
+                      : 'Rate';
+
                   return (
-                    <Box key={code}>
+                    <Box key={row.id}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <CurrencyField
+                          size="small"
+                          label="Currency"
+                          placeholder="Code"
+                          value={row.code}
+                          onChange={(nextCode) =>
+                            handleUpdateRow(row.id, { code: nextCode })
+                          }
+                          excludeCodes={[baseCurrency]}
+                          sx={{ width: { xs: 108, sm: 124 }, flexShrink: 0 }}
+                        />
+
                         <TextField
-                          label={`1 ${baseCurrency} equals`}
+                          label={`1 ${baseCurrency} =`}
                           type="number"
                           placeholder={placeholder}
-                          value={value}
+                          value={row.rate}
                           onChange={(e) =>
-                            setRates((prev) => ({ ...prev, [code]: e.target.value }))
+                            handleUpdateRow(row.id, { rate: e.target.value })
                           }
                           fullWidth
                           size="small"
+                          error={isDuplicate}
                           inputProps={{ min: 0.000001, step: 'any', inputMode: 'decimal' }}
                           InputProps={{
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Typography variant="caption" fontWeight={700} color="text.secondary">
-                                  1 {baseCurrency} =
-                                </Typography>
-                              </InputAdornment>
-                            ),
-                            endAdornment: (
+                            endAdornment: code ? (
                               <InputAdornment position="end">
                                 <Typography variant="caption" fontWeight={700}>
                                   {code}
                                 </Typography>
                               </InputAdornment>
-                            ),
+                            ) : undefined,
                           }}
                         />
+
                         <IconButton
                           size="small"
-                          onClick={() => handleRemoveCurrency(code)}
-                          aria-label={`Remove ${code}`}
+                          onClick={() => handleRemoveRow(row.id)}
+                          aria-label={`Remove ${code || 'currency'}`}
+                          sx={{ flexShrink: 0 }}
                         >
                           <DeleteOutlineIcon fontSize="small" />
                         </IconButton>
                       </Box>
-                      {Number.isFinite(numericVal) && numericVal > 0 && (
+
+                      {isDuplicate ? (
                         <Typography
                           variant="caption"
-                          color="text.secondary"
+                          color="error.main"
                           sx={{ display: 'block', mt: 0.4, pl: 0.5 }}
                         >
-                          100 {code} ≈ {formatCurrency(100 / numericVal, baseCurrency)}
+                          Duplicate currency code ({code})
                         </Typography>
+                      ) : (
+                        code &&
+                        Number.isFinite(numericVal) &&
+                        numericVal > 0 && (
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ display: 'block', mt: 0.4, pl: 0.5 }}
+                          >
+                            100 {code} ≈ {formatCurrency(100 / numericVal, baseCurrency)}
+                          </Typography>
+                        )
                       )}
                     </Box>
                   );
@@ -255,32 +340,54 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
               </Stack>
             )}
 
-            {availableCurrencies.length > 0 && (
+            <Box
+              sx={{
+                pt: 1,
+                borderTop: 1,
+                borderColor: 'divider',
+              }}
+            >
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                fontWeight={700}
+                sx={{ display: 'block', mb: 1 }}
+              >
+                ADD CUSTOM OR PRESET CURRENCY
+              </Typography>
               <Stack direction="row" spacing={1} alignItems="center">
-                <TextField
-                  select
+                <CurrencyField
                   size="small"
-                  label="Add currency"
+                  label="Currency"
+                  placeholder="e.g. VND"
                   value={newCurrency}
-                  onChange={(e) => setNewCurrency(e.target.value)}
+                  onChange={handleNewCurrencyChange}
+                  excludeCodes={[baseCurrency, ...existingCodes]}
+                  sx={{ width: { xs: 112, sm: 132 }, flexShrink: 0 }}
+                />
+
+                <TextField
+                  size="small"
+                  type="number"
+                  label={`1 ${baseCurrency} =`}
+                  placeholder="e.g. 19000"
+                  value={newRate}
+                  onChange={(e) => setNewRate(e.target.value)}
                   fullWidth
-                >
-                  {availableCurrencies.map((c) => (
-                    <MenuItem key={c.code} value={c.code}>
-                      {c.label}
-                    </MenuItem>
-                  ))}
-                </TextField>
+                  inputProps={{ min: 0.000001, step: 'any', inputMode: 'decimal' }}
+                />
+
                 <Button
                   variant="outlined"
                   startIcon={<AddIcon />}
+                  disabled={!canAddCurrency}
                   onClick={handleAddCurrency}
-                  sx={{ flexShrink: 0, height: 40 }}
+                  sx={{ flexShrink: 0, height: 40, px: 1.5 }}
                 >
                   Add
                 </Button>
               </Stack>
-            )}
+            </Box>
           </Stack>
         </DialogContent>
 

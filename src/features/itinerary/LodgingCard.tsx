@@ -19,11 +19,10 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditIcon from '@mui/icons-material/Edit';
 import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import LoginIcon from '@mui/icons-material/Login';
 import LogoutIcon from '@mui/icons-material/Logout';
 import type { Expense, Place } from '../../db';
-import { formatCurrency } from '../trips/tripCovers';
+import { ExpenseBadge } from './ExpenseBadge';
 import {
   computeNights,
   formatShortDisplayDate,
@@ -104,21 +103,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
                     }}
                   />
                 )}
-                {linkedExpense && linkedExpense.amount > 0 && (
-                  <Chip
-                    size="small"
-                    icon={<PaymentsOutlinedIcon sx={{ fontSize: 14 }} />}
-                    label={formatCurrency(linkedExpense.amount, linkedExpense.currency)}
-                    variant="outlined"
-                    sx={{
-                      height: 22,
-                      fontSize: '0.7rem',
-                      fontWeight: 600,
-                      color: 'primary.main',
-                      borderColor: 'primary.main',
-                    }}
-                  />
-                )}
+                <ExpenseBadge expense={linkedExpense} />
               </Box>
             </Box>
           </Box>
