@@ -16,6 +16,7 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import LuggageIcon from '@mui/icons-material/Luggage';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import {
   db,
   useTrips,
@@ -25,7 +26,10 @@ import {
   type Place,
   type Trip,
 } from '../../db';
-import { seedSampleTrips, seedSampleTripsIfEmpty } from '../../db/demoData';
+import { seedSampleTrips, seedSampleTripsCloud, seedSampleTripsIfEmpty } from '../../db/demoData';
+import { useAuth } from '../../firebase/AuthContext';
+import { firestoreDb } from '../../firebase/config';
+import { writeTripBundleCloud } from '../../firebase/syncService';
 import { TripCard } from './TripCard';
 import { TripFormDialog } from './TripFormDialog';
 
@@ -39,6 +43,7 @@ interface DeletedTripSnapshot {
 export const TripsPage: React.FC = () => {
   const theme = useTheme();
   const navigate = useNavigate();
+  const { user, authReady } = useAuth();
   const { trips, isLoading, addTrip, updateTrip, deleteTrip } = useTrips();
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -47,14 +52,20 @@ export const TripsPage: React.FC = () => {
   const [seeding, setSeeding] = useState(false);
 
   useEffect(() => {
-    void seedSampleTripsIfEmpty();
-  }, []);
+    if (authReady && !user) {
+      void seedSampleTripsIfEmpty();
+    }
+  }, [authReady, user]);
 
   const handleLoadSamples = async () => {
     if (seeding) return;
     setSeeding(true);
     try {
-      await seedSampleTrips();
+      if (user) {
+        await seedSampleTripsCloud(user.uid);
+      } else {
+        await seedSampleTrips();
+      }
     } finally {
       setSeeding(false);
     }
@@ -82,11 +93,85 @@ export const TripsPage: React.FC = () => {
     if (trip.id === undefined) return;
     const tripId = trip.id;
 
-    const [places, expenses, checklistItems] = await Promise.all([
-      db.places.where('tripId').equals(tripId).toArray(),
-      db.expenses.where('tripId').equals(tripId).toArray(),
-      db.checklistItems.where('tripId').equals(tripId).toArray(),
-    ]);
+    let places: Place[] = [];
+    let expenses: Expense[] = [];
+    let checklistItems: ChecklistItem[] = [];
+
+    if (user) {
+      const tid = String(tripId);
+      const [pSnap, eSnap, cSnap] = await Promise.all([
+        getDocs(
+          query(
+            collection(firestoreDb, 'users', user.uid, 'trips', tid, 'places'),
+            where('ownerId', '==', user.uid)
+          )
+        ),
+        getDocs(
+          query(
+            collection(firestoreDb, 'users', user.uid, 'trips', tid, 'expenses'),
+            where('ownerId', '==', user.uid)
+          )
+        ),
+        getDocs(
+          query(
+            collection(firestoreDb, 'users', user.uid, 'trips', tid, 'checklistItems'),
+            where('ownerId', '==', user.uid)
+          )
+        ),
+      ]);
+
+      places = pSnap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: Number(data.id ?? d.id),
+          tripId: Number(data.tripId ?? tid),
+          day: data.day,
+          order: data.order,
+          name: data.name,
+          lat: data.lat,
+          lng: data.lng,
+          notes: data.notes,
+          time: data.time,
+          category: data.category,
+          flightDetails: data.flightDetails,
+          lodgingDetails: data.lodgingDetails,
+          transitDetails: data.transitDetails,
+        };
+      });
+
+      expenses = eSnap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: Number(data.id ?? d.id),
+          tripId: Number(data.tripId ?? tid),
+          amount: data.amount,
+          currency: data.currency,
+          category: data.category,
+          date: data.date,
+          note: data.note,
+          placeId: data.placeId,
+          paidBy: data.paidBy,
+        };
+      });
+
+      checklistItems = cSnap.docs.map((d) => {
+        const data = d.data();
+        return {
+          id: Number(data.id ?? d.id),
+          tripId: Number(data.tripId ?? tid),
+          text: data.text,
+          completed: Boolean(data.completed),
+          category: data.category,
+          order: data.order,
+        };
+      });
+    } else {
+      [places, expenses, checklistItems] = await Promise.all([
+        db.places.where('tripId').equals(tripId).toArray(),
+        db.expenses.where('tripId').equals(tripId).toArray(),
+        db.checklistItems.where('tripId').equals(tripId).toArray(),
+      ]);
+    }
 
     await deleteTrip(tripId);
     setDeletedSnapshot({ trip, places, expenses, checklistItems });
@@ -96,16 +181,20 @@ export const TripsPage: React.FC = () => {
     if (!deletedSnapshot) return;
     const { trip, places, expenses, checklistItems } = deletedSnapshot;
 
-    await db.transaction(
-      'rw',
-      [db.trips, db.places, db.expenses, db.checklistItems],
-      async () => {
-        await db.trips.put(trip);
-        if (places.length > 0) await db.places.bulkPut(places);
-        if (expenses.length > 0) await db.expenses.bulkPut(expenses);
-        if (checklistItems.length > 0) await db.checklistItems.bulkPut(checklistItems);
-      }
-    );
+    if (user) {
+      await writeTripBundleCloud(user.uid, trip, places, expenses, checklistItems, false);
+    } else {
+      await db.transaction(
+        'rw',
+        [db.trips, db.places, db.expenses, db.checklistItems],
+        async () => {
+          await db.trips.put(trip);
+          if (places.length > 0) await db.places.bulkPut(places);
+          if (expenses.length > 0) await db.expenses.bulkPut(expenses);
+          if (checklistItems.length > 0) await db.checklistItems.bulkPut(checklistItems);
+        }
+      );
+    }
 
     setDeletedSnapshot(null);
   };

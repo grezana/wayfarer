@@ -18,9 +18,23 @@ export class ErrorBoundary extends React.Component<
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    const raw = error?.message || 'An unexpected error occurred.';
+    let friendly = raw;
+    try {
+      const parsed = JSON.parse(raw) as {
+        error?: string;
+        operationType?: string;
+        path?: string;
+      };
+      if (parsed && parsed.error && parsed.operationType) {
+        friendly = `Cloud sync failed (${parsed.operationType}): ${parsed.error}`;
+      }
+    } catch {
+      // plain error message
+    }
     return {
       hasError: true,
-      message: error?.message || 'An unexpected error occurred.',
+      message: friendly,
     };
   }
 
@@ -37,13 +51,17 @@ export class ErrorBoundary extends React.Component<
             bgcolor: 'background.default',
           }}
         >
-          <Card sx={{ maxWidth: 400, width: '100%' }}>
+          <Card sx={{ maxWidth: 420, width: '100%' }}>
             <CardContent sx={{ p: 3.5, textAlign: 'center' }}>
               <ErrorOutlineIcon color="error" sx={{ fontSize: 42, mb: 1 }} />
               <Typography variant="h6" fontWeight={700} gutterBottom>
                 Something went wrong
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mb: 2.5, wordBreak: 'break-word' }}
+              >
                 {this.state.message}
               </Typography>
               <Button

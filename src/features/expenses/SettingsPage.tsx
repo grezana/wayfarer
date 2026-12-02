@@ -1,11 +1,13 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Avatar,
   Box,
   Button,
   Card,
   CardContent,
   Chip,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -33,9 +35,15 @@ import DarkModeIcon from '@mui/icons-material/DarkMode';
 import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightness';
 import CheckIcon from '@mui/icons-material/Check';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import CloudDoneOutlinedIcon from '@mui/icons-material/CloudDoneOutlined';
+import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
+import GoogleIcon from '@mui/icons-material/Google';
+import LogoutIcon from '@mui/icons-material/Logout';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, useTrips } from '../../db';
-import { seedSampleTrips } from '../../db/demoData';
+import { seedSampleTrips, seedSampleTripsCloud } from '../../db/demoData';
+import { useAuth } from '../../firebase/AuthContext';
+import { fetchAllCloudData } from '../../firebase/syncService';
 import {
   FONT_STYLES,
   MATERIAL_YOU_THEMES,
@@ -64,9 +72,18 @@ export const SettingsPage: React.FC = () => {
     resolvedMode,
   } = useThemePreference();
   const { trips } = useTrips();
+  const {
+    user,
+    signingIn,
+    syncing,
+    unmigratedLocalCount,
+    signInWithGoogle,
+    signOutUser,
+    migrateLocalTrips,
+  } = useAuth();
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
 
-  const counts = useLiveQuery(async () => {
+  const localCounts = useLiveQuery(async () => {
     const [tripCount, placeCount, expenseCount, checklistCount] = await Promise.all([
       db.trips.count(),
       db.places.count(),
@@ -75,6 +92,40 @@ export const SettingsPage: React.FC = () => {
     ]);
     return { tripCount, placeCount, expenseCount, checklistCount };
   }, []);
+
+  const [cloudCounts, setCloudCounts] = useState<{
+    tripCount: number;
+    placeCount: number;
+    expenseCount: number;
+    checklistCount: number;
+  } | null>(null);
+  const [cloudRefreshNonce, setCloudRefreshNonce] = useState(0);
+
+  useEffect(() => {
+    if (!user) {
+      setCloudCounts(null);
+      return;
+    }
+    let active = true;
+    void fetchAllCloudData(user.uid)
+      .then((cloud) => {
+        if (!active) return;
+        setCloudCounts({
+          tripCount: cloud.trips.length,
+          placeCount: cloud.places.length,
+          expenseCount: cloud.expenses.length,
+          checklistCount: cloud.checklistItems.length,
+        });
+      })
+      .catch(() => {
+        // handled via auth/sync error boundary
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, trips.length, cloudRefreshNonce]);
+
+  const counts = user ? cloudCounts : localCounts;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -88,12 +139,23 @@ export const SettingsPage: React.FC = () => {
     if (seedingDemo) return;
     setSeedingDemo(true);
     try {
-      const addedCount = await seedSampleTrips();
+      const addedCount = user
+        ? await seedSampleTripsCloud(user.uid)
+        : await seedSampleTrips();
+      if (user) setCloudRefreshNonce((n) => n + 1);
       setToastMessage(`Loaded ${addedCount} sample trips with flights, lodging & FX rates`);
     } catch (err) {
       setErrorMessage((err as Error).message || 'Failed to load sample trips');
     } finally {
       setSeedingDemo(false);
+    }
+  };
+
+  const handleMigrateLocal = async () => {
+    const count = await migrateLocalTrips();
+    if (count > 0) {
+      setCloudRefreshNonce((n) => n + 1);
+      setToastMessage(`Uploaded ${count} local ${count === 1 ? 'trip' : 'trips'} to your cloud account`);
     }
   };
 
@@ -108,7 +170,7 @@ export const SettingsPage: React.FC = () => {
 
   const handleExportJSON = async () => {
     try {
-      const payload = await exportWayfarerBackupJSON();
+      const payload = await exportWayfarerBackupJSON(user?.uid);
       setToastMessage(
         `Exported ${payload.data.trips.length} ${
           payload.data.trips.length === 1 ? 'trip' : 'trips'
@@ -134,7 +196,8 @@ export const SettingsPage: React.FC = () => {
     setErrorMessage(null);
 
     try {
-      const result = await importWayfarerBackupJSON(file, mode);
+      const result = await importWayfarerBackupJSON(file, mode, user?.uid);
+      if (user) setCloudRefreshNonce((n) => n + 1);
       setToastMessage(
         `Restored ${result.tripsCount} trips, ${result.placesCount} stops & ${result.expensesCount} expenses`
       );
@@ -146,7 +209,7 @@ export const SettingsPage: React.FC = () => {
   const handleExportCSV = async () => {
     try {
       const tripId = selectedCsvTripId === 'all' ? undefined : Number(selectedCsvTripId);
-      const count = await exportExpensesCSV(tripId);
+      const count = await exportExpensesCSV(tripId, user?.uid);
       setToastMessage(`Exported ${count} ${count === 1 ? 'expense' : 'expenses'} to CSV`);
     } catch (err) {
       setErrorMessage((err as Error).message || 'Failed to export CSV');
@@ -490,15 +553,119 @@ export const SettingsPage: React.FC = () => {
         <Stack spacing={2}>
           <Card>
             <CardContent sx={{ p: 2.5 }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1,
+                  mb: 1.5,
+                }}
+              >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <CloudDoneOutlinedIcon color="primary" />
+                  <Typography variant="subtitle1" fontWeight={700}>
+                    Account &amp; Cloud Sync
+                  </Typography>
+                </Box>
+                {user && (
+                  <Chip
+                    size="small"
+                    color="success"
+                    icon={<CheckCircleIcon sx={{ fontSize: 15 }} />}
+                    label="Synced"
+                    sx={{ fontWeight: 600 }}
+                  />
+                )}
+              </Box>
+
+              {user ? (
+                <Stack spacing={1.75}>
+                  <Stack direction="row" spacing={1.5} alignItems="center">
+                    <Avatar
+                      src={user.photoURL ?? undefined}
+                      alt={user.displayName ?? 'User'}
+                      sx={{ width: 44, height: 44, fontWeight: 700 }}
+                    >
+                      {(user.displayName || user.email || 'W')[0].toUpperCase()}
+                    </Avatar>
+                    <Box sx={{ minWidth: 0, flex: 1 }}>
+                      <Typography variant="subtitle2" fontWeight={700} noWrap>
+                        {user.displayName || 'Google Account'}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
+                        {user.email}
+                      </Typography>
+                    </Box>
+                  </Stack>
+
+                  {unmigratedLocalCount > 0 && (
+                    <Button
+                      variant="contained"
+                      fullWidth
+                      startIcon={
+                        syncing ? (
+                          <CircularProgress size={16} color="inherit" />
+                        ) : (
+                          <CloudUploadOutlinedIcon />
+                        )
+                      }
+                      onClick={handleMigrateLocal}
+                      disabled={syncing}
+                    >
+                      Upload {unmigratedLocalCount} Local{' '}
+                      {unmigratedLocalCount === 1 ? 'Trip' : 'Trips'} to Cloud
+                    </Button>
+                  )}
+
+                  <Button
+                    variant="outlined"
+                    color="inherit"
+                    fullWidth
+                    startIcon={<LogoutIcon />}
+                    onClick={signOutUser}
+                  >
+                    Sign out
+                  </Button>
+                </Stack>
+              ) : (
+                <>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    Currently saving on this device only. Sign in with Google to sync your trips, itineraries, checklists, and budgets across all your devices.
+                  </Typography>
+                  <Button
+                    variant="contained"
+                    fullWidth
+                    startIcon={
+                      signingIn ? (
+                        <CircularProgress size={16} color="inherit" />
+                      ) : (
+                        <GoogleIcon />
+                      )
+                    }
+                    onClick={signInWithGoogle}
+                    disabled={signingIn}
+                  >
+                    Sign in with Google
+                  </Button>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent sx={{ p: 2.5 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
                 <StorageIcon color="primary" />
                 <Typography variant="subtitle1" fontWeight={700}>
-                  Offline Local Storage
+                  {user ? 'Cloud Sync Storage' : 'Offline Local Storage'}
                 </Typography>
               </Box>
 
               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                All trips, itineraries, maps, and expenses are stored locally on this device in IndexedDB.
+                {user
+                  ? 'Your trips, itineraries, checklists, and expenses sync live to your Google account in Cloud Firestore.'
+                  : 'All trips, itineraries, maps, and expenses are stored locally on this device in IndexedDB.'}
               </Typography>
 
               <Box

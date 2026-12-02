@@ -8,6 +8,7 @@ import {
 } from './theme/ThemePreferenceContext';
 import { AppLayout } from './components/AppLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { AuthProvider } from './firebase/AuthContext';
 
 const TripsPage = lazy(() =>
   import('./features/trips/TripsPage').then((m) => ({ default: m.TripsPage }))
@@ -47,20 +48,22 @@ const ThemedAppContent: React.FC = () => {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <ErrorBoundary>
-        <BrowserRouter>
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route element={<AppLayout />}>
-                <Route index element={<Navigate to="/trips" replace />} />
-                <Route path="/trips" element={<TripsPage />} />
-                <Route path="/trips/:tripId" element={<TripDetailPage />} />
-                <Route path="/map" element={<MapPage />} />
-                <Route path="/budget" element={<BudgetPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-              </Route>
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
+        <AuthProvider>
+          <BrowserRouter>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route element={<AppLayout />}>
+                  <Route index element={<Navigate to="/trips" replace />} />
+                  <Route path="/trips" element={<TripsPage />} />
+                  <Route path="/trips/:tripId" element={<TripDetailPage />} />
+                  <Route path="/map" element={<MapPage />} />
+                  <Route path="/budget" element={<BudgetPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                </Route>
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </AuthProvider>
       </ErrorBoundary>
     </ThemeProvider>
   );

@@ -30,13 +30,29 @@ function triggerFileDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export async function exportWayfarerBackupJSON(): Promise<WayfarerBackupPayload> {
-  const [trips, places, expenses, checklistItems] = await Promise.all([
-    db.trips.toArray(),
-    db.places.toArray(),
-    db.expenses.toArray(),
-    db.checklistItems.toArray(),
-  ]);
+export async function exportWayfarerBackupJSON(
+  uid?: string
+): Promise<WayfarerBackupPayload> {
+  let trips: Trip[];
+  let places: Place[];
+  let expenses: Expense[];
+  let checklistItems: ChecklistItem[];
+
+  if (uid) {
+    const { fetchAllCloudData } = await import('../../firebase/syncService');
+    const cloud = await fetchAllCloudData(uid);
+    trips = cloud.trips;
+    places = cloud.places;
+    expenses = cloud.expenses;
+    checklistItems = cloud.checklistItems;
+  } else {
+    [trips, places, expenses, checklistItems] = await Promise.all([
+      db.trips.toArray(),
+      db.places.toArray(),
+      db.expenses.toArray(),
+      db.checklistItems.toArray(),
+    ]);
+  }
 
   const payload: WayfarerBackupPayload = {
     app: 'Wayfarer',
@@ -60,7 +76,8 @@ export async function exportWayfarerBackupJSON(): Promise<WayfarerBackupPayload>
 
 export async function importWayfarerBackupJSON(
   file: File,
-  mode: 'merge' | 'replace'
+  mode: 'merge' | 'replace',
+  uid?: string
 ): Promise<{ tripsCount: number; placesCount: number; expensesCount: number }> {
   const rawText = await file.text();
   let parsed: unknown;
@@ -87,6 +104,36 @@ export async function importWayfarerBackupJSON(
   const checklistItems = Array.isArray(candidate.data.checklistItems)
     ? candidate.data.checklistItems
     : [];
+
+  if (uid) {
+    const { clearAllCloudTrips, writeTripBundleCloud } = await import(
+      '../../firebase/syncService'
+    );
+    if (mode === 'replace') {
+      await clearAllCloudTrips(uid);
+    }
+
+    for (const trip of trips) {
+      const tid = trip.id;
+      const tripPlaces = places.filter((p) => p.tripId === tid);
+      const tripExpenses = expenses.filter((e) => e.tripId === tid);
+      const tripChecklist = checklistItems.filter((c) => c.tripId === tid);
+      await writeTripBundleCloud(
+        uid,
+        trip,
+        tripPlaces,
+        tripExpenses,
+        tripChecklist,
+        mode === 'merge'
+      );
+    }
+
+    return {
+      tripsCount: trips.length,
+      placesCount: places.length,
+      expensesCount: expenses.length,
+    };
+  }
 
   await db.transaction(
     'rw',
@@ -118,23 +165,39 @@ export async function importWayfarerBackupJSON(
 function escapeCSV(value: string | number | undefined): string {
   if (value === undefined || value === null) return '';
   const str = String(value);
- if (str.includes('"') || str.includes(',') || str.includes('\n')) {
+  if (str.includes('"') || str.includes(',') || str.includes('\n')) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;
 }
 
-export async function exportExpensesCSV(tripId?: number): Promise<number> {
-  const trips = await db.trips.toArray();
+export async function exportExpensesCSV(
+  tripId?: number,
+  uid?: string
+): Promise<number> {
+  let trips: Trip[];
+  let expenses: Expense[];
+
+  if (uid) {
+    const { fetchAllCloudData } = await import('../../firebase/syncService');
+    const cloud = await fetchAllCloudData(uid);
+    trips = cloud.trips;
+    expenses =
+      tripId !== undefined
+        ? cloud.expenses.filter((e) => e.tripId === tripId)
+        : cloud.expenses;
+  } else {
+    trips = await db.trips.toArray();
+    expenses =
+      tripId !== undefined
+        ? await db.expenses.where('tripId').equals(tripId).toArray()
+        : await db.expenses.toArray();
+  }
+
   const tripMap = new Map<number, Trip>();
   trips.forEach((t) => {
     if (t.id !== undefined) tripMap.set(t.id, t);
   });
-
-  const expenses =
-    tripId !== undefined
-      ? await db.expenses.where('tripId').equals(tripId).toArray()
-      : await db.expenses.toArray();
 
   expenses.sort((a, b) => a.date.localeCompare(b.date));
 

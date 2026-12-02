@@ -1,0 +1,482 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn() &&
+        request.auth.uid == userId &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isTripOwner(userId, tripId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/trips/$(tripId)) &&
+        get(/databases/$(database)/documents/users/$(userId)/trips/$(tripId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid == userId &&
+        data.uid.size() <= 128 &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 320 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrip(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'name',
+          'destination',
+          'startDate',
+          'endDate',
+          'currency',
+          'budget',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'name',
+          'destination',
+          'startDate',
+          'endDate',
+          'currency',
+          'budget',
+          'exchangeRates',
+          'notes',
+          'documents',
+          'cover',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is int &&
+        data.id > 0 &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId.size() <= 128 &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        data.destination is string &&
+        data.destination.size() >= 1 &&
+        data.destination.size() <= 160 &&
+        data.startDate is string &&
+        data.startDate.size() == 10 &&
+        data.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.endDate is string &&
+        data.endDate.size() == 10 &&
+        data.endDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.currency is string &&
+        data.currency.size() >= 1 &&
+        data.currency.size() <= 10 &&
+        (data.budget is int || data.budget is float) &&
+        data.budget >= 0 &&
+        data.budget <= 1000000000 &&
+        (!('exchangeRates' in data) || (data.exchangeRates is map && data.exchangeRates.keys().size() <= 40)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 10000)) &&
+        (!('documents' in data) || (data.documents is list && data.documents.size() <= 50 && (data.documents.size() == 0 || data.documents[0] is map))) &&
+        (!('cover' in data) || (data.cover is string && data.cover.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlace(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'tripId',
+          'day',
+          'order',
+          'name',
+          'lat',
+          'lng',
+          'category',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'tripId',
+          'day',
+          'order',
+          'name',
+          'lat',
+          'lng',
+          'notes',
+          'time',
+          'category',
+          'flightDetails',
+          'lodgingDetails',
+          'transitDetails',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is int &&
+        data.id > 0 &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId.size() <= 128 &&
+        data.tripId is int &&
+        data.tripId > 0 &&
+        data.day is int &&
+        data.day >= 0 &&
+        data.day <= 365 &&
+        data.order is int &&
+        data.order >= 0 &&
+        data.order <= 5000 &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 200 &&
+        (data.lat is int || data.lat is float) &&
+        data.lat >= -90 &&
+        data.lat <= 90 &&
+        (data.lng is int || data.lng is float) &&
+        data.lng >= -180 &&
+        data.lng <= 180 &&
+        data.category in ['sightseeing', 'food', 'lodging', 'flights', 'transit', 'activity', 'shopping', 'other'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+        (!('time' in data) || (data.time is string && data.time.size() <= 20)) &&
+        (!('flightDetails' in data) || (data.flightDetails is map && data.flightDetails.keys().size() <= 15)) &&
+        (!('lodgingDetails' in data) || (data.lodgingDetails is map && data.lodgingDetails.keys().size() <= 10)) &&
+        (!('transitDetails' in data) || (data.transitDetails is map && data.transitDetails.keys().size() <= 10)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'tripId',
+          'amount',
+          'currency',
+          'category',
+          'date',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'tripId',
+          'amount',
+          'currency',
+          'category',
+          'date',
+          'note',
+          'placeId',
+          'paidBy',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is int &&
+        data.id > 0 &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId.size() <= 128 &&
+        data.tripId is int &&
+        data.tripId > 0 &&
+        (data.amount is int || data.amount is float) &&
+        data.amount > 0 &&
+        data.amount <= 1000000000 &&
+        data.currency is string &&
+        data.currency.size() >= 1 &&
+        data.currency.size() <= 10 &&
+        data.category in ['flights', 'lodging', 'food', 'transit', 'activities', 'shopping', 'other'] &&
+        data.date is string &&
+        data.date.size() == 10 &&
+        data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.note is string &&
+        data.note.size() <= 300 &&
+        (!('placeId' in data) || (data.placeId is int && data.placeId > 0)) &&
+        (!('paidBy' in data) || (data.paidBy is string && data.paidBy.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChecklistItem(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'tripId',
+          'text',
+          'completed',
+          'order',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'tripId',
+          'text',
+          'completed',
+          'category',
+          'order',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is int &&
+        data.id > 0 &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId.size() <= 128 &&
+        data.tripId is int &&
+        data.tripId > 0 &&
+        data.text is string &&
+        data.text.size() >= 1 &&
+        data.text.size() <= 240 &&
+        data.completed is bool &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 60)) &&
+        data.order is int &&
+        data.order >= 0 &&
+        data.order <= 5000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/private/profile {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+    }
+
+    match /users/{userId}/trips/{tripId} {
+      allow get: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(tripId) &&
+        existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedOwner(userId) &&
+        resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(tripId) &&
+        isValidTrip(incoming()) &&
+        string(incoming().id) == tripId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(tripId) &&
+        isValidTrip(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'destination',
+            'startDate',
+            'endDate',
+            'currency',
+            'budget',
+            'exchangeRates',
+            'notes',
+            'documents',
+            'cover',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(tripId) &&
+        existing().ownerId == request.auth.uid;
+
+      match /places/{placeId} {
+        allow get: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(placeId) &&
+          existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(placeId) &&
+          isValidPlace(incoming()) &&
+          string(incoming().id) == placeId &&
+          string(incoming().tripId) == tripId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isTripOwner(userId, tripId);
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(placeId) &&
+          isValidPlace(incoming()) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().tripId == existing().tripId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isTripOwner(userId, tripId) &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['day', 'order', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'day',
+              'order',
+              'name',
+              'lat',
+              'lng',
+              'notes',
+              'time',
+              'category',
+              'flightDetails',
+              'lodgingDetails',
+              'transitDetails',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(placeId) &&
+          existing().ownerId == request.auth.uid;
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(expenseId) &&
+          existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(expenseId) &&
+          isValidExpense(incoming()) &&
+          string(incoming().id) == expenseId &&
+          string(incoming().tripId) == tripId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isTripOwner(userId, tripId);
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(expenseId) &&
+          isValidExpense(incoming()) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().tripId == existing().tripId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isTripOwner(userId, tripId) &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['date', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['placeId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'amount',
+              'currency',
+              'category',
+              'date',
+              'note',
+              'placeId',
+              'paidBy',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(expenseId) &&
+          existing().ownerId == request.auth.uid;
+      }
+
+      match /checklistItems/{itemId} {
+        allow get: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(itemId) &&
+          existing().ownerId == request.auth.uid;
+        allow list: if isVerifiedOwner(userId) &&
+          resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(itemId) &&
+          isValidChecklistItem(incoming()) &&
+          string(incoming().id) == itemId &&
+          string(incoming().tripId) == tripId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isTripOwner(userId, tripId);
+        allow update: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(itemId) &&
+          isValidChecklistItem(incoming()) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().id == existing().id &&
+          incoming().tripId == existing().tripId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isTripOwner(userId, tripId) &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'text',
+              'completed',
+              'category',
+              'order',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tripId) &&
+          isValidId(itemId) &&
+          existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
