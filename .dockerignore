@@ -1,2 +1,10 @@
-fly.toml
+node_modules
+dist
 .git
+.aistudio
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+firestore.rules.test.ts
+security_spec.md
