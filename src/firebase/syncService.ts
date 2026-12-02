@@ -4,8 +4,10 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   serverTimestamp,
   setDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '../db/index';
@@ -95,7 +97,10 @@ export async function deleteTripCascadeCloud(uid: string, tripId: number): Promi
 
     for (const sub of subcollections) {
       const snap = await getDocs(
-        collection(firestoreDb, 'users', uid, 'trips', tripIdStr, sub)
+        query(
+          collection(firestoreDb, 'users', uid, 'trips', tripIdStr, sub),
+          where('ownerId', '==', uid)
+        )
       );
       for (const docItem of snap.docs) {
         refsToDelete.push(docItem.ref);
@@ -225,8 +230,16 @@ export async function migrateLocalDexieToCloud(
 
   if (tripsToUpload.length === 0) return 0;
 
-  const existingCloudSnap = await getDocs(collection(firestoreDb, 'users', uid, 'trips'));
-  const existingCloudIds = new Set(existingCloudSnap.docs.map((d) => Number(d.id)));
+  let existingCloudIds = new Set<number>();
+  const tripsListPath = `users/${uid}/trips`;
+  try {
+    const existingCloudSnap = await getDocs(
+      query(collection(firestoreDb, tripsListPath), where('ownerId', '==', uid))
+    );
+    existingCloudIds = new Set(existingCloudSnap.docs.map((d) => Number(d.id)));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, tripsListPath);
+  }
 
   const uploadedLocalIds: number[] = [];
 
@@ -255,7 +268,9 @@ export async function fetchAllCloudData(uid: string): Promise<{
 }> {
   const tripsPath = `users/${uid}/trips`;
   try {
-    const tripSnap = await getDocs(collection(firestoreDb, 'users', uid, 'trips'));
+    const tripSnap = await getDocs(
+      query(collection(firestoreDb, 'users', uid, 'trips'), where('ownerId', '==', uid))
+    );
     const trips: Trip[] = tripSnap.docs.map((d) => {
       const data = d.data();
       return {
@@ -284,9 +299,24 @@ export async function fetchAllCloudData(uid: string): Promise<{
         if (trip.id === undefined) return;
         const tid = String(trip.id);
         const [pSnap, eSnap, cSnap] = await Promise.all([
-          getDocs(collection(firestoreDb, 'users', uid, 'trips', tid, 'places')),
-          getDocs(collection(firestoreDb, 'users', uid, 'trips', tid, 'expenses')),
-          getDocs(collection(firestoreDb, 'users', uid, 'trips', tid, 'checklistItems')),
+          getDocs(
+            query(
+              collection(firestoreDb, 'users', uid, 'trips', tid, 'places'),
+              where('ownerId', '==', uid)
+            )
+          ),
+          getDocs(
+            query(
+              collection(firestoreDb, 'users', uid, 'trips', tid, 'expenses'),
+              where('ownerId', '==', uid)
+            )
+          ),
+          getDocs(
+            query(
+              collection(firestoreDb, 'users', uid, 'trips', tid, 'checklistItems'),
+              where('ownerId', '==', uid)
+            )
+          ),
         ]);
 
         pSnap.docs.forEach((docSnap) => {
@@ -344,8 +374,15 @@ export async function fetchAllCloudData(uid: string): Promise<{
 }
 
 export async function clearAllCloudTrips(uid: string): Promise<void> {
-  const tripSnap = await getDocs(collection(firestoreDb, 'users', uid, 'trips'));
-  for (const tripDoc of tripSnap.docs) {
-    await deleteTripCascadeCloud(uid, Number(tripDoc.id));
+  const tripsPath = `users/${uid}/trips`;
+  try {
+    const tripSnap = await getDocs(
+      query(collection(firestoreDb, tripsPath), where('ownerId', '==', uid))
+    );
+    for (const tripDoc of tripSnap.docs) {
+      await deleteTripCascadeCloud(uid, Number(tripDoc.id));
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, tripsPath);
   }
 }

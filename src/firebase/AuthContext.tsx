@@ -122,7 +122,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setMigrationPromptOpen(false);
       return count;
     } catch (err) {
-      setAuthError((err as Error).message || 'Failed to upload local trips to cloud.');
+      const raw = (err as Error).message || 'Failed to upload local trips to cloud.';
+      let friendly = raw;
+      try {
+        const parsed = JSON.parse(raw) as { error?: string; operationType?: string };
+        if (parsed?.error) {
+          friendly = parsed.operationType
+            ? `Cloud sync (${parsed.operationType}): ${parsed.error}`
+            : parsed.error;
+        }
+      } catch {
+        // plain string message
+      }
+      setAuthError(friendly);
       return 0;
     } finally {
       setSyncing(false);

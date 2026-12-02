@@ -72,8 +72,9 @@ const VALID_EXPENSE_CATEGORIES: ExpenseCategory[] = [
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function clampStr(value: string | undefined, maxLen: number, fallback = ''): string {
-  const trimmed = (value ?? fallback).trim();
-  return trimmed.slice(0, maxLen);
+  const trimmed = (value ?? '').trim();
+  const effective = trimmed.length > 0 ? trimmed : fallback.trim();
+  return effective.slice(0, maxLen);
 }
 
 function normalizeDate(value: string | undefined): string {

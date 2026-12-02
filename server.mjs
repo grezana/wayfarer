@@ -27,14 +27,19 @@ const MIME_TYPES = {
 };
 
 function getRuntimeFirebaseOverrides() {
+  const explicitDbId = process.env.FIREBASE_FIRESTORE_DATABASE_ID;
+  const viteDbId =
+    process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID &&
+    process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID.trim() !== '(default)'
+      ? process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID
+      : undefined;
+
   const mapping = {
     projectId: process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID,
     appId: process.env.FIREBASE_APP_ID || process.env.VITE_FIREBASE_APP_ID,
     apiKey: process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY,
     authDomain: process.env.FIREBASE_AUTH_DOMAIN || process.env.VITE_FIREBASE_AUTH_DOMAIN,
-    firestoreDatabaseId:
-      process.env.FIREBASE_FIRESTORE_DATABASE_ID ||
-      process.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID,
+    firestoreDatabaseId: explicitDbId || viteDbId,
     storageBucket:
       process.env.FIREBASE_STORAGE_BUCKET || process.env.VITE_FIREBASE_STORAGE_BUCKET,
     messagingSenderId:
@@ -47,7 +52,9 @@ function getRuntimeFirebaseOverrides() {
   const result = {};
   for (const [key, value] of Object.entries(mapping)) {
     if (typeof value === 'string' && value.trim().length > 0) {
-      result[key] = value.trim();
+      const trimmed = value.trim();
+      if (key === 'measurementId' && trimmed === '(default)') continue;
+      result[key] = trimmed;
     }
   }
   return Object.keys(result).length > 0 ? result : null;
