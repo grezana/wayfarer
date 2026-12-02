@@ -1,9 +1,9 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import { APIProvider } from '@vis.gl/react-google-maps';
 
 function readNonEmptyString(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
+  const trimmed = value.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
   if (!trimmed || trimmed === '(default)') return undefined;
   return trimmed;
 }
@@ -19,10 +19,22 @@ export function getGoogleMapsApiKey(): string {
   return runtimeKey || envKey || '';
 }
 
-const MapsConfiguredContext = createContext<boolean>(false);
+interface MapsStatusValue {
+  isConfigured: boolean;
+  isChecking: boolean;
+}
+
+const MapsStatusContext = createContext<MapsStatusValue>({
+  isConfigured: false,
+  isChecking: false,
+});
+
+export function useGoogleMapsStatus(): MapsStatusValue {
+  return useContext(MapsStatusContext);
+}
 
 export function useIsGoogleMapsConfigured(): boolean {
-  return useContext(MapsConfiguredContext);
+  return useContext(MapsStatusContext).isConfigured;
 }
 
 export function notifyGoogleMapsQuotaExceeded(): void {
@@ -51,18 +63,54 @@ export function isQuotaError(error: unknown): boolean {
 export const GoogleMapsProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const apiKey = getGoogleMapsApiKey();
+  const [apiKey, setApiKey] = useState<string>(() => getGoogleMapsApiKey());
+  const [isChecking, setIsChecking] = useState<boolean>(() => !getGoogleMapsApiKey());
+
+  useEffect(() => {
+    if (apiKey) {
+      setIsChecking(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/runtime-config.json', { cache: 'no-store' });
+        if (!res.ok) return;
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) return;
+        const data = (await res.json()) as { mapsApiKey?: unknown };
+        const runtimeKey = readNonEmptyString(data?.mapsApiKey);
+        if (!cancelled && runtimeKey) {
+          if (typeof window !== 'undefined') {
+            window.__WAYFARER_MAPS_API_KEY__ = runtimeKey;
+          }
+          setApiKey(runtimeKey);
+        }
+      } catch {
+        // Offline or running Vite dev server without runtime-config endpoint
+      } finally {
+        if (!cancelled) {
+          setIsChecking(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [apiKey]);
 
   if (!apiKey) {
     return (
-      <MapsConfiguredContext.Provider value={false}>
+      <MapsStatusContext.Provider value={{ isConfigured: false, isChecking }}>
         {children}
-      </MapsConfiguredContext.Provider>
+      </MapsStatusContext.Provider>
     );
   }
 
   return (
-    <MapsConfiguredContext.Provider value={true}>
+    <MapsStatusContext.Provider value={{ isConfigured: true, isChecking: false }}>
       <APIProvider
         apiKey={apiKey}
         language="en"
@@ -75,6 +123,6 @@ export const GoogleMapsProvider: React.FC<{ children: React.ReactNode }> = ({
       >
         {children}
       </APIProvider>
-    </MapsConfiguredContext.Provider>
+    </MapsStatusContext.Provider>
   );
 };

@@ -30,7 +30,7 @@ import {
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
 import { useExpenses, usePlaces, useTrips, type Place } from '../../db';
-import { useIsGoogleMapsConfigured } from '../../maps/mapsConfig';
+import { useGoogleMapsStatus } from '../../maps/mapsConfig';
 import { getTripDurationDays } from '../trips/tripCovers';
 import { getCategoryMeta, getDateForTripDay } from './placeCategories';
 import { hasValidCoordinates } from './mapMarkers';
@@ -214,7 +214,8 @@ export const MapPage: React.FC = () => {
   const theme = useTheme();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isMapsConfigured = useIsGoogleMapsConfigured();
+  const { isConfigured: isMapsConfigured, isChecking: isMapsChecking } =
+    useGoogleMapsStatus();
 
   const { trips, isLoading: tripsLoading } = useTrips();
 
@@ -524,7 +525,7 @@ export const MapPage: React.FC = () => {
           overflow: 'hidden',
         }}
       >
-        {placesLoading ? (
+        {placesLoading || isMapsChecking ? (
           <Box
             sx={{
               display: 'flex',
@@ -547,8 +548,8 @@ export const MapPage: React.FC = () => {
               p: 3,
             }}
           >
-            <Alert severity="info" sx={{ maxWidth: 420, borderRadius: '14px' }}>
-              Google Maps API key is not configured. Add <code>VITE_GOOGLE_MAPS_API_KEY</code> to display the interactive map.
+            <Alert severity="info" sx={{ maxWidth: 440, borderRadius: '14px' }}>
+              Google Maps API key is not configured. Set <code>GOOGLE_MAPS_API_KEY</code> (server runtime secret) or <code>VITE_GOOGLE_MAPS_API_KEY</code> to display the interactive map.
             </Alert>
           </Box>
         ) : (

@@ -1,71 +1,92 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
-  server: {
-    host: '0.0.0.0',
-    port: 3000,
-    allowedHosts: true,
-  },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  if (!process.env.VITE_GOOGLE_MAPS_API_KEY) {
+    const fallbackKey = (
+      env.VITE_GOOGLE_MAPS_API_KEY ||
+      env.GOOGLE_MAPS_API_KEY ||
+      env.MAPS_API_KEY ||
+      ''
+    ).trim();
+    if (fallbackKey) {
+      process.env.VITE_GOOGLE_MAPS_API_KEY = fallbackKey;
+    }
+  }
+
+  return {
+    server: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true,
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+          },
         },
       },
     },
-  },
-  plugins: [
-    react(),
-    VitePWA({
-      registerType: 'prompt',
-      includeAssets: ['pwa-192x192.svg', 'pwa-512x512.svg', 'pwa-maskable-512x512.svg'],
-      manifest: {
-        id: '/',
-        name: 'Wayfarer — Trip & Expense Planner',
-        short_name: 'Wayfarer',
-        description:
-          'Offline-first personal trip planning, interactive itinerary mapping, and multi-currency expense tracker.',
-        theme_color: '#006A6A',
-        background_color: '#F4FBFB',
-        display: 'standalone',
-        orientation: 'portrait',
-        scope: '/',
-        start_url: '/trips',
-        categories: ['travel', 'finance', 'productivity'],
-        icons: [
-          {
-            src: '/pwa-192x192.svg',
-            sizes: '192x192',
-            type: 'image/svg+xml',
-            purpose: 'any',
-          },
-          {
-            src: '/pwa-512x512.svg',
-            sizes: '512x512',
-            type: 'image/svg+xml',
-            purpose: 'any',
-          },
-          {
-            src: '/pwa-maskable-512x512.svg',
-            sizes: '512x512',
-            type: 'image/svg+xml',
-            purpose: 'maskable',
-          },
-        ],
-      },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        cleanupOutdatedCaches: true,
-        navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/__/],
-      },
-      devOptions: {
-        enabled: false,
-      },
-    }),
-  ],
+    plugins: [
+      react(),
+      VitePWA({
+        registerType: 'prompt',
+        includeAssets: ['pwa-192x192.svg', 'pwa-512x512.svg', 'pwa-maskable-512x512.svg'],
+        manifest: {
+          id: '/',
+          name: 'Wayfarer — Trip & Expense Planner',
+          short_name: 'Wayfarer',
+          description:
+            'Offline-first personal trip planning, interactive itinerary mapping, and multi-currency expense tracker.',
+          theme_color: '#006A6A',
+          background_color: '#F4FBFB',
+          display: 'standalone',
+          orientation: 'portrait',
+          scope: '/',
+          start_url: '/trips',
+          categories: ['travel', 'finance', 'productivity'],
+          icons: [
+            {
+              src: '/pwa-192x192.svg',
+              sizes: '192x192',
+              type: 'image/svg+xml',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-512x512.svg',
+              sizes: '512x512',
+              type: 'image/svg+xml',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-maskable-512x512.svg',
+              sizes: '512x512',
+              type: 'image/svg+xml',
+              purpose: 'maskable',
+            },
+          ],
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/__/, /^\/runtime-config\.json$/],
+          runtimeCaching: [
+            {
+              urlPattern: /\/runtime-config\.json$/,
+              handler: 'NetworkOnly',
+            },
+          ],
+        },
+        devOptions: {
+          enabled: false,
+        },
+      }),
+    ],
+  };
 });

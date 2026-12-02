@@ -60,9 +60,20 @@ function getRuntimeFirebaseOverrides() {
   return Object.keys(result).length > 0 ? result : null;
 }
 
+function readCleanEnvValue(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+  if (!trimmed || trimmed === '(default)') return null;
+  return trimmed;
+}
+
 function getRuntimeMapsApiKey() {
-  const key = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
-  return typeof key === 'string' && key.trim().length > 0 ? key.trim() : null;
+  return (
+    readCleanEnvValue(process.env.GOOGLE_MAPS_API_KEY) ||
+    readCleanEnvValue(process.env.VITE_GOOGLE_MAPS_API_KEY) ||
+    readCleanEnvValue(process.env.MAPS_API_KEY) ||
+    null
+  );
 }
 
 function loadIndexHtml() {
@@ -131,6 +142,25 @@ const server = http.createServer((req, res) => {
       res.end();
     } else {
       res.end('{"ok":true}');
+    }
+    return;
+  }
+
+  if (pathname === '/runtime-config.json') {
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    if (req.method === 'HEAD') {
+      res.end();
+    } else {
+      res.end(
+        JSON.stringify({
+          firebaseConfig: getRuntimeFirebaseOverrides(),
+          mapsApiKey: getRuntimeMapsApiKey(),
+        })
+      );
     }
     return;
   }
