@@ -528,7 +528,7 @@ export const getAppTheme = (
       MuiBottomNavigation: {
         styleOverrides: {
           root: {
-            height: 64,
+            height: 54,
             backgroundColor: 'transparent',
           },
         },
@@ -538,8 +538,8 @@ export const getAppTheme = (
           root: {
             color: tokens.textSecondary,
             minWidth: 0,
-            padding: '6px 4px',
-            margin: '5px 3px',
+            padding: '4px 2px',
+            margin: '4px 2px',
             borderRadius: 999,
             transition: 'background-color 0.18s ease, color 0.18s ease, transform 0.15s ease',
             '&.Mui-selected': {
@@ -547,24 +547,24 @@ export const getAppTheme = (
               backgroundColor: alpha(tokens.primaryContainer, isLight ? 0.88 : 0.78),
               '& .MuiSvgIcon-root': {
                 color: tokens.onPrimaryContainer,
-                transform: 'scale(1.06)',
+                transform: 'scale(1.05)',
               },
             },
             '&:active': {
               transform: 'scale(0.96)',
             },
             '& .MuiSvgIcon-root': {
-              fontSize: 22,
+              fontSize: 20,
               transition: 'transform 0.18s ease',
             },
           },
           label: {
-            fontSize: '0.7rem',
+            fontSize: '0.65rem',
             fontWeight: 600,
-            marginTop: 2,
+            marginTop: 1,
             lineHeight: 1.1,
             '&.Mui-selected': {
-              fontSize: '0.72rem',
+              fontSize: '0.67rem',
               fontWeight: 700,
             },
           },

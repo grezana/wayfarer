@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -19,62 +20,201 @@ import {
 import ExploreIcon from '@mui/icons-material/Explore';
 import FormatListNumberedIcon from '@mui/icons-material/FormatListNumbered';
 import {
-  MapContainer,
-  Marker,
+  APILoadingStatus,
+  AdvancedMarker,
+  ColorScheme,
+  Map as GoogleMap,
   Polyline,
-  TileLayer,
+  useApiLoadingStatus,
   useMap,
-} from 'react-leaflet';
-import L from 'leaflet';
+  useMapsLibrary,
+} from '@vis.gl/react-google-maps';
 import { useExpenses, usePlaces, useTrips, type Place } from '../../db';
+import { useIsGoogleMapsConfigured } from '../../maps/mapsConfig';
 import { getTripDurationDays } from '../trips/tripCovers';
 import { getCategoryMeta, getDateForTripDay } from './placeCategories';
-import { createNumberedPinIcon, hasValidCoordinates } from './mapMarkers';
+import { hasValidCoordinates } from './mapMarkers';
 import { PlaceDetailSheet } from './PlaceDetailSheet';
 
-const DEFAULT_CENTER: [number, number] = [1.3521, 103.8198];
+const DEFAULT_CENTER: google.maps.LatLngLiteral = { lat: 1.3521, lng: 103.8198 };
 
-interface MapBoundsUpdaterProps {
+interface MapCameraControllerProps {
   places: Place[];
   selectedPlace: Place | null;
 }
 
-const MapBoundsUpdater: React.FC<MapBoundsUpdaterProps> = ({ places, selectedPlace }) => {
+const MapCameraController: React.FC<MapCameraControllerProps> = ({
+  places,
+  selectedPlace,
+}) => {
   const map = useMap();
+  const coreLib = useMapsLibrary('core');
 
   useEffect(() => {
-    const resizeTimer = window.setTimeout(() => {
-      map.invalidateSize();
-    }, 80);
-    return () => window.clearTimeout(resizeTimer);
-  }, [map]);
+    if (!map) return;
 
-  useEffect(() => {
     if (selectedPlace && hasValidCoordinates(selectedPlace)) {
-      map.flyTo([selectedPlace.lat, selectedPlace.lng], Math.max(map.getZoom(), 15), {
-        duration: 0.45,
-      });
+      map.panTo({ lat: selectedPlace.lat, lng: selectedPlace.lng });
+      const zoom = map.getZoom() ?? 12;
+      if (zoom < 15) {
+        map.setZoom(15);
+      }
       return;
     }
 
     if (places.length === 0) return;
 
     if (places.length === 1) {
-      map.setView([places[0].lat, places[0].lng], 14, { animate: true });
+      map.panTo({ lat: places[0].lat, lng: places[0].lng });
+      map.setZoom(14);
       return;
     }
 
-    const bounds = L.latLngBounds(places.map((p) => [p.lat, p.lng] as [number, number]));
-    map.fitBounds(bounds, { padding: [44, 44], maxZoom: 15, animate: true });
-  }, [places, selectedPlace, map]);
+    if (!coreLib) return;
+    const bounds = new coreLib.LatLngBounds();
+    for (const place of places) {
+      bounds.extend({ lat: place.lat, lng: place.lng });
+    }
+    map.fitBounds(bounds, 48);
+  }, [map, coreLib, places, selectedPlace]);
 
   return null;
+};
+
+interface GoogleMapViewProps {
+  filteredPlaces: Place[];
+  polylinePath: google.maps.LatLngLiteral[];
+  selectedDay: number | 'all';
+  selectedPlaceId: number | null;
+  selectedPlace: Place | null;
+  onSelectPlace: (placeId: number) => void;
+}
+
+const GoogleMapView: React.FC<GoogleMapViewProps> = ({
+  filteredPlaces,
+  polylinePath,
+  selectedDay,
+  selectedPlaceId,
+  selectedPlace,
+  onSelectPlace,
+}) => {
+  const theme = useTheme();
+  const status = useApiLoadingStatus();
+
+  if (
+    status === APILoadingStatus.FAILED ||
+    status === APILoadingStatus.AUTH_FAILURE
+  ) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '100%',
+          minHeight: { xs: 420, md: 'calc(100dvh - 190px)' },
+          p: 3,
+        }}
+      >
+        <Alert severity="warning" sx={{ maxWidth: 420, borderRadius: '14px' }}>
+          Unable to load Google Maps. Please check your network connection or API key quota.
+        </Alert>
+      </Box>
+    );
+  }
+
+  return (
+    <Box
+      sx={{
+        width: '100%',
+        height: '100%',
+        minHeight: { xs: 420, md: 'calc(100dvh - 190px)' },
+        position: 'relative',
+      }}
+    >
+      <GoogleMap
+        key={theme.palette.mode}
+        mapId="DEMO_MAP_ID"
+        defaultCenter={DEFAULT_CENTER}
+        defaultZoom={12}
+        colorScheme={
+          theme.palette.mode === 'dark' ? ColorScheme.DARK : ColorScheme.LIGHT
+        }
+        gestureHandling="greedy"
+        mapTypeControl={false}
+        streetViewControl={false}
+        fullscreenControl={false}
+        internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+        style={{ width: '100%', height: '100%', minHeight: 420 }}
+      >
+        <MapCameraController places={filteredPlaces} selectedPlace={selectedPlace} />
+
+        {polylinePath.length > 1 && selectedDay !== 0 && (
+          <Polyline
+            path={polylinePath}
+            strokeColor={theme.palette.primary.main}
+            strokeOpacity={0.85}
+            strokeWeight={4}
+          />
+        )}
+
+        {filteredPlaces.map((place, index) => {
+          const meta = getCategoryMeta(place.category);
+          const isSelected =
+            place.id !== undefined && place.id === selectedPlaceId;
+          const size = isSelected ? 38 : 30;
+
+          return (
+            <AdvancedMarker
+              key={place.id ?? `${place.name}-${index}`}
+              position={{ lat: place.lat, lng: place.lng }}
+              title={place.name}
+              clickable
+              zIndex={isSelected ? 100 : index + 1}
+              anchorLeft="-50%"
+              anchorTop="-50%"
+              onClick={() => {
+                if (place.id !== undefined) {
+                  onSelectPlace(place.id);
+                }
+              }}
+            >
+              <Box
+                sx={{
+                  width: size,
+                  height: size,
+                  borderRadius: '50%',
+                  bgcolor: meta.color,
+                  color: '#FFFFFF',
+                  border: '2.5px solid #FFFFFF',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontFamily: theme.typography.fontFamily,
+                  fontWeight: 700,
+                  fontSize: isSelected ? '15px' : '13px',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                  boxShadow: isSelected
+                    ? `0 0 0 4px ${alpha(theme.palette.primary.main, 0.34)}, 0 4px 12px rgba(0,0,0,0.35)`
+                    : '0 2px 8px rgba(0,0,0,0.32)',
+                }}
+              >
+                {index + 1}
+              </Box>
+            </AdvancedMarker>
+          );
+        })}
+      </GoogleMap>
+    </Box>
+  );
 };
 
 export const MapPage: React.FC = () => {
   const theme = useTheme();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const isMapsConfigured = useIsGoogleMapsConfigured();
 
   const { trips, isLoading: tripsLoading } = useTrips();
 
@@ -121,8 +261,8 @@ export const MapPage: React.FC = () => {
       .sort((a, b) => a.order - b.order);
   }, [places, selectedDay]);
 
-  const polylinePositions = useMemo<[number, number][]>(
-    () => filteredPlaces.map((p) => [p.lat, p.lng]),
+  const polylinePath = useMemo<google.maps.LatLngLiteral[]>(
+    () => filteredPlaces.map((p) => ({ lat: p.lat, lng: p.lng })),
     [filteredPlaces]
   );
 
@@ -282,21 +422,26 @@ export const MapPage: React.FC = () => {
             overflow: 'hidden',
           }}
         >
-          <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
-            <Typography variant="caption" color="text.secondary" fontWeight={700}>
+          <Box sx={{ px: 1.5, py: 0.875, borderBottom: 1, borderColor: 'divider' }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              fontWeight={700}
+              sx={{ fontSize: '0.68rem', letterSpacing: '0.04em', lineHeight: 1.2, display: 'block' }}
+            >
               {filteredPlaces.length} MAPPED {filteredPlaces.length === 1 ? 'STOP' : 'STOPS'}
             </Typography>
           </Box>
           {filteredPlaces.length === 0 ? (
-            <Box sx={{ p: 3, textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary">
-                No mapped coordinates for this day yet. Places searched via OpenStreetMap appear here automatically.
+            <Box sx={{ p: 2, textAlign: 'center' }}>
+              <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.78rem', lineHeight: 1.4 }}>
+                No mapped coordinates for this day yet. Places searched via Google Maps appear here automatically.
               </Typography>
             </Box>
           ) : (
             <Stack
-              spacing={0.75}
-              sx={{ p: 1.25, overflowY: 'auto', flex: 1 }}
+              spacing={0.5}
+              sx={{ p: 0.75, overflowY: 'auto', flex: 1 }}
             >
               {filteredPlaces.map((place, index) => {
                 const meta = getCategoryMeta(place.category);
@@ -308,12 +453,13 @@ export const MapPage: React.FC = () => {
                       if (place.id !== undefined) setSelectedPlaceId(place.id);
                     }}
                     sx={{
-                      p: 1.25,
-                      borderRadius: '14px',
+                      px: 1,
+                      py: 0.75,
+                      borderRadius: '10px',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 1.25,
+                      gap: 1,
                       bgcolor: isSelected
                         ? alpha(theme.palette.primary.main, 0.12)
                         : 'background.default',
@@ -327,12 +473,12 @@ export const MapPage: React.FC = () => {
                   >
                     <Box
                       sx={{
-                        width: 26,
-                        height: 26,
+                        width: 22,
+                        height: 22,
                         borderRadius: '50%',
                         bgcolor: meta.color,
                         color: '#FFFFFF',
-                        fontSize: '0.75rem',
+                        fontSize: '0.7rem',
                         fontWeight: 700,
                         display: 'flex',
                         alignItems: 'center',
@@ -343,10 +489,21 @@ export const MapPage: React.FC = () => {
                       {index + 1}
                     </Box>
                     <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Typography variant="body2" fontWeight={700} noWrap>
+                      <Typography
+                        variant="body2"
+                        fontWeight={700}
+                        noWrap
+                        sx={{ fontSize: '0.8125rem', lineHeight: 1.25 }}
+                      >
                         {place.name}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary" noWrap display="block">
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        noWrap
+                        display="block"
+                        sx={{ fontSize: '0.6875rem', lineHeight: 1.2 }}
+                      >
                         {meta.label}
                         {place.time ? ` · ${place.time}` : ''}
                       </Typography>
@@ -365,17 +522,6 @@ export const MapPage: React.FC = () => {
           minHeight: { xs: 420, md: 'calc(100dvh - 190px)' },
           position: 'relative',
           overflow: 'hidden',
-          '& .leaflet-container': {
-            width: '100%',
-            height: '100%',
-            minHeight: { xs: 420, md: 'calc(100dvh - 190px)' },
-            zIndex: 1,
-            fontFamily: theme.typography.fontFamily,
-          },
-          '& .wayfarer-numbered-pin': {
-            background: 'transparent',
-            border: 'none',
-          },
         }}
       >
         {placesLoading ? (
@@ -390,54 +536,30 @@ export const MapPage: React.FC = () => {
           >
             <CircularProgress />
           </Box>
-        ) : (
-          <MapContainer
-            center={DEFAULT_CENTER}
-            zoom={12}
-            zoomControl={false}
-            style={{ width: '100%', height: '100%', minHeight: 420 }}
+        ) : !isMapsConfigured ? (
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              height: '100%',
+              minHeight: { xs: 420, md: 'calc(100dvh - 190px)' },
+              p: 3,
+            }}
           >
-            <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-            />
-
-            <MapBoundsUpdater
-              places={filteredPlaces}
-              selectedPlace={selectedPlace}
-            />
-
-            {polylinePositions.length > 1 && selectedDay !== 0 && (
-              <Polyline
-                positions={polylinePositions}
-                pathOptions={{
-                  color: theme.palette.primary.main,
-                  weight: 4,
-                  opacity: 0.85,
-                  dashArray: '8, 8',
-                }}
-              />
-            )}
-
-            {filteredPlaces.map((place, index) => (
-              <Marker
-                key={place.id ?? `${place.name}-${index}`}
-                position={[place.lat, place.lng]}
-                icon={createNumberedPinIcon(
-                  index,
-                  place,
-                  place.id !== undefined && place.id === selectedPlaceId
-                )}
-                eventHandlers={{
-                  click: () => {
-                    if (place.id !== undefined) {
-                      setSelectedPlaceId(place.id);
-                    }
-                  },
-                }}
-              />
-            ))}
-          </MapContainer>
+            <Alert severity="info" sx={{ maxWidth: 420, borderRadius: '14px' }}>
+              Google Maps API key is not configured. Add <code>VITE_GOOGLE_MAPS_API_KEY</code> to display the interactive map.
+            </Alert>
+          </Box>
+        ) : (
+          <GoogleMapView
+            filteredPlaces={filteredPlaces}
+            polylinePath={polylinePath}
+            selectedDay={selectedDay}
+            selectedPlaceId={selectedPlaceId}
+            selectedPlace={selectedPlace}
+            onSelectPlace={setSelectedPlaceId}
+          />
         )}
 
         <Box
@@ -446,7 +568,7 @@ export const MapPage: React.FC = () => {
             bottom: 14,
             left: 14,
             right: 14,
-            zIndex: 500,
+            zIndex: 5,
             pointerEvents: 'none',
             display: 'flex',
             justifyContent: 'center',

@@ -60,14 +60,27 @@ function getRuntimeFirebaseOverrides() {
   return Object.keys(result).length > 0 ? result : null;
 }
 
+function getRuntimeMapsApiKey() {
+  const key = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
+  return typeof key === 'string' && key.trim().length > 0 ? key.trim() : null;
+}
+
 function loadIndexHtml() {
   const indexPath = path.join(DIST_DIR, 'index.html');
   let html = fs.readFileSync(indexPath, 'utf8');
   const overrides = getRuntimeFirebaseOverrides();
+  const mapsApiKey = getRuntimeMapsApiKey();
+  const scripts = [];
   if (overrides) {
     const serialized = JSON.stringify(overrides).replace(/</g, '\\u003c');
-    const scriptTag = `<script>window.__WAYFARER_FIREBASE_CONFIG__=${serialized};</script>`;
-    html = html.replace('</head>', `  ${scriptTag}\n  </head>`);
+    scripts.push(`<script>window.__WAYFARER_FIREBASE_CONFIG__=${serialized};</script>`);
+  }
+  if (mapsApiKey) {
+    const serializedKey = JSON.stringify(mapsApiKey).replace(/</g, '\\u003c');
+    scripts.push(`<script>window.__WAYFARER_MAPS_API_KEY__=${serializedKey};</script>`);
+  }
+  if (scripts.length > 0) {
+    html = html.replace('</head>', `  ${scripts.join('\n  ')}\n  </head>`);
   }
   return Buffer.from(html, 'utf8');
 }

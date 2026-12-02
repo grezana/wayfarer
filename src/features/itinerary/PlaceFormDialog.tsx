@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Autocomplete,
   Box,
   Button,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -21,8 +19,6 @@ import {
   useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import SearchIcon from '@mui/icons-material/Search';
-import PlaceIcon from '@mui/icons-material/Place';
 import FlightTakeoffIcon from '@mui/icons-material/FlightTakeoff';
 import FlightLandIcon from '@mui/icons-material/FlightLand';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
@@ -47,15 +43,10 @@ import {
   getISODateForTripDay,
   mapPlaceCategoryToExpenseCategory,
 } from './placeCategories';
-
-interface NominatimResult {
-  place_id: number;
-  display_name: string;
-  name?: string;
-  lat: string;
-  lon: string;
-  type?: string;
-}
+import {
+  PlaceSearchAutocomplete,
+  type ResolvedPlaceSelection,
+} from './PlaceSearchAutocomplete';
 
 export interface PlaceExpenseInput {
   amount: number;
@@ -105,10 +96,9 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
   const [time, setTime] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Standard place search & silent coordinates
+  // Standard place search & coordinates
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<NominatimResult[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [resolvingPlace, setResolvingPlace] = useState(false);
   const [name, setName] = useState('');
   const [lat, setLat] = useState<number>(0);
   const [lng, setLng] = useState<number>(0);
@@ -146,7 +136,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    setSearchResults([]);
+    setResolvingPlace(false);
 
     if (initialPlace) {
       setCategory(initialPlace.category);
@@ -248,66 +238,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
     }
   }, [open, initialPlace, initialExpense, defaultDay, tripCurrency, tripStartDate, totalDays]);
 
-  const supportsOsmAutocomplete =
-    category !== 'flights' && category !== 'transit';
-
-  useEffect(() => {
-    const trimmed = searchQuery.trim();
-    if (
-      !open ||
-      !supportsOsmAutocomplete ||
-      trimmed.length < 3 ||
-      trimmed === initialPlace?.name ||
-      trimmed === initialPlace?.lodgingDetails?.hotelName
-    ) {
-      setSearchResults([]);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      setSearching(true);
-      try {
-        const queryWithContext =
-          destinationHint && !trimmed.toLowerCase().includes(destinationHint.toLowerCase())
-            ? `${trimmed}, ${destinationHint}`
-            : trimmed;
-
-        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(
-          queryWithContext
-        )}&limit=6&addressdetails=1`;
-
-        const res = await fetch(url, {
-          signal: controller.signal,
-          headers: {
-            Accept: 'application/json',
-          },
-        });
-        if (!res.ok) throw new Error('Search failed');
-        const data: NominatimResult[] = await res.json();
-        setSearchResults(data);
-      } catch (err) {
-        if ((err as Error).name !== 'AbortError') {
-          setSearchResults([]);
-        }
-      } finally {
-        setSearching(false);
-      }
-    }, 420);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [
-    searchQuery,
-    open,
-    supportsOsmAutocomplete,
-    destinationHint,
-    initialPlace?.name,
-    initialPlace?.lodgingDetails?.hotelName,
-  ]);
-
   const normalizedExpenseCurrency =
     expenseCurrency.trim().toUpperCase() || tripCurrency || 'SGD';
   const trimmedExpense = expenseAmount.trim();
@@ -364,26 +294,17 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
           ? isTransitValid
           : isDefaultValid;
 
-  const handleSelectNominatim = (option: string | NominatimResult | null) => {
-    if (!option) return;
-    if (typeof option === 'string') {
-      if (category === 'lodging') {
-        setHotelName(option);
-      } else {
-        setName(option);
-      }
-      return;
-    }
-    const shortName = option.name?.trim() || option.display_name.split(',')[0].trim();
+  const handleSelectGooglePlace = (selection: ResolvedPlaceSelection) => {
     if (category === 'lodging') {
-      setHotelName(shortName);
+      setHotelName(selection.name);
     } else {
-      setName(shortName);
+      setName(selection.name);
     }
-    setLat(Number(option.lat) || 0);
-    setLng(Number(option.lon) || 0);
-    if (!notes && option.display_name !== shortName) {
-      setNotes(option.display_name);
+    setSearchQuery(selection.name);
+    setLat(selection.lat);
+    setLng(selection.lng);
+    if (!notes && selection.address && selection.address !== selection.name) {
+      setNotes(selection.address);
     }
   };
 
@@ -731,72 +652,19 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
             {category === 'lodging' && (
               <>
-                <Autocomplete
-                  freeSolo
-                  options={searchResults}
-                  loading={searching}
-                  filterOptions={(x) => x}
-                  getOptionLabel={(opt) =>
-                    typeof opt === 'string' ? opt : opt.display_name
-                  }
-                  inputValue={searchQuery}
-                  onInputChange={(_, newValue) => {
-                    setSearchQuery(newValue);
-                    setHotelName(newValue);
+                <PlaceSearchAutocomplete
+                  open={open && category === 'lodging'}
+                  label="Hotel / Stay"
+                  placeholder="e.g., Hyatt Regency, Marriott, Airbnb..."
+                  value={searchQuery}
+                  initialName={initialPlace?.lodgingDetails?.hotelName ?? initialPlace?.name}
+                  destinationHint={destinationHint}
+                  onInputChange={(nextValue) => {
+                    setSearchQuery(nextValue);
+                    setHotelName(nextValue);
                   }}
-                  onChange={(_, value) => handleSelectNominatim(value)}
-                  renderOption={(props, option) => {
-                    const { key, ...rest } = props;
-                    return (
-                      <Box
-                        component="li"
-                        key={option.place_id}
-                        {...rest}
-                        sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, py: 1 }}
-                      >
-                        <PlaceIcon
-                          sx={{ color: 'primary.main', fontSize: 20, mt: 0.3, flexShrink: 0 }}
-                        />
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" fontWeight={600} noWrap>
-                            {option.name || option.display_name.split(',')[0]}
-                          </Typography>
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                            sx={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                            }}
-                          >
-                            {option.display_name}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    );
-                  }}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      label="Hotel / Stay"
-                      placeholder="e.g., Hyatt Regency, Marriott, Airbnb..."
-                      required
-                      InputProps={{
-                        ...params.InputProps,
-                        startAdornment: (
-                          <SearchIcon sx={{ color: 'text.secondary', mr: 1, fontSize: 20 }} />
-                        ),
-                        endAdornment: (
-                          <>
-                            {searching ? <CircularProgress color="primary" size={18} /> : null}
-                            {params.InputProps.endAdornment}
-                          </>
-                        ),
-                      }}
-                    />
-                  )}
+                  onSelectPlace={handleSelectGooglePlace}
+                  onResolvingChange={setResolvingPlace}
                 />
 
                 <TextField
@@ -915,72 +783,19 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
             {category !== 'flights' && category !== 'lodging' && category !== 'transit' && (
               <>
-                <Autocomplete
-                  freeSolo
-                  options={searchResults}
-                  loading={searching}
-                  filterOptions={(x) => x}
-                  getOptionLabel={(opt) =>
-                    typeof opt === 'string' ? opt : opt.display_name
-                  }
-                  inputValue={searchQuery}
-                  onInputChange={(_, newValue) => {
-                    setSearchQuery(newValue);
-                    setName(newValue);
+                <PlaceSearchAutocomplete
+                  open={open}
+                  label="Search place (Google Maps)"
+                  placeholder="e.g., Fushimi Inari Taisha, Café, Museum..."
+                  value={searchQuery}
+                  initialName={initialPlace?.name}
+                  destinationHint={destinationHint}
+                  onInputChange={(nextValue) => {
+                    setSearchQuery(nextValue);
+                    setName(nextValue);
                   }}
-                  onChange={(_, value) => handleSelectNominatim(value)}
-                  renderOption={(props, option) => {
-                    const { key, ...rest } = props;
-                    return (
-                      <Box
-                        component="li"
-                        key={option.place_id}
-                        {...rest}
-                        sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, py: 1 }}
-                      >
-                        <PlaceIcon
-                          sx={{ color: 'primary.main', fontSize: 20, mt: 0.3, flexShrink: 0 }}
-                        />
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" fontWeight={600} noWrap>
-                            {option.name || option.display_name.split(',')[0]}
-                          </Typography>
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                            sx={{
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                              overflow: 'hidden',
-                            }}
-                          >
-                            {option.display_name}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    );
-                  }}
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      label="Search place (OpenStreetMap)"
-                      placeholder="e.g., Fushimi Inari Taisha, Café, Museum..."
-                      required
-                      InputProps={{
-                        ...params.InputProps,
-                        startAdornment: (
-                          <SearchIcon sx={{ color: 'text.secondary', mr: 1, fontSize: 20 }} />
-                        ),
-                        endAdornment: (
-                          <>
-                            {searching ? <CircularProgress color="primary" size={18} /> : null}
-                            {params.InputProps.endAdornment}
-                          </>
-                        ),
-                      }}
-                    />
-                  )}
+                  onSelectPlace={handleSelectGooglePlace}
+                  onResolvingChange={setResolvingPlace}
                 />
 
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
@@ -1100,7 +915,11 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
           <Button onClick={onClose} color="inherit">
             Cancel
           </Button>
-          <Button type="submit" variant="contained" disabled={!isFormValid || submitting}>
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={!isFormValid || submitting || resolvingPlace}
+          >
             {initialPlace ? 'Save Stop' : 'Add Stop'}
           </Button>
         </DialogActions>

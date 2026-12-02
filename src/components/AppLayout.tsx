@@ -267,7 +267,7 @@ export const AppLayout: React.FC = () => {
           flex: 1,
           minWidth: 0,
           pt: { xs: 2, md: 3 },
-          pb: 'calc(104px + env(safe-area-inset-bottom))',
+          pb: 'calc(88px + env(safe-area-inset-bottom))',
           px: { xs: 2, sm: 3 },
           display: 'flex',
           flexDirection: 'column',
@@ -281,7 +281,7 @@ export const AppLayout: React.FC = () => {
         aria-label="Primary navigation"
         sx={{
           position: 'fixed',
-          bottom: 'calc(14px + env(safe-area-inset-bottom))',
+          bottom: 'calc(12px + env(safe-area-inset-bottom))',
           left: 16,
           right: 16,
           zIndex: theme.zIndex.appBar,
@@ -295,10 +295,10 @@ export const AppLayout: React.FC = () => {
           sx={{
             pointerEvents: 'auto',
             width: '100%',
-            maxWidth: 440,
+            maxWidth: 340,
             borderRadius: 9999,
             overflow: 'hidden',
-            px: 0.75,
+            px: 0.5,
             bgcolor:
               theme.palette.mode === 'light'
                 ? alpha(theme.palette.background.paper, 0.72)

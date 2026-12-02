@@ -39,7 +39,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
   const meta = place ? getCategoryMeta(place.category) : null;
 
   const externalMapsUrl = place
-    ? `https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lng}#map=17/${place.lat}/${place.lng}`
+    ? `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`
     : '#';
 
   return (

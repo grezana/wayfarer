@@ -27,7 +27,6 @@ import DownloadIcon from '@mui/icons-material/Download';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import StorageIcon from '@mui/icons-material/Storage';
-import InstallMobileIcon from '@mui/icons-material/InstallMobile';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
 import LightModeIcon from '@mui/icons-material/LightMode';
@@ -50,10 +49,6 @@ import {
   type ThemeModePreference,
 } from '../../theme/theme';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
-import {
-  IosInstallHelpDialog,
-  usePwaInstall,
-} from '../../components/PwaPrompts';
 import {
   exportExpensesCSV,
   exportWayfarerBackupJSON,
@@ -81,7 +76,6 @@ export const SettingsPage: React.FC = () => {
     signOutUser,
     migrateLocalTrips,
   } = useAuth();
-  const { canInstall, isInstalled, promptInstall } = usePwaInstall();
 
   const localCounts = useLiveQuery(async () => {
     const [tripCount, placeCount, expenseCount, checklistCount] = await Promise.all([
@@ -130,7 +124,6 @@ export const SettingsPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [selectedCsvTripId, setSelectedCsvTripId] = useState<string>('all');
-  const [iosGuideOpen, setIosGuideOpen] = useState(false);
   const [seedingDemo, setSeedingDemo] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -156,15 +149,6 @@ export const SettingsPage: React.FC = () => {
     if (count > 0) {
       setCloudRefreshNonce((n) => n + 1);
       setToastMessage(`Uploaded ${count} local ${count === 1 ? 'trip' : 'trips'} to your cloud account`);
-    }
-  };
-
-  const handleInstallApp = async () => {
-    const outcome = await promptInstall();
-    if (outcome === 'ios-guide') {
-      setIosGuideOpen(true);
-    } else if (outcome === 'accepted') {
-      setToastMessage('Wayfarer installed!');
     }
   };
 
@@ -234,9 +218,9 @@ export const SettingsPage: React.FC = () => {
       >
         <Stack spacing={2}>
           <Card>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                <PaletteOutlinedIcon color="primary" />
+            <CardContent sx={{ p: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
+                <PaletteOutlinedIcon color="primary" fontSize="small" />
                 <Typography variant="subtitle1" fontWeight={700}>
                   Appearance &amp; Material You
                 </Typography>
@@ -246,7 +230,7 @@ export const SettingsPage: React.FC = () => {
                 variant="caption"
                 color="text.secondary"
                 fontWeight={700}
-                sx={{ display: 'block', mb: 1 }}
+                sx={{ display: 'block', mb: 0.75, fontSize: '0.68rem' }}
               >
                 COLOR MODE
               </Typography>
@@ -261,18 +245,18 @@ export const SettingsPage: React.FC = () => {
                 aria-label="Color mode"
                 sx={{
                   bgcolor: 'background.default',
-                  p: 0.5,
+                  p: 0.35,
                   borderRadius: 999,
                   border: 1,
                   borderColor: 'divider',
                   '& .MuiToggleButton-root': {
                     border: 'none',
                     borderRadius: '999px !important',
-                    py: 0.85,
+                    py: 0.55,
                     textTransform: 'none',
                     fontWeight: 600,
-                    fontSize: '0.82rem',
-                    gap: 0.75,
+                    fontSize: '0.78rem',
+                    gap: 0.5,
                     '&.Mui-selected': {
                       bgcolor: 'primary.main',
                       color: 'primary.contrastText',
@@ -284,22 +268,22 @@ export const SettingsPage: React.FC = () => {
                 }}
               >
                 <ToggleButton value="system" aria-label="Auto by system">
-                  <SettingsBrightnessIcon fontSize="small" />
+                  <SettingsBrightnessIcon sx={{ fontSize: 16 }} />
                   Auto
                 </ToggleButton>
                 <ToggleButton value="light" aria-label="Light mode">
-                  <LightModeIcon fontSize="small" />
+                  <LightModeIcon sx={{ fontSize: 16 }} />
                   Light
                 </ToggleButton>
                 <ToggleButton value="dark" aria-label="Dark mode">
-                  <DarkModeIcon fontSize="small" />
+                  <DarkModeIcon sx={{ fontSize: 16 }} />
                   Dark
                 </ToggleButton>
               </ToggleButtonGroup>
 
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.9, mb: 2.25 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.6, mb: 1.5, fontSize: '0.7rem' }}>
                 {themeMode === 'system'
-                  ? `Following device setting (currently ${resolvedMode === 'dark' ? 'Dark' : 'Light'})`
+                  ? `Following device (${resolvedMode === 'dark' ? 'Dark' : 'Light'})`
                   : `${resolvedMode === 'dark' ? 'Dark' : 'Light'} mode active`}
               </Typography>
 
@@ -307,7 +291,7 @@ export const SettingsPage: React.FC = () => {
                 variant="caption"
                 color="text.secondary"
                 fontWeight={700}
-                sx={{ display: 'block', mb: 1.25 }}
+                sx={{ display: 'block', mb: 0.85, fontSize: '0.68rem' }}
               >
                 MATERIAL YOU PALETTE
               </Typography>
@@ -316,8 +300,8 @@ export const SettingsPage: React.FC = () => {
                 sx={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gap: 1.25,
-                  mb: 2.5,
+                  gap: 0.85,
+                  mb: 1.75,
                 }}
               >
                 {MATERIAL_YOU_THEMES.map((preset) => {
@@ -337,10 +321,9 @@ export const SettingsPage: React.FC = () => {
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        gap: 0.9,
-                        p: 1.25,
-                        minHeight: 44,
-                        borderRadius: '14px',
+                        gap: 0.55,
+                        p: 0.85,
+                        borderRadius: '12px',
                         bgcolor: selected
                           ? alpha(theme.palette.primary.main, 0.12)
                           : 'background.default',
@@ -357,11 +340,11 @@ export const SettingsPage: React.FC = () => {
                       <Box
                         sx={{
                           position: 'relative',
-                          width: 44,
-                          height: 44,
+                          width: 32,
+                          height: 32,
                           borderRadius: '50%',
                           overflow: 'hidden',
-                          border: `2px solid ${
+                          border: `1.5px solid ${
                             selected ? modeTokens.primaryMain : 'rgba(128,128,128,0.2)'
                           }`,
                           boxShadow: selected
@@ -395,7 +378,7 @@ export const SettingsPage: React.FC = () => {
                               color: '#FFFFFF',
                             }}
                           >
-                            <CheckIcon sx={{ fontSize: 18 }} />
+                            <CheckIcon sx={{ fontSize: 15 }} />
                           </Box>
                         )}
                       </Box>
@@ -405,7 +388,7 @@ export const SettingsPage: React.FC = () => {
                         fontWeight={selected ? 700 : 600}
                         color={selected ? 'primary.main' : 'text.primary'}
                         noWrap
-                        sx={{ maxWidth: '100%' }}
+                        sx={{ maxWidth: '100%', fontSize: '0.7rem' }}
                       >
                         {preset.name}
                       </Typography>
@@ -418,7 +401,7 @@ export const SettingsPage: React.FC = () => {
                 variant="caption"
                 color="text.secondary"
                 fontWeight={700}
-                sx={{ display: 'block', mb: 1.25 }}
+                sx={{ display: 'block', mb: 0.85, fontSize: '0.68rem' }}
               >
                 FONT STYLE
               </Typography>
@@ -430,7 +413,7 @@ export const SettingsPage: React.FC = () => {
                     xs: 'repeat(2, minmax(0, 1fr))',
                     sm: 'repeat(3, minmax(0, 1fr))',
                   },
-                  gap: 1.25,
+                  gap: 0.85,
                 }}
               >
                 {FONT_STYLES.map((font) => {
@@ -446,8 +429,8 @@ export const SettingsPage: React.FC = () => {
                         appearance: 'none',
                         textAlign: 'left',
                         cursor: 'pointer',
-                        p: 1.35,
-                        borderRadius: '14px',
+                        p: 0.9,
+                        borderRadius: '12px',
                         bgcolor: selected
                           ? alpha(theme.palette.primary.main, 0.12)
                           : 'background.default',
@@ -455,7 +438,7 @@ export const SettingsPage: React.FC = () => {
                         borderColor: selected ? 'primary.main' : 'divider',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 0.35,
+                        gap: 0.2,
                         minWidth: 0,
                         transition: 'transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease',
                         '&:active': { transform: 'scale(0.97)' },
@@ -469,7 +452,7 @@ export const SettingsPage: React.FC = () => {
                         <Typography
                           sx={{
                             fontFamily: font.headingFamily,
-                            fontSize: '1.35rem',
+                            fontSize: '1.1rem',
                             fontWeight: 700,
                             lineHeight: 1.1,
                             color: selected ? 'primary.main' : 'text.primary',
@@ -478,7 +461,7 @@ export const SettingsPage: React.FC = () => {
                           Aa
                         </Typography>
                         {selected && (
-                          <CheckIcon sx={{ fontSize: 16, color: 'primary.main' }} />
+                          <CheckIcon sx={{ fontSize: 14, color: 'primary.main' }} />
                         )}
                       </Box>
                       <Typography
@@ -486,6 +469,7 @@ export const SettingsPage: React.FC = () => {
                         fontWeight={700}
                         color={selected ? 'primary.main' : 'text.primary'}
                         noWrap
+                        sx={{ fontSize: '0.72rem' }}
                       >
                         {font.name}
                       </Typography>
@@ -493,7 +477,7 @@ export const SettingsPage: React.FC = () => {
                         variant="caption"
                         color="text.secondary"
                         noWrap
-                        sx={{ fontSize: '0.68rem', fontFamily: font.bodyFamily }}
+                        sx={{ fontSize: '0.64rem', fontFamily: font.bodyFamily }}
                       >
                         {font.subtitle}
                       </Typography>
@@ -501,51 +485,6 @@ export const SettingsPage: React.FC = () => {
                   );
                 })}
               </Box>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  mb: 1,
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <InstallMobileIcon color="primary" />
-                  <Typography variant="subtitle1" fontWeight={700}>
-                    App &amp; Offline Mode
-                  </Typography>
-                </Box>
-
-                {isInstalled && (
-                  <Chip
-                    size="small"
-                    color="success"
-                    icon={<CheckCircleIcon sx={{ fontSize: 15 }} />}
-                    label="Installed"
-                    sx={{ fontWeight: 600 }}
-                  />
-                )}
-              </Box>
-
-              <Typography variant="body2" color="text.secondary" sx={{ mb: canInstall ? 2 : 0 }}>
-                Wayfarer caches the app shell and visited OpenStreetMap tiles automatically so your itineraries and budgets work offline.
-              </Typography>
-
-              {canInstall && (
-                <Button
-                  variant="contained"
-                  fullWidth
-                  startIcon={<InstallMobileIcon />}
-                  onClick={handleInstallApp}
-                >
-                  Install Wayfarer App
-                </Button>
-              )}
             </CardContent>
           </Card>
         </Stack>
@@ -833,17 +772,12 @@ export const SettingsPage: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <IosInstallHelpDialog
-        open={iosGuideOpen}
-        onClose={() => setIosGuideOpen(false)}
-      />
-
       <Snackbar
         open={Boolean(toastMessage)}
         autoHideDuration={3500}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 } }}
+        sx={{ bottom: { xs: 'calc(80px + env(safe-area-inset-bottom))', md: 28 } }}
       />
     </Stack>
   );

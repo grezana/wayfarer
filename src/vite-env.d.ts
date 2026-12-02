@@ -21,6 +21,7 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_STORAGE_BUCKET?: string;
   readonly VITE_FIREBASE_MESSAGING_SENDER_ID?: string;
   readonly VITE_FIREBASE_MEASUREMENT_ID?: string;
+  readonly VITE_GOOGLE_MAPS_API_KEY?: string;
 }
 
 interface ImportMeta {
@@ -29,5 +30,6 @@ interface ImportMeta {
 
 interface Window {
   __WAYFARER_FIREBASE_CONFIG__?: FirebaseRuntimeConfig;
+  __WAYFARER_MAPS_API_KEY__?: string;
 }
 

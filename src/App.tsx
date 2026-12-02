@@ -1,6 +1,6 @@
-import React, { Suspense, lazy, useMemo } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Box, CircularProgress, CssBaseline, ThemeProvider } from '@mui/material';
+import { Box, CircularProgress, CssBaseline, Link, ThemeProvider } from '@mui/material';
 import { getAppTheme } from './theme/theme';
 import {
   ThemePreferenceProvider,
@@ -9,6 +9,7 @@ import {
 import { AppLayout } from './components/AppLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './firebase/AuthContext';
+import { GoogleMapsProvider } from './maps/mapsConfig';
 
 const TripsPage = lazy(() =>
   import('./features/trips/TripsPage').then((m) => ({ default: m.TripsPage }))
@@ -38,6 +39,13 @@ const RouteFallback: React.FC = () => (
 
 const ThemedAppContent: React.FC = () => {
   const { resolvedMode, materialThemeId, fontStyleId } = useThemePreference();
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    const handleQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', handleQuotaExceeded);
+  }, []);
 
   const theme = useMemo(
     () => getAppTheme(resolvedMode, materialThemeId, fontStyleId),
@@ -48,21 +56,59 @@ const ThemedAppContent: React.FC = () => {
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <ErrorBoundary>
+        {mapsQuotaExceeded && (
+          <Box
+            role="alert"
+            sx={{
+              bgcolor: '#fffbeb',
+              borderBottom: '1px solid #fde68a',
+              color: '#78350f',
+              px: 2,
+              py: 1.25,
+              fontSize: { xs: '0.75rem', md: '0.875rem' },
+              textAlign: 'center',
+              position: 'sticky',
+              top: 0,
+              zIndex: 1400,
+              boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+            }}
+          >
+            <span>
+              Google Maps Platform quota reached. If you are the app owner, visit{' '}
+              <Link
+                href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
+                target="_blank"
+                rel="noopener noreferrer"
+                sx={{
+                  fontWeight: 700,
+                  color: '#451a03',
+                  textDecoration: 'underline',
+                  '&:hover': { color: '#92400e' },
+                }}
+              >
+                maps developer site
+              </Link>{' '}
+              for instructions to update your account.
+            </span>
+          </Box>
+        )}
         <AuthProvider>
-          <BrowserRouter>
-            <Suspense fallback={<RouteFallback />}>
-              <Routes>
-                <Route element={<AppLayout />}>
-                  <Route index element={<Navigate to="/trips" replace />} />
-                  <Route path="/trips" element={<TripsPage />} />
-                  <Route path="/trips/:tripId" element={<TripDetailPage />} />
-                  <Route path="/map" element={<MapPage />} />
-                  <Route path="/budget" element={<BudgetPage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                </Route>
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
+          <GoogleMapsProvider>
+            <BrowserRouter>
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route element={<AppLayout />}>
+                    <Route index element={<Navigate to="/trips" replace />} />
+                    <Route path="/trips" element={<TripsPage />} />
+                    <Route path="/trips/:tripId" element={<TripDetailPage />} />
+                    <Route path="/map" element={<MapPage />} />
+                    <Route path="/budget" element={<BudgetPage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+          </GoogleMapsProvider>
         </AuthProvider>
       </ErrorBoundary>
     </ThemeProvider>
