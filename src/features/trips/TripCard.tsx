@@ -12,19 +12,47 @@ import {
   MenuItem,
   Typography,
   alpha,
+  useTheme,
 } from '@mui/material';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
-import PlaceIcon from '@mui/icons-material/Place';
-import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined';
+import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import type { Trip } from '../../db';
 import {
   formatCurrency,
-  formatDateRange,
   getTripDurationDays,
   resolveCoverStyle,
 } from './tripCovers';
+
+function formatFromToDate(startDate: string, endDate: string): string {
+  const cleanStart = startDate?.replace(/\s*\([^)]*\)/g, '').trim() ?? '';
+  const cleanEnd = endDate?.replace(/\s*\([^)]*\)/g, '').trim() ?? '';
+  if (!cleanStart || !cleanEnd) return '';
+
+  const start = new Date(`${cleanStart}T00:00:00`);
+  const end = new Date(`${cleanEnd}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${cleanStart} – ${cleanEnd}`.replace(/\s*\([^)]*\)/g, '').trim();
+  }
+
+  const sameYear = start.getFullYear() === end.getFullYear();
+
+  const startStr = start.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+
+  const endStr = end.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+
+  return `${startStr} – ${endStr}`.replace(/\s*\([^)]*\)/g, '').trim();
+}
 
 interface TripCardProps {
   trip: Trip;
@@ -39,6 +67,8 @@ export const TripCard: React.FC<TripCardProps> = ({
   onEdit,
   onDelete,
 }) => {
+  const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const menuOpen = Boolean(anchorEl);
 
@@ -59,10 +89,14 @@ export const TripCard: React.FC<TripCardProps> = ({
         position: 'relative',
         overflow: 'hidden',
         height: '100%',
+        borderRadius: '26px',
         display: 'flex',
         flexDirection: 'column',
+        '&:hover': {
+          transform: 'translateY(-2px)',
+        },
         '&:active': {
-          transform: 'scale(0.99)',
+          transform: 'scale(0.988)',
         },
       }}
     >
@@ -81,7 +115,8 @@ export const TripCard: React.FC<TripCardProps> = ({
             height: 118,
             background: resolveCoverStyle(trip.cover),
             position: 'relative',
-            p: 2,
+            px: 2.25,
+            py: 1.75,
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
@@ -92,10 +127,13 @@ export const TripCard: React.FC<TripCardProps> = ({
               size="small"
               label={`${days} ${days === 1 ? 'day' : 'days'}`}
               sx={{
-                bgcolor: alpha('#000000', 0.35),
+                height: 26,
+                bgcolor: 'rgba(0, 0, 0, 0.34)',
                 color: '#FFFFFF',
-                backdropFilter: 'blur(8px)',
-                fontWeight: 600,
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                fontWeight: 700,
                 fontSize: '0.75rem',
               }}
             />
@@ -107,8 +145,10 @@ export const TripCard: React.FC<TripCardProps> = ({
               noWrap
               sx={{
                 color: '#FFFFFF',
-                fontWeight: 700,
-                textShadow: '0 1px 4px rgba(0,0,0,0.35)',
+                fontWeight: 800,
+                fontSize: '1.18rem',
+                letterSpacing: '-0.02em',
+                textShadow: '0 2px 8px rgba(0,0,0,0.28)',
               }}
             >
               {trip.name}
@@ -116,17 +156,26 @@ export const TripCard: React.FC<TripCardProps> = ({
           </Box>
         </Box>
 
-        <CardContent sx={{ p: 2.25, pt: 2 }}>
+        <CardContent
+          sx={{
+            p: 2.25,
+            pt: 1.85,
+            '&:last-child': { pb: 2.25 },
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+        >
           <Box
             sx={{
               display: 'flex',
               alignItems: 'center',
-              gap: 0.75,
+              gap: 0.85,
               color: 'text.secondary',
-              mb: 0.75,
             }}
           >
-            <PlaceIcon sx={{ fontSize: 16, color: 'primary.main' }} />
+            <PlaceOutlinedIcon sx={{ fontSize: 17, color: 'primary.main', flexShrink: 0 }} />
             <Typography variant="body2" fontWeight={500} noWrap>
               {trip.destination}
             </Typography>
@@ -137,27 +186,45 @@ export const TripCard: React.FC<TripCardProps> = ({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 1,
+              gap: 1.25,
               mt: 1.5,
-              pt: 1.5,
-              borderTop: 1,
-              borderColor: 'divider',
+              pt: 1.25,
+              borderTop: `1px solid ${theme.palette.divider}`,
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'text.secondary' }}>
-              <CalendarTodayIcon sx={{ fontSize: 14 }} />
-              <Typography variant="caption" fontWeight={500}>
-                {formatDateRange(trip.startDate, trip.endDate)}
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.75,
+                color: 'text.secondary',
+                minWidth: 0,
+              }}
+            >
+              <CalendarTodayOutlinedIcon sx={{ fontSize: 14, flexShrink: 0 }} />
+              <Typography
+                variant="caption"
+                fontWeight={500}
+                sx={{ fontVariantNumeric: 'tabular-nums', lineHeight: 1.3 }}
+              >
+                {formatFromToDate(trip.startDate, trip.endDate)}
               </Typography>
             </Box>
 
             <Chip
               size="small"
-              color="primary"
               variant="outlined"
               label={`Budget ${formatCurrency(trip.budget, trip.currency)}`}
-              sx={{ fontWeight: 600, fontSize: '0.75rem' }}
+              sx={{
+                height: 26,
+                flexShrink: 0,
+                fontWeight: 700,
+                fontSize: '0.73rem',
+                fontVariantNumeric: 'tabular-nums',
+                color: 'primary.main',
+                borderColor: alpha(theme.palette.primary.main, isLight ? 0.52 : 0.65),
+                bgcolor: alpha(theme.palette.primary.main, isLight ? 0.06 : 0.14),
+              }}
             />
           </Box>
         </CardContent>
@@ -169,13 +236,20 @@ export const TripCard: React.FC<TripCardProps> = ({
         onClick={handleOpenMenu}
         sx={{
           position: 'absolute',
-          top: 10,
-          right: 10,
-          bgcolor: alpha('#000000', 0.35),
+          top: 12,
+          right: 12,
+          width: 38,
+          height: 38,
+          minWidth: 38,
+          minHeight: 38,
+          borderRadius: '50%',
+          bgcolor: 'rgba(0, 0, 0, 0.34)',
           color: '#FFFFFF',
-          backdropFilter: 'blur(8px)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          border: '1px solid rgba(255, 255, 255, 0.18)',
           '&:hover': {
-            bgcolor: alpha('#000000', 0.55),
+            bgcolor: 'rgba(0, 0, 0, 0.52)',
           },
         }}
       >
@@ -191,8 +265,8 @@ export const TripCard: React.FC<TripCardProps> = ({
         slotProps={{
           paper: {
             sx: {
-              borderRadius: '16px',
-              minWidth: 160,
+              borderRadius: '18px',
+              minWidth: 164,
               mt: 0.5,
             },
           },

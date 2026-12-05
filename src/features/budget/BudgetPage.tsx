@@ -12,17 +12,19 @@ import {
   IconButton,
   LinearProgress,
   MenuItem,
+  Select,
   Snackbar,
   Stack,
-  TextField,
+  Tooltip,
   Typography,
   alpha,
   useTheme,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import CurrencyExchangeIcon from '@mui/icons-material/CurrencyExchange';
+import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
+import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import {
   useExpenses,
   useTrips,
@@ -45,6 +47,7 @@ import {
 
 export const BudgetPage: React.FC = () => {
   const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -177,8 +180,7 @@ export const BudgetPage: React.FC = () => {
           mt: 2,
           borderStyle: 'dashed',
           borderWidth: 1.5,
-          borderColor: 'divider',
-          bgcolor: alpha(theme.palette.primary.main, 0.03),
+          borderColor: alpha(theme.palette.primary.main, 0.28),
         }}
       >
         <CardContent
@@ -207,64 +209,124 @@ export const BudgetPage: React.FC = () => {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0, width: '100%' }}>
-      <Card sx={{ minWidth: 0, overflow: 'hidden' }}>
-        <CardContent sx={{ p: { xs: 1.5, sm: 2 }, '&:last-child': { pb: { xs: 1.5, sm: 2 } } }}>
-          <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-            <TextField
-              select
-              size="small"
-              label="Active Trip"
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, flex: 1, minWidth: 0, width: '100%' }}>
+      {/* Unboxed Fluid Glass Active Trip & FX Rates Row */}
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, minWidth: 0 }}>
+        <Stack direction="row" spacing={1.25} alignItems="stretch" sx={{ minWidth: 0 }}>
+          <Box
+            sx={{
+              flex: 1,
+              minWidth: 0,
+              borderRadius: 999,
+              px: 2.25,
+              py: 0.75,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              background: theme.glass.controlBg,
+              backdropFilter: theme.glass.backdrop,
+              WebkitBackdropFilter: theme.glass.backdrop,
+              border: theme.glass.border,
+              boxShadow: theme.glass.shadow,
+            }}
+          >
+            <Typography
+              component="label"
+              htmlFor="budget-active-trip-select"
+              variant="caption"
+              color="text.secondary"
+              fontWeight={500}
+              sx={{ fontSize: '0.68rem', lineHeight: 1.15 }}
+            >
+              Active Trip
+            </Typography>
+            <Select
+              id="budget-active-trip-select"
+              variant="standard"
+              disableUnderline
               value={activeTripId ?? ''}
               onChange={(e) => setSearchParams({ tripId: String(e.target.value) })}
-              sx={{ minWidth: 0, flex: 1 }}
+              IconComponent={KeyboardArrowDownRoundedIcon}
+              sx={{
+                fontSize: '0.92rem',
+                fontWeight: 700,
+                lineHeight: 1.25,
+                '& .MuiSelect-select': {
+                  py: 0.15,
+                  pr: '26px !important',
+                },
+                '& .MuiSelect-icon': {
+                  color: 'text.secondary',
+                  right: 0,
+                },
+              }}
             >
               {trips.map((trip) => (
                 <MenuItem key={trip.id} value={trip.id}>
                   {trip.name} ({trip.currency})
                 </MenuItem>
               ))}
-            </TextField>
+            </Select>
+          </Box>
 
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<CurrencyExchangeIcon />}
-              onClick={() => setRatesDialogOpen(true)}
-              sx={{
-                flexShrink: 0,
-                height: 40,
-                px: { xs: 1.25, sm: 1.75 },
-                whiteSpace: 'nowrap',
-              }}
-            >
-              FX Rates
-            </Button>
-          </Stack>
+          <Button
+            startIcon={<RefreshRoundedIcon sx={{ fontSize: 18 }} />}
+            onClick={() => setRatesDialogOpen(true)}
+            sx={{
+              flexShrink: 0,
+              px: { xs: 1.75, sm: 2.25 },
+              borderRadius: 999,
+              color: 'text.primary',
+              fontWeight: 600,
+              fontSize: '0.84rem',
+              whiteSpace: 'nowrap',
+              background: theme.glass.controlBg,
+              backdropFilter: theme.glass.backdrop,
+              WebkitBackdropFilter: theme.glass.backdrop,
+              border: theme.glass.border,
+              boxShadow: theme.glass.shadow,
+              '&:hover': {
+                background: isLight
+                  ? 'rgba(255, 255, 255, 0.92)'
+                  : 'rgba(38, 48, 62, 0.8)',
+              },
+            }}
+          >
+            FX Rates
+          </Button>
+        </Stack>
 
-          {configuredRateEntries.length > 0 && (
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.25 }}>
-              {configuredRateEntries.map(([code, rate]) => (
-                <Chip
-                  key={code}
-                  size="small"
-                  label={`1 ${activeTrip.currency} = ${rate} ${code}`}
-                  onClick={() => setRatesDialogOpen(true)}
-                  sx={{
-                    height: 24,
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    bgcolor: 'background.default',
-                  }}
-                />
-              ))}
-            </Box>
-          )}
-        </CardContent>
-      </Card>
+        {configuredRateEntries.length > 0 && (
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            {configuredRateEntries.map(([code, rate]) => (
+              <Chip
+                key={code}
+                size="small"
+                label={`1 ${activeTrip.currency} = ${rate} ${code}`}
+                onClick={() => setRatesDialogOpen(true)}
+                sx={{
+                  height: 32,
+                  px: 0.75,
+                  fontSize: '0.76rem',
+                  fontWeight: 600,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: 'text.primary',
+                  background: theme.glass.controlBg,
+                  backdropFilter: theme.glass.backdrop,
+                  WebkitBackdropFilter: theme.glass.backdrop,
+                  border: theme.glass.border,
+                  boxShadow: isLight
+                    ? '0 4px 14px rgba(15, 23, 42, 0.05)'
+                    : '0 4px 16px rgba(0, 0, 0, 0.35)',
+                }}
+              />
+            ))}
+          </Box>
+        )}
+      </Box>
 
       {isOverBudget && (
-        <Alert severity="error" sx={{ borderRadius: '14px', fontWeight: 500, wordBreak: 'break-word' }}>
+        <Alert severity="error" sx={{ borderRadius: '18px', fontWeight: 500, wordBreak: 'break-word' }}>
           <strong>Over budget!</strong> You have exceeded your{' '}
           {formatCurrency(budget, activeTrip.currency)} budget by{' '}
           {formatCurrency(Math.abs(remaining), activeTrip.currency)} (
@@ -273,7 +335,7 @@ export const BudgetPage: React.FC = () => {
       )}
 
       {isNearBudget && (
-        <Alert severity="warning" sx={{ borderRadius: '14px', fontWeight: 500, wordBreak: 'break-word' }}>
+        <Alert severity="warning" sx={{ borderRadius: '18px', fontWeight: 500, wordBreak: 'break-word' }}>
           <strong>Heads up — {Math.round(ratio * 100)}% of budget used.</strong> Only{' '}
           {formatCurrency(remaining, activeTrip.currency)} remaining.
         </Alert>
@@ -282,7 +344,7 @@ export const BudgetPage: React.FC = () => {
       {unconfiguredCurrencies.length > 0 && (
         <Alert
           severity="info"
-          sx={{ borderRadius: '14px', wordBreak: 'break-word' }}
+          sx={{ borderRadius: '18px', wordBreak: 'break-word' }}
           action={
             <Button
               color="inherit"
@@ -309,22 +371,33 @@ export const BudgetPage: React.FC = () => {
         }}
       >
         <Stack spacing={2} sx={{ minWidth: 0 }}>
-          <Card sx={{ minWidth: 0, overflow: 'hidden' }}>
-            <CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
+          {/* Total Spent Fluid Glass Card */}
+          <Card sx={{ minWidth: 0, overflow: 'hidden', borderRadius: '26px' }}>
+            <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
               <Box
                 sx={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'baseline',
                   flexWrap: 'wrap',
-                  gap: 0.5,
-                  mb: 0.5,
+                  gap: 0.75,
+                  mb: 0.65,
                 }}
               >
-                <Typography variant="caption" color="text.secondary" fontWeight={700}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  fontWeight={700}
+                  sx={{ letterSpacing: '0.07em', fontSize: '0.7rem' }}
+                >
                   TOTAL SPENT
                 </Typography>
-                <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  fontWeight={600}
+                  sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.78rem' }}
+                >
                   Budget {formatCurrency(budget, activeTrip.currency)}
                 </Typography>
               </Box>
@@ -333,18 +406,19 @@ export const BudgetPage: React.FC = () => {
                 sx={{
                   display: 'flex',
                   justifyContent: 'space-between',
-                  alignItems: 'baseline',
-                  flexWrap: 'wrap',
-                  gap: 1,
-                  mb: 1.5,
+                  alignItems: 'center',
+                  gap: 1.5,
+                  mb: 1.75,
                 }}
               >
                 <Typography
                   variant="h4"
-                  fontWeight={700}
+                  fontWeight={800}
                   sx={{
-                    fontSize: { xs: '1.65rem', sm: '2.125rem' },
-                    lineHeight: 1.15,
+                    fontSize: { xs: '1.78rem', sm: '2.125rem' },
+                    lineHeight: 1.1,
+                    letterSpacing: '-0.03em',
+                    fontVariantNumeric: 'tabular-nums',
                     wordBreak: 'break-word',
                   }}
                 >
@@ -361,6 +435,13 @@ export const BudgetPage: React.FC = () => {
                           ? 'warning.main'
                           : 'primary.main'
                     }
+                    sx={{
+                      textAlign: 'right',
+                      lineHeight: 1.2,
+                      fontVariantNumeric: 'tabular-nums',
+                      flexShrink: 0,
+                      maxWidth: 112,
+                    }}
                   >
                     {remaining >= 0
                       ? `${formatCurrency(remaining, activeTrip.currency)} left`
@@ -374,9 +455,9 @@ export const BudgetPage: React.FC = () => {
                 value={progressPercent}
                 color={isOverBudget ? 'error' : isNearBudget ? 'warning' : 'primary'}
                 sx={{
-                  height: 10,
+                  height: 9,
                   borderRadius: 999,
-                  bgcolor: alpha(theme.palette.primary.main, 0.12),
+                  bgcolor: alpha(theme.palette.primary.main, isLight ? 0.14 : 0.16),
                   '& .MuiLinearProgress-bar': {
                     borderRadius: 999,
                   },
@@ -384,11 +465,19 @@ export const BudgetPage: React.FC = () => {
               />
 
               {budget > 0 && (
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
-                  <Typography variant="caption" color="text.secondary">
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1.1 }}>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.78rem' }}
+                  >
                     {Math.round(ratio * 100)}% used
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.78rem' }}
+                  >
                     {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
                   </Typography>
                 </Box>
@@ -406,7 +495,12 @@ export const BudgetPage: React.FC = () => {
 
         <Stack spacing={1.5} sx={{ minWidth: 0 }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 0.5 }}>
-            <Typography variant="subtitle2" color="text.secondary" fontWeight={700}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              fontWeight={700}
+              sx={{ letterSpacing: '0.07em', fontSize: '0.72rem' }}
+            >
               RECENT EXPENSES ({expenses.length})
             </Typography>
           </Box>
@@ -420,8 +514,7 @@ export const BudgetPage: React.FC = () => {
               sx={{
                 borderStyle: 'dashed',
                 borderWidth: 1.5,
-                borderColor: 'divider',
-                bgcolor: alpha(theme.palette.primary.main, 0.03),
+                borderColor: alpha(theme.palette.primary.main, 0.28),
               }}
             >
               <CardContent sx={{ p: 3.5, textAlign: 'center' }}>
@@ -429,7 +522,7 @@ export const BudgetPage: React.FC = () => {
                   No expenses recorded yet
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  Tap &ldquo;+ Expense&rdquo; to log meals, flights, transit, or shopping in any currency.
+                  Tap the + button to log meals, flights, transit, or shopping in any currency.
                 </Typography>
                 <Button
                   variant="outlined"
@@ -464,25 +557,30 @@ export const BudgetPage: React.FC = () => {
                     sx={{
                       minWidth: 0,
                       overflow: 'hidden',
+                      borderRadius: '22px',
                       cursor: 'pointer',
+                      '&:hover': {
+                        transform: 'translateY(-1px)',
+                      },
                       '&:active': { transform: 'scale(0.99)' },
                     }}
                   >
                     <CardContent
                       sx={{
-                        p: { xs: 1.5, sm: 2 },
-                        '&:last-child': { pb: { xs: 1.5, sm: 2 } },
+                        p: { xs: 1.65, sm: 2 },
+                        '&:last-child': { pb: { xs: 1.65, sm: 2 } },
                         display: 'flex',
                         alignItems: 'center',
-                        gap: { xs: 1, sm: 1.5 },
+                        gap: { xs: 1.15, sm: 1.5 },
                       }}
                     >
                       <Box
                         sx={{
-                          width: { xs: 36, sm: 40 },
-                          height: { xs: 36, sm: 40 },
-                          borderRadius: '12px',
-                          bgcolor: alpha(meta.color, 0.15),
+                          width: { xs: 38, sm: 42 },
+                          height: { xs: 38, sm: 42 },
+                          borderRadius: '14px',
+                          bgcolor: alpha(meta.color, isLight ? 0.14 : 0.22),
+                          border: `1px solid ${alpha(meta.color, 0.24)}`,
                           color: meta.color,
                           display: 'flex',
                           alignItems: 'center',
@@ -501,7 +599,7 @@ export const BudgetPage: React.FC = () => {
                           direction="row"
                           spacing={0.75}
                           alignItems="center"
-                          sx={{ mt: 0.25 }}
+                          sx={{ mt: 0.3 }}
                           flexWrap="wrap"
                           useFlexGap
                         >
@@ -512,11 +610,16 @@ export const BudgetPage: React.FC = () => {
                               height: 20,
                               fontSize: '0.68rem',
                               fontWeight: 600,
-                              bgcolor: alpha(meta.color, 0.12),
+                              bgcolor: alpha(meta.color, isLight ? 0.12 : 0.2),
                               color: meta.color,
                             }}
                           />
-                          <Typography variant="caption" color="text.secondary" noWrap>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            noWrap
+                            sx={{ fontVariantNumeric: 'tabular-nums' }}
+                          >
                             {expense.date}
                           </Typography>
                         </Stack>
@@ -529,11 +632,22 @@ export const BudgetPage: React.FC = () => {
                           maxWidth: { xs: '36%', sm: 'none' },
                         }}
                       >
-                        <Typography variant="subtitle2" fontWeight={700} noWrap>
+                        <Typography
+                          variant="subtitle2"
+                          fontWeight={700}
+                          noWrap
+                          sx={{ fontVariantNumeric: 'tabular-nums' }}
+                        >
                           {formatCurrency(expense.amount, expense.currency)}
                         </Typography>
                         {isForeign && (
-                          <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            display="block"
+                            noWrap
+                            sx={{ fontVariantNumeric: 'tabular-nums' }}
+                          >
                             ≈ {formatCurrency(converted, activeTrip.currency)}
                           </Typography>
                         )}
@@ -562,23 +676,31 @@ export const BudgetPage: React.FC = () => {
         </Stack>
       </Box>
 
-      <Fab
-        variant="extended"
-        aria-label="Add Expense"
-        onClick={() => {
-          setEditingExpense(null);
-          setExpenseSheetOpen(true);
-        }}
-        sx={{
-          position: 'fixed',
-          bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
-          right: { xs: 20, md: 32 },
-          zIndex: theme.zIndex.speedDial,
-        }}
-      >
-        <AddIcon sx={{ mr: 1 }} />
-        Expense
-      </Fab>
+      {/* Minimal circular glass-styled Add New Expense FAB */}
+      <Tooltip title="Add Expense" placement="left">
+        <Fab
+          aria-label="Add Expense"
+          onClick={() => {
+            setEditingExpense(null);
+            setExpenseSheetOpen(true);
+          }}
+          sx={{
+            position: 'fixed',
+            bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
+            right: { xs: 20, md: 32 },
+            zIndex: theme.zIndex.speedDial,
+            width: 56,
+            height: 56,
+            minHeight: 56,
+            borderRadius: '50%',
+            transition: 'transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease',
+            '&:hover': { transform: 'scale(1.06)' },
+            '&:active': { transform: 'scale(0.94)' },
+          }}
+        >
+          <AddIcon sx={{ fontSize: 26 }} />
+        </Fab>
+      </Tooltip>
 
       <QuickExpenseSheet
         open={expenseSheetOpen}
@@ -606,7 +728,7 @@ export const BudgetPage: React.FC = () => {
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 } }}
+        sx={{ bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 } }}
       />
     </Box>
   );

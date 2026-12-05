@@ -290,8 +290,7 @@ export const MapPage: React.FC = () => {
           mt: 2,
           borderStyle: 'dashed',
           borderWidth: 1.5,
-          borderColor: 'divider',
-          bgcolor: alpha(theme.palette.primary.main, 0.03),
+          borderColor: alpha(theme.palette.primary.main, 0.28),
         }}
       >
         <CardContent
@@ -330,8 +329,8 @@ export const MapPage: React.FC = () => {
       }}
     >
       <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-        <Card sx={{ overflow: 'hidden' }}>
-          <Box sx={{ p: 1.75, pb: 1 }}>
+        <Card sx={{ overflow: 'hidden', borderRadius: '24px' }}>
+          <Box sx={{ p: 1.75, pb: 1.25 }}>
             <Stack direction="row" spacing={1} alignItems="center">
               <TextField
                 select
@@ -373,15 +372,28 @@ export const MapPage: React.FC = () => {
             variant="scrollable"
             scrollButtons="auto"
             allowScrollButtonsMobile
+            TabIndicatorProps={{ style: { display: 'none' } }}
             sx={{
               px: 1,
+              py: 0.65,
               borderTop: 1,
               borderColor: 'divider',
+              minHeight: 42,
               '& .MuiTab-root': {
                 textTransform: 'none',
                 fontWeight: 600,
-                minHeight: 46,
-                py: 0.75,
+                minHeight: 34,
+                py: 0.5,
+                px: 1.35,
+                mr: 0.5,
+                borderRadius: 999,
+                border: '1px solid transparent',
+                '&.Mui-selected': {
+                  bgcolor: theme.glass.pillActiveBg,
+                  color: theme.glass.pillActiveColor,
+                  borderColor: alpha(theme.palette.primary.main, 0.35),
+                  fontWeight: 700,
+                },
               },
             }}
           >
@@ -400,7 +412,12 @@ export const MapPage: React.FC = () => {
                         <Chip
                           size="small"
                           label={count}
-                          sx={{ height: 18, fontSize: '0.68rem', fontWeight: 700 }}
+                          sx={{
+                            height: 17,
+                            fontSize: '0.67rem',
+                            fontWeight: 700,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
                         />
                       )}
                     </Box>
@@ -421,6 +438,7 @@ export const MapPage: React.FC = () => {
             flex: 1,
             maxHeight: 'calc(100dvh - 330px)',
             overflow: 'hidden',
+            borderRadius: '24px',
           }}
         >
           <Box sx={{ px: 1.5, py: 0.875, borderBottom: 1, borderColor: 'divider' }}>
@@ -456,14 +474,14 @@ export const MapPage: React.FC = () => {
                     sx={{
                       px: 1,
                       py: 0.75,
-                      borderRadius: '10px',
+                      borderRadius: '12px',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       gap: 1,
                       bgcolor: isSelected
-                        ? alpha(theme.palette.primary.main, 0.12)
-                        : 'background.default',
+                        ? alpha(theme.palette.primary.main, 0.14)
+                        : theme.glass.wellBg,
                       border: '1px solid',
                       borderColor: isSelected ? 'primary.main' : 'transparent',
                       transition: 'background-color 0.15s ease, border-color 0.15s ease',
@@ -523,6 +541,7 @@ export const MapPage: React.FC = () => {
           minHeight: { xs: 420, md: 'calc(100dvh - 190px)' },
           position: 'relative',
           overflow: 'hidden',
+          borderRadius: '26px',
         }}
       >
         {placesLoading || isMapsChecking ? (
@@ -591,11 +610,13 @@ export const MapPage: React.FC = () => {
                   } · Tap a pin for details`
             }
             sx={{
-              bgcolor: alpha(theme.palette.background.paper, 0.9),
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
+              background: theme.glass.controlBg,
+              backdropFilter: theme.glass.backdrop,
+              WebkitBackdropFilter: theme.glass.backdrop,
+              border: theme.glass.border,
+              color: 'text.primary',
               fontWeight: 600,
-              boxShadow: '0 4px 14px rgba(0,0,0,0.16)',
+              boxShadow: theme.glass.shadow,
             }}
           />
         </Box>

@@ -146,7 +146,7 @@ export const IosInstallHelpDialog: React.FC<IosInstallHelpDialogProps> = ({
       onClose={onClose}
       fullWidth
       maxWidth="xs"
-      PaperProps={{ sx: { borderRadius: '24px', bgcolor: 'background.default' } }}
+      PaperProps={{ sx: { borderRadius: '26px' } }}
     >
       <DialogTitle sx={{ fontWeight: 700 }}>Install Wayfarer on iOS</DialogTitle>
       <DialogContent>

@@ -1,6 +1,5 @@
 import React from 'react';
-import { Chip } from '@mui/material';
-import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
+import { Chip, alpha, useTheme } from '@mui/material';
 import type { Expense } from '../../db';
 import { formatCurrency } from '../trips/tripCovers';
 
@@ -9,6 +8,9 @@ interface ExpenseBadgeProps {
 }
 
 export const ExpenseBadge: React.FC<ExpenseBadgeProps> = ({ expense }) => {
+  const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
+
   if (!expense || expense.amount <= 0) {
     return null;
   }
@@ -16,15 +18,16 @@ export const ExpenseBadge: React.FC<ExpenseBadgeProps> = ({ expense }) => {
   return (
     <Chip
       size="small"
-      icon={<PaymentsOutlinedIcon sx={{ fontSize: 14 }} />}
       label={formatCurrency(expense.amount, expense.currency)}
       variant="outlined"
       sx={{
         height: 24,
         fontSize: '0.72rem',
-        fontWeight: 600,
+        fontWeight: 700,
+        fontVariantNumeric: 'tabular-nums',
         color: 'primary.main',
-        borderColor: 'primary.main',
+        borderColor: alpha(theme.palette.primary.main, isLight ? 0.55 : 0.65),
+        bgcolor: alpha(theme.palette.primary.main, isLight ? 0.06 : 0.14),
       }}
     />
   );

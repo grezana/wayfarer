@@ -55,13 +55,13 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
 
   return (
     <Stack spacing={2} sx={{ minWidth: 0, width: '100%' }}>
-      <Card sx={{ minWidth: 0, overflow: 'hidden' }}>
-        <CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
-          <Typography variant="subtitle1" fontWeight={700} gutterBottom>
+      <Card sx={{ minWidth: 0, overflow: 'hidden', borderRadius: '26px' }}>
+        <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
+          <Typography variant="subtitle1" fontWeight={700} sx={{ fontSize: '1.08rem' }}>
             Spending by Category
           </Typography>
 
-          <Box sx={{ position: 'relative', width: '100%', height: 220, minWidth: 0 }}>
+          <Box sx={{ position: 'relative', width: '100%', height: 224, minWidth: 0, mt: 0.5 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -70,8 +70,8 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                   nameKey="label"
                   cx="50%"
                   cy="50%"
-                  innerRadius={58}
-                  outerRadius={86}
+                  innerRadius={62}
+                  outerRadius={88}
                   paddingAngle={3}
                   stroke="none"
                 >
@@ -82,11 +82,12 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                 <Tooltip
                   formatter={(val: number) => formatCurrency(val, currency)}
                   contentStyle={{
-                    borderRadius: 14,
-                    border: 'none',
-                    backgroundColor: theme.palette.background.default,
+                    borderRadius: 16,
+                    border: theme.glass.border,
+                    backgroundColor: theme.glass.elevatedBg,
+                    backdropFilter: 'blur(20px)',
                     color: theme.palette.text.primary,
-                    boxShadow: '0 6px 20px rgba(0,0,0,0.18)',
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
                     fontSize: '0.82rem',
                     fontWeight: 600,
                   }}
@@ -107,16 +108,31 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                 textAlign: 'center',
               }}
             >
-              <Typography variant="caption" color="text.secondary" fontWeight={600}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                fontWeight={700}
+                sx={{ fontSize: '0.68rem', letterSpacing: '0.07em' }}
+              >
                 TOTAL
               </Typography>
-              <Typography variant="subtitle2" fontWeight={700} noWrap sx={{ maxWidth: 108 }}>
+              <Typography
+                variant="subtitle2"
+                fontWeight={800}
+                noWrap
+                sx={{
+                  maxWidth: 114,
+                  fontSize: '0.94rem',
+                  fontVariantNumeric: 'tabular-nums',
+                  mt: 0.15,
+                }}
+              >
                 {formatCurrency(totalSpent, currency)}
               </Typography>
             </Box>
           </Box>
 
-          <Stack spacing={1} sx={{ mt: 1 }}>
+          <Stack spacing={1.15} sx={{ mt: 1 }}>
             {categoryData.map((item) => {
               const pct = totalSpent > 0 ? Math.round((item.value / totalSpent) * 100) : 0;
               return (
@@ -130,7 +146,7 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                     minWidth: 0,
                   }}
                 >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0, flex: 1 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.15, minWidth: 0, flex: 1 }}>
                     <Box
                       sx={{
                         width: 10,
@@ -146,11 +162,20 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                   </Box>
                   <Typography
                     variant="body2"
-                    fontWeight={600}
-                    sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+                    fontWeight={700}
+                    sx={{
+                      flexShrink: 0,
+                      whiteSpace: 'nowrap',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
                   >
                     {formatCurrency(item.value, currency)}{' '}
-                    <Typography component="span" variant="caption" color="text.secondary">
+                    <Typography
+                      component="span"
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ fontWeight: 500, fontSize: '0.82rem', fontVariantNumeric: 'tabular-nums' }}
+                    >
                       ({pct}%)
                     </Typography>
                   </Typography>
@@ -162,9 +187,9 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
       </Card>
 
       {dailyData.length > 0 && (
-        <Card sx={{ minWidth: 0, overflow: 'hidden' }}>
-          <CardContent sx={{ p: { xs: 2, sm: 2.5 } }}>
-            <Typography variant="subtitle1" fontWeight={700} gutterBottom>
+        <Card sx={{ minWidth: 0, overflow: 'hidden', borderRadius: '26px' }}>
+          <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
+            <Typography variant="subtitle1" fontWeight={700} gutterBottom sx={{ fontSize: '1.08rem' }}>
               Daily Spending
             </Typography>
 
@@ -192,11 +217,12 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                     cursor={{ fill: theme.palette.action.hover }}
                     formatter={(val: number) => [formatCurrency(val, currency), 'Spent']}
                     contentStyle={{
-                      borderRadius: 14,
-                      border: 'none',
-                      backgroundColor: theme.palette.background.default,
+                      borderRadius: 16,
+                      border: theme.glass.border,
+                      backgroundColor: theme.glass.elevatedBg,
+                      backdropFilter: 'blur(20px)',
                       color: theme.palette.text.primary,
-                      boxShadow: '0 6px 20px rgba(0,0,0,0.18)',
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
                       fontSize: '0.82rem',
                       fontWeight: 600,
                     }}
@@ -204,7 +230,7 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                   <Bar
                     dataKey="amount"
                     fill={theme.palette.primary.main}
-                    radius={[8, 8, 0, 0]}
+                    radius={[10, 10, 0, 0]}
                     maxBarSize={36}
                   />
                 </BarChart>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -9,6 +9,9 @@ import {
   Fab,
   Snackbar,
   Stack,
+  ToggleButton,
+  ToggleButtonGroup,
+  Tooltip,
   Typography,
   alpha,
   useTheme,
@@ -40,16 +43,39 @@ interface DeletedTripSnapshot {
   checklistItems: ChecklistItem[];
 }
 
+type TripDateFilter = 'upcoming' | 'completed' | 'all';
+
+function getTodayLocalISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export const TripsPage: React.FC = () => {
   const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
   const navigate = useNavigate();
   const { user, authReady } = useAuth();
   const { trips, isLoading, addTrip, updateTrip, deleteTrip } = useTrips();
 
+  const [dateFilter, setDateFilter] = useState<TripDateFilter>('upcoming');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
   const [deletedSnapshot, setDeletedSnapshot] = useState<DeletedTripSnapshot | null>(null);
   const [seeding, setSeeding] = useState(false);
+
+  const todayISO = getTodayLocalISO();
+  const filteredTrips = useMemo(() => {
+    if (dateFilter === 'all') return trips;
+    return trips.filter((trip) => {
+      const compareDate = trip.endDate || trip.startDate;
+      if (!compareDate) return dateFilter === 'upcoming';
+      const isCompleted = compareDate < todayISO;
+      return dateFilter === 'completed' ? isCompleted : !isCompleted;
+    });
+  }, [trips, dateFilter, todayISO]);
 
   useEffect(() => {
     if (authReady && !user) {
@@ -86,6 +112,11 @@ export const TripsPage: React.FC = () => {
       await updateTrip(existingId, data);
     } else {
       await addTrip(data);
+      const compareDate = data.endDate || data.startDate;
+      if (compareDate && dateFilter !== 'all') {
+        const isCompleted = compareDate < todayISO;
+        setDateFilter(isCompleted ? 'completed' : 'upcoming');
+      }
     }
   };
 
@@ -221,8 +252,7 @@ export const TripsPage: React.FC = () => {
             mt: 2,
             borderStyle: 'dashed',
             borderWidth: 1.5,
-            borderColor: 'divider',
-            bgcolor: alpha(theme.palette.primary.main, 0.03),
+            borderColor: alpha(theme.palette.primary.main, 0.28),
           }}
         >
           <CardContent
@@ -239,9 +269,9 @@ export const TripsPage: React.FC = () => {
               sx={{
                 width: 64,
                 height: 64,
-                borderRadius: '18px',
-                bgcolor: 'primary.light',
-                color: theme.palette.mode === 'light' ? '#002020' : '#6FF7F6',
+                borderRadius: '20px',
+                bgcolor: alpha(theme.palette.primary.main, 0.14),
+                color: 'primary.main',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -276,52 +306,154 @@ export const TripsPage: React.FC = () => {
           </CardContent>
         </Card>
       ) : (
-        <Stack spacing={2}>
+        <Stack spacing={1.75}>
+          <ToggleButtonGroup
+            value={dateFilter}
+            exclusive
+            fullWidth
+            onChange={(_, next: TripDateFilter | null) => {
+              if (next) setDateFilter(next);
+            }}
+            aria-label="Filter trips by date"
+            sx={{
+              background: theme.glass.pillTrackBg,
+              backdropFilter: theme.glass.backdrop,
+              WebkitBackdropFilter: theme.glass.backdrop,
+              p: 0.5,
+              borderRadius: 999,
+              border: theme.glass.border,
+              boxShadow: theme.glass.shadow,
+              '& .MuiToggleButton-root': {
+                border: 'none',
+                borderRadius: '999px !important',
+                py: 0.85,
+                px: 1,
+                textTransform: 'none',
+                fontWeight: 600,
+                fontSize: '0.84rem',
+                color: 'text.primary',
+                whiteSpace: 'nowrap',
+                transition: 'background-color 0.16s ease, color 0.16s ease',
+                '&.Mui-selected': {
+                  bgcolor: theme.glass.pillActiveBg,
+                  color: theme.glass.pillActiveColor,
+                  fontWeight: 700,
+                  boxShadow: isLight
+                    ? 'inset 0 1px 0 rgba(255, 255, 255, 0.7)'
+                    : 'inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+                  '&:hover': {
+                    bgcolor: theme.glass.pillActiveBg,
+                  },
+                },
+              },
+            }}
+          >
+            <ToggleButton value="upcoming" aria-label="Upcoming trips">
+              Upcoming
+            </ToggleButton>
+            <ToggleButton value="completed" aria-label="Completed trips">
+              Completed
+            </ToggleButton>
+            <ToggleButton value="all" aria-label="All trips">
+              All
+            </ToggleButton>
+          </ToggleButtonGroup>
+
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 0.5 }}>
-            <Typography variant="subtitle2" color="text.secondary" fontWeight={700}>
-              {trips.length} {trips.length === 1 ? 'TRIP' : 'TRIPS'}
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              fontWeight={700}
+              sx={{ letterSpacing: '0.07em', fontSize: '0.72rem' }}
+            >
+              {filteredTrips.length} {filteredTrips.length === 1 ? 'TRIP' : 'TRIPS'}
             </Typography>
           </Box>
 
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: '1fr',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(3, minmax(0, 1fr))',
-              },
-              gap: 2,
-              alignItems: 'stretch',
-            }}
-          >
-            {trips.map((trip) => (
-              <TripCard
-                key={trip.id}
-                trip={trip}
-                onSelect={handleSelectTrip}
-                onEdit={handleOpenEdit}
-                onDelete={handleDeleteTrip}
-              />
-            ))}
-          </Box>
+          {filteredTrips.length === 0 ? (
+            <Card
+              sx={{
+                borderStyle: 'dashed',
+                borderWidth: 1.5,
+                borderColor: alpha(theme.palette.primary.main, 0.24),
+              }}
+            >
+              <CardContent
+                sx={{
+                  p: 3.5,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                  gap: 1.25,
+                }}
+              >
+                <Typography variant="subtitle1" fontWeight={700}>
+                  {dateFilter === 'completed' ? 'No completed trips yet' : 'No upcoming trips'}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 300 }}>
+                  {dateFilter === 'completed'
+                    ? 'Trips whose end date has passed will appear here.'
+                    : 'Trips starting today or in the future will appear here.'}
+                </Typography>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => setDateFilter('all')}
+                  sx={{ mt: 0.5 }}
+                >
+                  Show All Trips
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: '1fr',
+                  sm: 'repeat(2, minmax(0, 1fr))',
+                  lg: 'repeat(3, minmax(0, 1fr))',
+                },
+                gap: 2,
+                alignItems: 'stretch',
+              }}
+            >
+              {filteredTrips.map((trip) => (
+                <TripCard
+                  key={trip.id}
+                  trip={trip}
+                  onSelect={handleSelectTrip}
+                  onEdit={handleOpenEdit}
+                  onDelete={handleDeleteTrip}
+                />
+              ))}
+            </Box>
+          )}
         </Stack>
       )}
 
-      <Fab
-        variant="extended"
-        aria-label="New Trip"
-        onClick={handleOpenCreate}
-        sx={{
-          position: 'fixed',
-          bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
-          right: { xs: 20, md: 32 },
-          zIndex: theme.zIndex.speedDial,
-        }}
-      >
-        <AddIcon sx={{ mr: 1 }} />
-        New Trip
-      </Fab>
+      <Tooltip title="New Trip" placement="left">
+        <Fab
+          aria-label="New Trip"
+          onClick={handleOpenCreate}
+          sx={{
+            position: 'fixed',
+            bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
+            right: { xs: 20, md: 32 },
+            zIndex: theme.zIndex.speedDial,
+            width: 56,
+            height: 56,
+            minHeight: 56,
+            borderRadius: '50%',
+            transition: 'transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease',
+            '&:hover': { transform: 'scale(1.06)' },
+            '&:active': { transform: 'scale(0.94)' },
+          }}
+        >
+          <AddIcon sx={{ fontSize: 26 }} />
+        </Fab>
+      </Tooltip>
 
       <TripFormDialog
         open={dialogOpen}
@@ -348,7 +480,7 @@ export const TripsPage: React.FC = () => {
           </Button>
         }
         sx={{
-          bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
+          bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 },
         }}
       />
     </Box>

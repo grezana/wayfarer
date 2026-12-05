@@ -15,6 +15,7 @@ import {
   TextField,
   Typography,
   alpha,
+  useTheme,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import FlightIcon from '@mui/icons-material/Flight';
@@ -59,6 +60,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   onUpdateTrip,
   onNotify,
 }) => {
+  const theme = useTheme();
   const [notes, setNotes] = useState(trip.notes ?? '');
   const [notesDirty, setNotesDirty] = useState(false);
 
@@ -168,8 +170,9 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                     key={doc.id}
                     sx={{
                       p: 1.5,
-                      borderRadius: '14px',
-                      bgcolor: 'background.default',
+                      borderRadius: '16px',
+                      bgcolor: theme.glass.wellBg,
+                      border: theme.glass.subtleBorder,
                       display: 'flex',
                       alignItems: 'flex-start',
                       gap: 1.25,
@@ -278,7 +281,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             onBlur={handleSaveNotes}
             InputProps={{
               sx: {
-                bgcolor: 'background.default',
+                bgcolor: theme.glass.wellBg,
               },
             }}
           />
@@ -290,7 +293,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
         onClose={() => setDocDialogOpen(false)}
         fullWidth
         maxWidth="xs"
-        PaperProps={{ sx: { borderRadius: '24px', bgcolor: 'background.default' } }}
+        PaperProps={{ sx: { borderRadius: '26px' } }}
       >
         <form onSubmit={handleAddDocument}>
           <DialogTitle sx={{ fontWeight: 700 }}>Add Booking or Document</DialogTitle>

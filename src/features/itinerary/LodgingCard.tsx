@@ -14,7 +14,7 @@ import {
   alpha,
   useTheme,
 } from '@mui/material';
-import HotelIcon from '@mui/icons-material/Hotel';
+import HotelOutlinedIcon from '@mui/icons-material/HotelOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import EditIcon from '@mui/icons-material/Edit';
 import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
@@ -50,6 +50,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
   onDelete,
 }) => {
   const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
   const lodging = place.lodgingDetails;
@@ -64,42 +65,53 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
     (d) => d !== place.day
   );
 
+  const violetTone = isLight ? '#5B4B8A' : '#BFAFFF';
+
   return (
-    <Card sx={{ borderRadius: '20px', border: `1px solid ${theme.palette.divider}` }}>
-      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+    <Card sx={{ borderRadius: '24px' }}>
+      <CardContent sx={{ p: 2.25, '&:last-child': { pb: 2.25 } }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minWidth: 0 }}>
             <Box
               sx={{
-                width: 40,
-                height: 40,
-                borderRadius: '12px',
-                bgcolor: alpha('#5B4B8A', 0.16),
-                color: theme.palette.mode === 'dark' ? '#C7B8F5' : '#5B4B8A',
+                width: 44,
+                height: 44,
+                borderRadius: '14px',
+                bgcolor: alpha(theme.palette.primary.main, isLight ? 0.12 : 0.18),
+                border: `1px solid ${alpha(theme.palette.primary.main, 0.24)}`,
+                color: 'primary.main',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0,
               }}
             >
-              <HotelIcon fontSize="small" />
+              <HotelOutlinedIcon fontSize="small" />
             </Box>
 
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="subtitle1" fontWeight={700} noWrap sx={{ lineHeight: 1.25 }}>
+              <Typography
+                variant="subtitle1"
+                fontWeight={700}
+                noWrap
+                sx={{ lineHeight: 1.25, fontSize: '1.02rem' }}
+              >
                 {hotelName}
               </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.35, flexWrap: 'wrap' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.5, flexWrap: 'wrap' }}>
                 {nights !== null && (
                   <Chip
                     size="small"
+                    variant="outlined"
                     label={`${nights} ${nights === 1 ? 'night' : 'nights'}`}
                     sx={{
-                      height: 22,
-                      fontSize: '0.7rem',
-                      fontWeight: 600,
-                      bgcolor: alpha('#5B4B8A', 0.14),
-                      color: theme.palette.mode === 'dark' ? '#D6CAFA' : '#5B4B8A',
+                      height: 24,
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      fontVariantNumeric: 'tabular-nums',
+                      borderColor: alpha(violetTone, 0.55),
+                      bgcolor: alpha(violetTone, isLight ? 0.06 : 0.14),
+                      color: violetTone,
                     }}
                   />
                 )}
@@ -123,30 +135,45 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
         {(checkInDate || checkOutDate || checkInTime || checkOutTime) && (
           <Box
             sx={{
-              mt: 1.5,
+              mt: 1.75,
               display: 'grid',
               gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-              gap: 1,
+              gap: 1.25,
             }}
           >
             <Box
               sx={{
                 p: 1.5,
-                borderRadius: '14px',
-                bgcolor: 'background.default',
+                borderRadius: '16px',
+                bgcolor: theme.glass.wellBg,
+                border: theme.glass.subtleBorder,
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', mb: 0.25 }}>
-                <LoginIcon sx={{ fontSize: 14 }} />
-                <Typography variant="caption" fontWeight={700}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', mb: 0.4 }}>
+                <LoginIcon sx={{ fontSize: 13 }} />
+                <Typography
+                  variant="caption"
+                  fontWeight={700}
+                  sx={{ fontSize: '0.67rem', letterSpacing: '0.06em' }}
+                >
                   CHECK-IN
                 </Typography>
               </Box>
-              <Typography variant="body2" fontWeight={700} noWrap>
+              <Typography
+                variant="body2"
+                fontWeight={700}
+                noWrap
+                sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.92rem' }}
+              >
                 {checkInDate ? formatShortDisplayDate(checkInDate) : 'Not set'}
               </Typography>
               {checkInTime && (
-                <Typography variant="caption" color="text.secondary" display="block">
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  display="block"
+                  sx={{ fontVariantNumeric: 'tabular-nums', mt: 0.15 }}
+                >
                   {checkInTime}
                 </Typography>
               )}
@@ -155,21 +182,36 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
             <Box
               sx={{
                 p: 1.5,
-                borderRadius: '14px',
-                bgcolor: 'background.default',
+                borderRadius: '16px',
+                bgcolor: theme.glass.wellBg,
+                border: theme.glass.subtleBorder,
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', mb: 0.25 }}>
-                <LogoutIcon sx={{ fontSize: 14 }} />
-                <Typography variant="caption" fontWeight={700}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', mb: 0.4 }}>
+                <LogoutIcon sx={{ fontSize: 13 }} />
+                <Typography
+                  variant="caption"
+                  fontWeight={700}
+                  sx={{ fontSize: '0.67rem', letterSpacing: '0.06em' }}
+                >
                   CHECK-OUT
                 </Typography>
               </Box>
-              <Typography variant="body2" fontWeight={700} noWrap>
+              <Typography
+                variant="body2"
+                fontWeight={700}
+                noWrap
+                sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.92rem' }}
+              >
                 {checkOutDate ? formatShortDisplayDate(checkOutDate) : 'Not set'}
               </Typography>
               {checkOutTime && (
-                <Typography variant="caption" color="text.secondary" display="block">
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  display="block"
+                  sx={{ fontVariantNumeric: 'tabular-nums', mt: 0.15 }}
+                >
                   {checkOutTime}
                 </Typography>
               )}
@@ -182,7 +224,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
             variant="body2"
             color="text.secondary"
             sx={{
-              mt: 1.25,
+              mt: 1.5,
               display: '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
@@ -202,7 +244,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         slotProps={{
           paper: {
-            sx: { borderRadius: '16px', minWidth: 190, maxHeight: 320 },
+            sx: { borderRadius: '18px', minWidth: 190, maxHeight: 320 },
           },
         }}
       >

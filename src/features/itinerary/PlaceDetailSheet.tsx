@@ -8,6 +8,7 @@ import {
   SwipeableDrawer,
   Typography,
   alpha,
+  useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
@@ -36,6 +37,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
   onClose,
   onOpenItinerary,
 }) => {
+  const theme = useTheme();
   const meta = place ? getCategoryMeta(place.category) : null;
 
   const externalMapsUrl = place
@@ -51,9 +53,8 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
       disableSwipeToOpen
       PaperProps={{
         sx: {
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
-          bgcolor: 'background.default',
+          borderTopLeftRadius: 26,
+          borderTopRightRadius: 26,
           maxWidth: 'sm',
           mx: 'auto',
           px: 2.5,
@@ -161,28 +162,42 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 gap: 1,
               }}
             >
-              <Box sx={{ p: 1.5, borderRadius: '14px', bgcolor: 'background.paper' }}>
+              <Box
+                sx={{
+                  p: 1.5,
+                  borderRadius: '16px',
+                  bgcolor: theme.glass.wellBg,
+                  border: theme.glass.subtleBorder,
+                }}
+              >
                 <Typography variant="caption" color="text.secondary" fontWeight={700} display="block">
                   CHECK-IN
                 </Typography>
-                <Typography variant="body2" fontWeight={700}>
+                <Typography variant="body2" fontWeight={700} sx={{ fontVariantNumeric: 'tabular-nums' }}>
                   {place.lodgingDetails.checkInDate || '—'}
                 </Typography>
                 {place.lodgingDetails.checkInTime && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
                     {place.lodgingDetails.checkInTime}
                   </Typography>
                 )}
               </Box>
-              <Box sx={{ p: 1.5, borderRadius: '14px', bgcolor: 'background.paper' }}>
+              <Box
+                sx={{
+                  p: 1.5,
+                  borderRadius: '16px',
+                  bgcolor: theme.glass.wellBg,
+                  border: theme.glass.subtleBorder,
+                }}
+              >
                 <Typography variant="caption" color="text.secondary" fontWeight={700} display="block">
                   CHECK-OUT
                 </Typography>
-                <Typography variant="body2" fontWeight={700}>
+                <Typography variant="body2" fontWeight={700} sx={{ fontVariantNumeric: 'tabular-nums' }}>
                   {place.lodgingDetails.checkOutDate || '—'}
                 </Typography>
                 {place.lodgingDetails.checkOutTime && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
                     {place.lodgingDetails.checkOutTime}
                   </Typography>
                 )}
@@ -195,8 +210,9 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
               sx={{
                 mt: 2,
                 p: 1.75,
-                borderRadius: '14px',
-                bgcolor: 'background.paper',
+                borderRadius: '16px',
+                bgcolor: theme.glass.wellBg,
+                border: theme.glass.subtleBorder,
               }}
             >
               <Typography variant="body2" color="text.primary" sx={{ whiteSpace: 'pre-line' }}>

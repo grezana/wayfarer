@@ -21,6 +21,30 @@ export default defineConfig(({ mode }) => {
       host: '0.0.0.0',
       port: 3000,
       allowedHosts: true,
+      hmr: false,
+    },
+    resolve: {
+      dedupe: ['react', 'react-dom', '@emotion/react', '@emotion/styled', '@mui/material'],
+    },
+    optimizeDeps: {
+      entries: ['index.html', 'src/**/*.{ts,tsx}'],
+      include: [
+        'react',
+        'react-dom',
+        'react/jsx-runtime',
+        'react-router-dom',
+        '@emotion/react',
+        '@emotion/styled',
+        '@mui/material',
+        '@mui/icons-material',
+        'recharts',
+        'dexie',
+        'dexie-react-hooks',
+        '@vis.gl/react-google-maps',
+        'firebase/app',
+        'firebase/auth',
+        'firebase/firestore',
+      ],
     },
     build: {
       rollupOptions: {

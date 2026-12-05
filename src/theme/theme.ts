@@ -67,6 +67,33 @@ export function getFontStylePreset(id?: FontStyleId): FontStylePreset {
   return FONT_STYLES.find((f) => f.id === id) ?? FONT_STYLES[0];
 }
 
+export interface FluidGlassTokens {
+  ambientMesh: string;
+  cardBg: string;
+  elevatedBg: string;
+  wellBg: string;
+  controlBg: string;
+  pillTrackBg: string;
+  pillActiveBg: string;
+  pillActiveColor: string;
+  border: string;
+  subtleBorder: string;
+  shadow: string;
+  backdrop: string;
+  fabBg: string;
+  fabBorder: string;
+  fabShadow: string;
+}
+
+declare module '@mui/material/styles' {
+  interface Theme {
+    glass: FluidGlassTokens;
+  }
+  interface ThemeOptions {
+    glass?: FluidGlassTokens;
+  }
+}
+
 interface PaletteTokens {
   primaryMain: string;
   primaryContainer: string;
@@ -84,6 +111,9 @@ interface PaletteTokens {
   divider: string;
   cardBorder: string;
   fabShadow: string;
+  bloomPrimary: string;
+  bloomSecondary: string;
+  bloomWarm: string;
 }
 
 export interface MaterialYouThemePreset {
@@ -98,42 +128,48 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
   {
     id: 'teal',
     name: 'Lagoon Teal',
-    seedColor: '#006A6A',
+    seedColor: '#006E6D',
     light: {
-      primaryMain: '#006A6A',
-      primaryContainer: '#CCE8E7',
-      onPrimaryContainer: '#002020',
-      primaryAccentHover: '#004F4F',
+      primaryMain: '#006D6C',
+      primaryContainer: '#CCEAE8',
+      onPrimaryContainer: '#002222',
+      primaryAccentHover: '#005453',
       primaryContrastText: '#FFFFFF',
       secondaryMain: '#4A6363',
-      secondaryContainer: '#CCE8E7',
+      secondaryContainer: '#D4ECEA',
       secondaryContrastText: '#FFFFFF',
-      backgroundDefault: '#F4FBFB',
-      surfaceContainer: '#E9F0F0',
-      surfaceContainerHigh: '#E3EAEA',
-      textPrimary: '#161D1D',
-      textSecondary: '#3F4948',
-      divider: 'rgba(0, 106, 106, 0.12)',
-      cardBorder: 'rgba(0, 106, 106, 0.09)',
-      fabShadow: '0 6px 16px rgba(0, 106, 106, 0.18)',
+      backgroundDefault: '#EFF6F6',
+      surfaceContainer: '#F5FAFA',
+      surfaceContainerHigh: '#E8F0F0',
+      textPrimary: '#131C1C',
+      textSecondary: '#475454',
+      divider: 'rgba(15, 35, 35, 0.08)',
+      cardBorder: 'rgba(255, 255, 255, 0.85)',
+      fabShadow: '0 10px 28px rgba(0, 109, 108, 0.18)',
+      bloomPrimary: 'rgba(72, 209, 196, 0.30)',
+      bloomSecondary: 'rgba(167, 178, 255, 0.24)',
+      bloomWarm: 'rgba(244, 198, 162, 0.30)',
     },
     dark: {
-      primaryMain: '#4DDADA',
-      primaryContainer: '#004F4F',
-      onPrimaryContainer: '#6FF7F6',
-      primaryAccentHover: '#80E5E5',
-      primaryContrastText: '#003737',
+      primaryMain: '#52E0DE',
+      primaryContainer: '#0B4B4B',
+      onPrimaryContainer: '#7FF9F7',
+      primaryAccentHover: '#74EAE8',
+      primaryContrastText: '#003434',
       secondaryMain: '#B0CCCB',
-      secondaryContainer: '#324B4B',
-      secondaryContrastText: '#1B3435',
-      backgroundDefault: '#0E1515',
-      surfaceContainer: '#1A2121',
-      surfaceContainerHigh: '#252B2B',
-      textPrimary: '#DEE4E3',
-      textSecondary: '#BEC9C8',
-      divider: 'rgba(77, 218, 218, 0.14)',
-      cardBorder: 'rgba(255, 255, 255, 0.07)',
-      fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
+      secondaryContainer: '#2B4242',
+      secondaryContrastText: '#142B2B',
+      backgroundDefault: '#090F12',
+      surfaceContainer: '#151D22',
+      surfaceContainerHigh: '#1F2930',
+      textPrimary: '#ECF2F2',
+      textSecondary: '#A8B7B8',
+      divider: 'rgba(255, 255, 255, 0.10)',
+      cardBorder: 'rgba(255, 255, 255, 0.14)',
+      fabShadow: '0 12px 32px rgba(0, 0, 0, 0.52)',
+      bloomPrimary: 'rgba(16, 132, 128, 0.34)',
+      bloomSecondary: 'rgba(88, 72, 184, 0.32)',
+      bloomWarm: 'rgba(130, 74, 54, 0.28)',
     },
   },
   {
@@ -149,32 +185,38 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
       secondaryMain: '#535F70',
       secondaryContainer: '#D7E3F7',
       secondaryContrastText: '#FFFFFF',
-      backgroundDefault: '#F7F9FF',
-      surfaceContainer: '#ECEFF7',
-      surfaceContainerHigh: '#E4E9F2',
-      textPrimary: '#181C22',
-      textSecondary: '#43474E',
-      divider: 'rgba(0, 97, 164, 0.12)',
-      cardBorder: 'rgba(0, 97, 164, 0.09)',
-      fabShadow: '0 6px 16px rgba(0, 97, 164, 0.18)',
+      backgroundDefault: '#F0F5FC',
+      surfaceContainer: '#F6F9FF',
+      surfaceContainerHigh: '#E8EFFA',
+      textPrimary: '#141B24',
+      textSecondary: '#475262',
+      divider: 'rgba(15, 28, 46, 0.08)',
+      cardBorder: 'rgba(255, 255, 255, 0.85)',
+      fabShadow: '0 10px 28px rgba(0, 97, 164, 0.18)',
+      bloomPrimary: 'rgba(92, 168, 255, 0.28)',
+      bloomSecondary: 'rgba(162, 174, 255, 0.24)',
+      bloomWarm: 'rgba(232, 200, 178, 0.26)',
     },
     dark: {
-      primaryMain: '#9ECAFF',
-      primaryContainer: '#00497D',
+      primaryMain: '#8DC2FF',
+      primaryContainer: '#08416E',
       onPrimaryContainer: '#D1E4FF',
-      primaryAccentHover: '#B8D8FF',
-      primaryContrastText: '#003258',
+      primaryAccentHover: '#AED4FF',
+      primaryContrastText: '#002F54',
       secondaryMain: '#BBC7DB',
-      secondaryContainer: '#3B4858',
-      secondaryContrastText: '#253140',
-      backgroundDefault: '#10141A',
-      surfaceContainer: '#1B2027',
-      surfaceContainerHigh: '#252B34',
-      textPrimary: '#E0E2EB',
-      textSecondary: '#C3C7CF',
-      divider: 'rgba(158, 202, 255, 0.15)',
-      cardBorder: 'rgba(255, 255, 255, 0.07)',
-      fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
+      secondaryContainer: '#334154',
+      secondaryContrastText: '#1F2B3A',
+      backgroundDefault: '#0A0F17',
+      surfaceContainer: '#151D29',
+      surfaceContainerHigh: '#1E2837',
+      textPrimary: '#EAF0F9',
+      textSecondary: '#A8B4C6',
+      divider: 'rgba(255, 255, 255, 0.10)',
+      cardBorder: 'rgba(255, 255, 255, 0.14)',
+      fabShadow: '0 12px 32px rgba(0, 0, 0, 0.52)',
+      bloomPrimary: 'rgba(30, 105, 195, 0.34)',
+      bloomSecondary: 'rgba(96, 82, 185, 0.30)',
+      bloomWarm: 'rgba(115, 72, 62, 0.25)',
     },
   },
   {
@@ -182,40 +224,46 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
     name: 'Forest Sage',
     seedColor: '#2E6B3E',
     light: {
-      primaryMain: '#2E6B3E',
-      primaryContainer: '#B1F2BD',
+      primaryMain: '#286A3B',
+      primaryContainer: '#C2F0CB',
       onPrimaryContainer: '#00210B',
-      primaryAccentHover: '#145229',
+      primaryAccentHover: '#19512A',
       primaryContrastText: '#FFFFFF',
-      secondaryMain: '#506352',
-      secondaryContainer: '#D3E8D3',
+      secondaryMain: '#4D6351',
+      secondaryContainer: '#D6EBD7',
       secondaryContrastText: '#FFFFFF',
-      backgroundDefault: '#F5FBF5',
-      surfaceContainer: '#EBF2EB',
-      surfaceContainerHigh: '#E3ECE3',
-      textPrimary: '#171D18',
-      textSecondary: '#414941',
-      divider: 'rgba(46, 107, 62, 0.12)',
-      cardBorder: 'rgba(46, 107, 62, 0.09)',
-      fabShadow: '0 6px 16px rgba(46, 107, 62, 0.18)',
+      backgroundDefault: '#EFF7F1',
+      surfaceContainer: '#F5FBF6',
+      surfaceContainerHigh: '#E7F1E9',
+      textPrimary: '#141D16',
+      textSecondary: '#475549',
+      divider: 'rgba(18, 36, 22, 0.08)',
+      cardBorder: 'rgba(255, 255, 255, 0.85)',
+      fabShadow: '0 10px 28px rgba(40, 106, 59, 0.18)',
+      bloomPrimary: 'rgba(105, 206, 138, 0.28)',
+      bloomSecondary: 'rgba(164, 194, 240, 0.22)',
+      bloomWarm: 'rgba(238, 204, 168, 0.26)',
     },
     dark: {
-      primaryMain: '#95D5A2',
-      primaryContainer: '#145229',
-      onPrimaryContainer: '#B1F2BD',
-      primaryAccentHover: '#AFE3B9',
-      primaryContrastText: '#003917',
+      primaryMain: '#8FD89E',
+      primaryContainer: '#154D26',
+      onPrimaryContainer: '#B8F4C4',
+      primaryAccentHover: '#A9E5B5',
+      primaryContrastText: '#003715',
       secondaryMain: '#B7CCB7',
-      secondaryContainer: '#394B3B',
-      secondaryContrastText: '#233426',
-      backgroundDefault: '#0F1510',
-      surfaceContainer: '#1A211B',
-      surfaceContainerHigh: '#242C25',
-      textPrimary: '#DEE4DC',
-      textSecondary: '#C0C9BF',
-      divider: 'rgba(149, 213, 162, 0.14)',
-      cardBorder: 'rgba(255, 255, 255, 0.07)',
-      fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
+      secondaryContainer: '#334736',
+      secondaryContrastText: '#1F3022',
+      backgroundDefault: '#09100B',
+      surfaceContainer: '#141E17',
+      surfaceContainerHigh: '#1E2B22',
+      textPrimary: '#E9F2EA',
+      textSecondary: '#A8B9AA',
+      divider: 'rgba(255, 255, 255, 0.10)',
+      cardBorder: 'rgba(255, 255, 255, 0.14)',
+      fabShadow: '0 12px 32px rgba(0, 0, 0, 0.52)',
+      bloomPrimary: 'rgba(34, 122, 62, 0.34)',
+      bloomSecondary: 'rgba(72, 92, 164, 0.28)',
+      bloomWarm: 'rgba(116, 78, 52, 0.25)',
     },
   },
   {
@@ -223,40 +271,46 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
     name: 'Sunset Clay',
     seedColor: '#9C4146',
     light: {
-      primaryMain: '#9C4146',
+      primaryMain: '#A23E45',
       primaryContainer: '#FFDAD9',
       onPrimaryContainer: '#40000A',
-      primaryAccentHover: '#7E292F',
+      primaryAccentHover: '#82282F',
       primaryContrastText: '#FFFFFF',
       secondaryMain: '#775657',
-      secondaryContainer: '#FFDAD9',
+      secondaryContainer: '#FCE2E1',
       secondaryContrastText: '#FFFFFF',
-      backgroundDefault: '#FFF8F7',
-      surfaceContainer: '#F8ECEB',
-      surfaceContainerHigh: '#F2E3E2',
-      textPrimary: '#221919',
-      textSecondary: '#524343',
-      divider: 'rgba(156, 65, 70, 0.12)',
-      cardBorder: 'rgba(156, 65, 70, 0.09)',
-      fabShadow: '0 6px 16px rgba(156, 65, 70, 0.18)',
+      backgroundDefault: '#FCF3F3',
+      surfaceContainer: '#FFF8F8',
+      surfaceContainerHigh: '#F5E7E7',
+      textPrimary: '#221718',
+      textSecondary: '#594849',
+      divider: 'rgba(34, 20, 20, 0.08)',
+      cardBorder: 'rgba(255, 255, 255, 0.85)',
+      fabShadow: '0 10px 28px rgba(162, 62, 69, 0.18)',
+      bloomPrimary: 'rgba(244, 138, 134, 0.28)',
+      bloomSecondary: 'rgba(176, 174, 248, 0.22)',
+      bloomWarm: 'rgba(248, 202, 166, 0.30)',
     },
     dark: {
-      primaryMain: '#FFB3B4',
-      primaryContainer: '#7E292F',
+      primaryMain: '#FFA8AA',
+      primaryContainer: '#73232A',
       onPrimaryContainer: '#FFDAD9',
-      primaryAccentHover: '#FFC8C9',
-      primaryContrastText: '#5F121B',
+      primaryAccentHover: '#FFC2C3',
+      primaryContrastText: '#560F17',
       secondaryMain: '#E6BDBD',
-      secondaryContainer: '#5D3F40',
-      secondaryContrastText: '#44292A',
-      backgroundDefault: '#1A1112',
-      surfaceContainer: '#261B1C',
-      surfaceContainerHigh: '#322526',
-      textPrimary: '#F0DEDF',
-      textSecondary: '#D7C1C2',
-      divider: 'rgba(255, 179, 180, 0.14)',
-      cardBorder: 'rgba(255, 255, 255, 0.07)',
-      fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
+      secondaryContainer: '#533839',
+      secondaryContrastText: '#3A2223',
+      backgroundDefault: '#130B0D',
+      surfaceContainer: '#211517',
+      surfaceContainerHigh: '#2D1F21',
+      textPrimary: '#F7EBEB',
+      textSecondary: '#C5B0B1',
+      divider: 'rgba(255, 255, 255, 0.10)',
+      cardBorder: 'rgba(255, 255, 255, 0.14)',
+      fabShadow: '0 12px 32px rgba(0, 0, 0, 0.52)',
+      bloomPrimary: 'rgba(164, 56, 66, 0.34)',
+      bloomSecondary: 'rgba(104, 72, 168, 0.28)',
+      bloomWarm: 'rgba(140, 82, 52, 0.28)',
     },
   },
   {
@@ -264,40 +318,46 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
     name: 'Amber Dunes',
     seedColor: '#8F4E00',
     light: {
-      primaryMain: '#8F4E00',
-      primaryContainer: '#FFDCC0',
+      primaryMain: '#985200',
+      primaryContainer: '#FFDFC4',
       onPrimaryContainer: '#2E1500',
-      primaryAccentHover: '#6E3B00',
+      primaryAccentHover: '#753E00',
       primaryContrastText: '#FFFFFF',
       secondaryMain: '#735A42',
-      secondaryContainer: '#FFDCBE',
+      secondaryContainer: '#FBE4CE',
       secondaryContrastText: '#FFFFFF',
-      backgroundDefault: '#FFF8F4',
-      surfaceContainer: '#F7EDE4',
-      surfaceContainerHigh: '#F1E5DA',
-      textPrimary: '#221A13',
-      textSecondary: '#50453A',
-      divider: 'rgba(143, 78, 0, 0.12)',
-      cardBorder: 'rgba(143, 78, 0, 0.09)',
-      fabShadow: '0 6px 16px rgba(143, 78, 0, 0.18)',
+      backgroundDefault: '#FBF5EE',
+      surfaceContainer: '#FFF9F4',
+      surfaceContainerHigh: '#F3E9DF',
+      textPrimary: '#211912',
+      textSecondary: '#584B3F',
+      divider: 'rgba(34, 24, 14, 0.08)',
+      cardBorder: 'rgba(255, 255, 255, 0.85)',
+      fabShadow: '0 10px 28px rgba(152, 82, 0, 0.18)',
+      bloomPrimary: 'rgba(244, 174, 98, 0.28)',
+      bloomSecondary: 'rgba(174, 178, 244, 0.20)',
+      bloomWarm: 'rgba(248, 206, 158, 0.32)',
     },
     dark: {
-      primaryMain: '#FFB877',
-      primaryContainer: '#6E3B00',
+      primaryMain: '#FFB774',
+      primaryContainer: '#693700',
       onPrimaryContainer: '#FFDCC0',
-      primaryAccentHover: '#FFCA99',
-      primaryContrastText: '#4C2700',
+      primaryAccentHover: '#FFC996',
+      primaryContrastText: '#492500',
       secondaryMain: '#E2C0A4',
-      secondaryContainer: '#59422C',
-      secondaryContrastText: '#412D18',
-      backgroundDefault: '#18120C',
-      surfaceContainer: '#251D16',
-      surfaceContainerHigh: '#30271F',
-      textPrimary: '#EFE0D3',
-      textSecondary: '#D5C3B5',
-      divider: 'rgba(255, 184, 119, 0.14)',
-      cardBorder: 'rgba(255, 255, 255, 0.07)',
-      fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
+      secondaryContainer: '#523C28',
+      secondaryContrastText: '#3A2816',
+      backgroundDefault: '#120D08',
+      surfaceContainer: '#1F1812',
+      surfaceContainerHigh: '#2A211A',
+      textPrimary: '#F5ECE3',
+      textSecondary: '#C2B3A6',
+      divider: 'rgba(255, 255, 255, 0.10)',
+      cardBorder: 'rgba(255, 255, 255, 0.14)',
+      fabShadow: '0 12px 32px rgba(0, 0, 0, 0.52)',
+      bloomPrimary: 'rgba(164, 92, 24, 0.34)',
+      bloomSecondary: 'rgba(84, 72, 168, 0.28)',
+      bloomWarm: 'rgba(136, 78, 42, 0.28)',
     },
   },
   {
@@ -305,40 +365,46 @@ export const MATERIAL_YOU_THEMES: MaterialYouThemePreset[] = [
     name: 'Twilight Iris',
     seedColor: '#6750A4',
     light: {
-      primaryMain: '#6750A4',
-      primaryContainer: '#EADDFF',
+      primaryMain: '#674FA4',
+      primaryContainer: '#EAE0FF',
       onPrimaryContainer: '#21005D',
       primaryAccentHover: '#4F378B',
       primaryContrastText: '#FFFFFF',
       secondaryMain: '#625B71',
-      secondaryContainer: '#E8DEF8',
+      secondaryContainer: '#ECE4FA',
       secondaryContrastText: '#FFFFFF',
-      backgroundDefault: '#FCF8FF',
-      surfaceContainer: '#F3EDF7',
-      surfaceContainerHigh: '#ECE6F0',
-      textPrimary: '#1D1B20',
-      textSecondary: '#49454F',
-      divider: 'rgba(103, 80, 164, 0.12)',
-      cardBorder: 'rgba(103, 80, 164, 0.09)',
-      fabShadow: '0 6px 16px rgba(103, 80, 164, 0.18)',
+      backgroundDefault: '#F5F2FB',
+      surfaceContainer: '#FAF7FF',
+      surfaceContainerHigh: '#ECE7F6',
+      textPrimary: '#1A1722',
+      textSecondary: '#4E495C',
+      divider: 'rgba(25, 20, 40, 0.08)',
+      cardBorder: 'rgba(255, 255, 255, 0.85)',
+      fabShadow: '0 10px 28px rgba(103, 79, 164, 0.18)',
+      bloomPrimary: 'rgba(162, 140, 255, 0.28)',
+      bloomSecondary: 'rgba(130, 198, 240, 0.22)',
+      bloomWarm: 'rgba(242, 198, 174, 0.26)',
     },
     dark: {
-      primaryMain: '#D0BCFF',
-      primaryContainer: '#4F378B',
+      primaryMain: '#CBB6FF',
+      primaryContainer: '#493282',
       onPrimaryContainer: '#EADDFF',
-      primaryAccentHover: '#E2D4FF',
-      primaryContrastText: '#381E72',
+      primaryAccentHover: '#DDD0FF',
+      primaryContrastText: '#351B6E',
       secondaryMain: '#CCC2DC',
-      secondaryContainer: '#4A4458',
-      secondaryContrastText: '#332D41',
-      backgroundDefault: '#141218',
-      surfaceContainer: '#211F26',
-      surfaceContainerHigh: '#2B2930',
-      textPrimary: '#E6E0E9',
-      textSecondary: '#CAC4D0',
-      divider: 'rgba(208, 188, 255, 0.15)',
-      cardBorder: 'rgba(255, 255, 255, 0.07)',
-      fabShadow: '0 6px 20px rgba(0, 0, 0, 0.45)',
+      secondaryContainer: '#433D52',
+      secondaryContrastText: '#2D273A',
+      backgroundDefault: '#0D0B14',
+      surfaceContainer: '#1A1724',
+      surfaceContainerHigh: '#242031',
+      textPrimary: '#EFEBF7',
+      textSecondary: '#B6B0C6',
+      divider: 'rgba(255, 255, 255, 0.10)',
+      cardBorder: 'rgba(255, 255, 255, 0.14)',
+      fabShadow: '0 12px 32px rgba(0, 0, 0, 0.52)',
+      bloomPrimary: 'rgba(104, 76, 192, 0.36)',
+      bloomSecondary: 'rgba(42, 128, 152, 0.28)',
+      bloomWarm: 'rgba(122, 68, 62, 0.26)',
     },
   },
 ];
@@ -357,7 +423,55 @@ export const getAppTheme = (
   const tokens = isLight ? preset.light : preset.dark;
   const fontPreset = getFontStylePreset(fontStyleId);
 
+  const glass: FluidGlassTokens = {
+    ambientMesh: [
+      `radial-gradient(62% 52% at 10% 8%, ${tokens.bloomPrimary} 0%, transparent 72%)`,
+      `radial-gradient(58% 54% at 92% 40%, ${tokens.bloomSecondary} 0%, transparent 72%)`,
+      `radial-gradient(64% 52% at 48% 96%, ${tokens.bloomWarm} 0%, transparent 74%)`,
+      tokens.backgroundDefault,
+    ].join(', '),
+    cardBg: isLight
+      ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.64) 100%)'
+      : 'linear-gradient(155deg, rgba(40, 48, 62, 0.60) 0%, rgba(20, 26, 36, 0.52) 100%)',
+    elevatedBg: isLight
+      ? 'rgba(252, 254, 255, 0.88)'
+      : 'rgba(22, 28, 38, 0.86)',
+    wellBg: isLight
+      ? 'rgba(15, 23, 42, 0.045)'
+      : 'rgba(255, 255, 255, 0.065)',
+    controlBg: isLight
+      ? 'rgba(255, 255, 255, 0.74)'
+      : 'rgba(28, 36, 48, 0.62)',
+    pillTrackBg: isLight
+      ? 'rgba(255, 255, 255, 0.66)'
+      : 'rgba(255, 255, 255, 0.08)',
+    pillActiveBg: isLight
+      ? alpha(tokens.primaryMain, 0.14)
+      : alpha(tokens.primaryMain, 0.22),
+    pillActiveColor: tokens.primaryMain,
+    border: isLight
+      ? '1px solid rgba(255, 255, 255, 0.88)'
+      : '1px solid rgba(255, 255, 255, 0.14)',
+    subtleBorder: isLight
+      ? '1px solid rgba(15, 23, 42, 0.07)'
+      : '1px solid rgba(255, 255, 255, 0.10)',
+    shadow: isLight
+      ? '0 12px 32px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.92)'
+      : '0 14px 36px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+    backdrop: 'blur(24px) saturate(165%)',
+    fabBg: isLight
+      ? 'linear-gradient(145deg, rgba(255, 255, 255, 0.84) 0%, rgba(242, 249, 249, 0.68) 100%)'
+      : 'linear-gradient(145deg, rgba(48, 62, 74, 0.78) 0%, rgba(24, 32, 42, 0.70) 100%)',
+    fabBorder: isLight
+      ? '1.5px solid rgba(255, 255, 255, 0.94)'
+      : '1.5px solid rgba(255, 255, 255, 0.22)',
+    fabShadow: isLight
+      ? `0 10px 28px rgba(15, 23, 42, 0.14), 0 0 0 1px ${alpha(tokens.primaryMain, 0.12)}, inset 0 1.5px 0 rgba(255, 255, 255, 0.96)`
+      : `0 12px 32px rgba(0, 0, 0, 0.56), 0 0 0 1px ${alpha(tokens.primaryMain, 0.18)}, inset 0 1px 0 rgba(255, 255, 255, 0.22)`,
+  };
+
   return createTheme({
+    glass,
     palette: {
       mode,
       primary: {
@@ -382,56 +496,70 @@ export const getAppTheme = (
       divider: tokens.divider,
     },
     shape: {
-      borderRadius: 8,
+      borderRadius: 12,
     },
     typography: {
       fontFamily: fontPreset.bodyFamily,
       h4: {
         fontFamily: fontPreset.headingFamily,
-        fontWeight: 700,
-        letterSpacing: '-0.02em',
+        fontWeight: 800,
+        letterSpacing: '-0.025em',
       },
       h5: {
         fontFamily: fontPreset.headingFamily,
         fontWeight: 700,
-        letterSpacing: '-0.015em',
+        letterSpacing: '-0.02em',
       },
       h6: {
         fontFamily: fontPreset.headingFamily,
         fontWeight: 700,
+        letterSpacing: '-0.015em',
       },
       subtitle1: {
         fontFamily: fontPreset.headingFamily,
-        fontWeight: 600,
+        fontWeight: 700,
       },
       button: {
         fontFamily: fontPreset.bodyFamily,
         textTransform: 'none',
         fontWeight: 600,
-        letterSpacing: '0.01em',
+        letterSpacing: '0.005em',
       },
     },
     components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          body: {
+            backgroundColor: tokens.backgroundDefault,
+            WebkitTapHighlightColor: 'transparent',
+            overscrollBehaviorY: 'none',
+            WebkitFontSmoothing: 'antialiased',
+          },
+          '.tabular-nums': {
+            fontVariantNumeric: 'tabular-nums',
+          },
+        },
+      },
       MuiIconButton: {
         styleOverrides: {
           root: {
-            minWidth: 44,
-            minHeight: 44,
+            minWidth: 42,
+            minHeight: 42,
             '&:focus-visible': {
               outline: `2px solid ${tokens.primaryMain}`,
               outlineOffset: 2,
             },
           },
           sizeSmall: {
-            minWidth: 40,
-            minHeight: 40,
+            minWidth: 38,
+            minHeight: 38,
           },
         },
       },
       MuiTab: {
         styleOverrides: {
           root: {
-            minHeight: 48,
+            minHeight: 46,
             minWidth: 64,
             '&:focus-visible': {
               outline: `2px solid ${tokens.primaryMain}`,
@@ -443,34 +571,74 @@ export const getAppTheme = (
       MuiChip: {
         styleOverrides: {
           root: {
-            borderRadius: 10,
+            borderRadius: 999,
             fontWeight: 600,
           },
           clickable: {
-            minHeight: 36,
+            minHeight: 34,
           },
         },
       },
       MuiOutlinedInput: {
         styleOverrides: {
           root: {
-            borderRadius: 14,
+            borderRadius: 16,
+            backgroundColor: isLight
+              ? 'rgba(255, 255, 255, 0.56)'
+              : 'rgba(255, 255, 255, 0.05)',
+            transition: 'background-color 0.16s ease, box-shadow 0.16s ease',
+            '& .MuiOutlinedInput-notchedOutline': {
+              borderColor: isLight
+                ? 'rgba(15, 23, 42, 0.12)'
+                : 'rgba(255, 255, 255, 0.14)',
+            },
+            '&:hover .MuiOutlinedInput-notchedOutline': {
+              borderColor: isLight
+                ? 'rgba(15, 23, 42, 0.24)'
+                : 'rgba(255, 255, 255, 0.26)',
+            },
+            '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+              borderWidth: 1.5,
+              borderColor: tokens.primaryMain,
+            },
           },
         },
       },
       MuiDialog: {
         styleOverrides: {
           paper: {
-            borderRadius: 24,
+            borderRadius: 26,
+            background: glass.elevatedBg,
+            backdropFilter: 'blur(28px) saturate(175%)',
+            WebkitBackdropFilter: 'blur(28px) saturate(175%)',
+            border: glass.border,
+            boxShadow: isLight
+              ? '0 24px 60px rgba(15, 23, 42, 0.16)'
+              : '0 24px 60px rgba(0, 0, 0, 0.65)',
           },
         },
       },
-      MuiCssBaseline: {
+      MuiDrawer: {
         styleOverrides: {
-          body: {
-            backgroundColor: tokens.backgroundDefault,
-            WebkitTapHighlightColor: 'transparent',
-            overscrollBehaviorY: 'none',
+          paper: {
+            background: glass.elevatedBg,
+            backdropFilter: 'blur(28px) saturate(175%)',
+            WebkitBackdropFilter: 'blur(28px) saturate(175%)',
+            borderTop: glass.border,
+          },
+        },
+      },
+      MuiMenu: {
+        styleOverrides: {
+          paper: {
+            borderRadius: 18,
+            background: glass.elevatedBg,
+            backdropFilter: 'blur(24px) saturate(170%)',
+            WebkitBackdropFilter: 'blur(24px) saturate(170%)',
+            border: glass.border,
+            boxShadow: isLight
+              ? '0 16px 40px rgba(15, 23, 42, 0.14)'
+              : '0 16px 40px rgba(0, 0, 0, 0.58)',
           },
         },
       },
@@ -480,10 +648,13 @@ export const getAppTheme = (
         },
         styleOverrides: {
           root: {
-            borderRadius: 20,
-            backgroundColor: tokens.surfaceContainer,
-            border: `1px solid ${tokens.cardBorder}`,
-            transition: 'transform 0.18s ease, background-color 0.2s ease',
+            borderRadius: 24,
+            background: glass.cardBg,
+            backdropFilter: glass.backdrop,
+            WebkitBackdropFilter: glass.backdrop,
+            border: glass.border,
+            boxShadow: glass.shadow,
+            transition: 'transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease',
           },
         },
       },
@@ -503,24 +674,42 @@ export const getAppTheme = (
             borderRadius: 999,
             paddingInline: 20,
             paddingBlock: 10,
+            whiteSpace: 'nowrap',
           },
           containedPrimary: {
-            boxShadow: 'none',
+            boxShadow: isLight
+              ? `0 6px 18px ${alpha(tokens.primaryMain, 0.26)}`
+              : `0 6px 20px ${alpha(tokens.primaryMain, 0.22)}`,
             '&:hover': {
-              boxShadow: 'none',
+              boxShadow: isLight
+                ? `0 8px 22px ${alpha(tokens.primaryMain, 0.34)}`
+                : `0 8px 24px ${alpha(tokens.primaryMain, 0.3)}`,
             },
+          },
+          outlined: {
+            borderColor: isLight
+              ? 'rgba(15, 23, 42, 0.14)'
+              : 'rgba(255, 255, 255, 0.18)',
+            backgroundColor: isLight
+              ? 'rgba(255, 255, 255, 0.45)'
+              : 'rgba(255, 255, 255, 0.04)',
           },
         },
       },
       MuiFab: {
         styleOverrides: {
           root: {
-            borderRadius: 18,
-            backgroundColor: tokens.primaryContainer,
-            color: tokens.onPrimaryContainer,
-            boxShadow: tokens.fabShadow,
+            borderRadius: 999,
+            background: glass.fabBg,
+            color: tokens.primaryMain,
+            backdropFilter: 'blur(26px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(26px) saturate(180%)',
+            border: glass.fabBorder,
+            boxShadow: glass.fabShadow,
             '&:hover': {
-              backgroundColor: alpha(tokens.primaryContainer, 0.88),
+              background: isLight
+                ? 'rgba(255, 255, 255, 0.92)'
+                : 'rgba(54, 70, 84, 0.85)',
             },
           },
         },
@@ -528,7 +717,7 @@ export const getAppTheme = (
       MuiBottomNavigation: {
         styleOverrides: {
           root: {
-            height: 54,
+            height: 58,
             backgroundColor: 'transparent',
           },
         },
@@ -538,20 +727,22 @@ export const getAppTheme = (
           root: {
             color: tokens.textSecondary,
             minWidth: 0,
-            padding: '4px 2px',
-            margin: '4px 2px',
+            padding: '5px 4px',
+            margin: '4px 3px',
             borderRadius: 999,
             transition: 'background-color 0.18s ease, color 0.18s ease, transform 0.15s ease',
             '&.Mui-selected': {
-              color: tokens.onPrimaryContainer,
-              backgroundColor: alpha(tokens.primaryContainer, isLight ? 0.88 : 0.78),
+              color: tokens.primaryMain,
+              backgroundColor: isLight
+                ? alpha(tokens.primaryMain, 0.11)
+                : alpha(tokens.primaryMain, 0.16),
               '& .MuiSvgIcon-root': {
-                color: tokens.onPrimaryContainer,
-                transform: 'scale(1.05)',
+                color: tokens.primaryMain,
+                transform: 'scale(1.06)',
               },
             },
             '&:active': {
-              transform: 'scale(0.96)',
+              transform: 'scale(0.95)',
             },
             '& .MuiSvgIcon-root': {
               fontSize: 20,
@@ -559,12 +750,12 @@ export const getAppTheme = (
             },
           },
           label: {
-            fontSize: '0.65rem',
+            fontSize: '0.67rem',
             fontWeight: 600,
-            marginTop: 1,
+            marginTop: 2,
             lineHeight: 1.1,
             '&.Mui-selected': {
-              fontSize: '0.67rem',
+              fontSize: '0.69rem',
               fontWeight: 700,
             },
           },

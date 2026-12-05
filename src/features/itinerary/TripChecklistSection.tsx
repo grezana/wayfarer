@@ -168,8 +168,7 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
           sx={{
             borderStyle: 'dashed',
             borderWidth: 1.5,
-            borderColor: 'divider',
-            bgcolor: alpha(theme.palette.primary.main, 0.03),
+            borderColor: alpha(theme.palette.primary.main, 0.28),
           }}
         >
           <CardContent sx={{ p: 3, textAlign: 'center' }}>

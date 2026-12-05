@@ -26,17 +26,13 @@ import {
 import DownloadIcon from '@mui/icons-material/Download';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import TableChartIcon from '@mui/icons-material/TableChart';
-import StorageIcon from '@mui/icons-material/Storage';
+import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import PaletteOutlinedIcon from '@mui/icons-material/PaletteOutlined';
-import LightModeIcon from '@mui/icons-material/LightMode';
-import DarkModeIcon from '@mui/icons-material/DarkMode';
-import SettingsBrightnessIcon from '@mui/icons-material/SettingsBrightness';
 import CheckIcon from '@mui/icons-material/Check';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import CloudDoneOutlinedIcon from '@mui/icons-material/CloudDoneOutlined';
+import CloudOutlinedIcon from '@mui/icons-material/CloudOutlined';
 import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
-import GoogleIcon from '@mui/icons-material/Google';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, useTrips } from '../../db';
@@ -57,6 +53,7 @@ import {
 
 export const SettingsPage: React.FC = () => {
   const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
   const {
     themeMode,
     setThemeMode,
@@ -203,7 +200,7 @@ export const SettingsPage: React.FC = () => {
   return (
     <Stack spacing={2}>
       {errorMessage && (
-        <Alert severity="error" onClose={() => setErrorMessage(null)} sx={{ borderRadius: '14px' }}>
+        <Alert severity="error" onClose={() => setErrorMessage(null)} sx={{ borderRadius: '18px' }}>
           {errorMessage}
         </Alert>
       )}
@@ -216,294 +213,23 @@ export const SettingsPage: React.FC = () => {
           alignItems: 'start',
         }}
       >
+        {/* Left Column (Appears first on mobile to match ColorOS 17 Settings order) */}
         <Stack spacing={2}>
-          <Card>
-            <CardContent sx={{ p: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.25 }}>
-                <PaletteOutlinedIcon color="primary" fontSize="small" />
-                <Typography variant="subtitle1" fontWeight={700}>
-                  Appearance &amp; Material You
-                </Typography>
-              </Box>
-
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                fontWeight={700}
-                sx={{ display: 'block', mb: 0.75, fontSize: '0.68rem' }}
-              >
-                COLOR MODE
-              </Typography>
-
-              <ToggleButtonGroup
-                value={themeMode}
-                exclusive
-                fullWidth
-                onChange={(_, next: ThemeModePreference | null) => {
-                  if (next) setThemeMode(next);
-                }}
-                aria-label="Color mode"
-                sx={{
-                  bgcolor: 'background.default',
-                  p: 0.35,
-                  borderRadius: 999,
-                  border: 1,
-                  borderColor: 'divider',
-                  '& .MuiToggleButton-root': {
-                    border: 'none',
-                    borderRadius: '999px !important',
-                    py: 0.55,
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    fontSize: '0.78rem',
-                    gap: 0.5,
-                    '&.Mui-selected': {
-                      bgcolor: 'primary.main',
-                      color: 'primary.contrastText',
-                      '&:hover': {
-                        bgcolor: 'primary.main',
-                      },
-                    },
-                  },
-                }}
-              >
-                <ToggleButton value="system" aria-label="Auto by system">
-                  <SettingsBrightnessIcon sx={{ fontSize: 16 }} />
-                  Auto
-                </ToggleButton>
-                <ToggleButton value="light" aria-label="Light mode">
-                  <LightModeIcon sx={{ fontSize: 16 }} />
-                  Light
-                </ToggleButton>
-                <ToggleButton value="dark" aria-label="Dark mode">
-                  <DarkModeIcon sx={{ fontSize: 16 }} />
-                  Dark
-                </ToggleButton>
-              </ToggleButtonGroup>
-
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.6, mb: 1.5, fontSize: '0.7rem' }}>
-                {themeMode === 'system'
-                  ? `Following device (${resolvedMode === 'dark' ? 'Dark' : 'Light'})`
-                  : `${resolvedMode === 'dark' ? 'Dark' : 'Light'} mode active`}
-              </Typography>
-
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                fontWeight={700}
-                sx={{ display: 'block', mb: 0.85, fontSize: '0.68rem' }}
-              >
-                MATERIAL YOU PALETTE
-              </Typography>
-
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gap: 0.85,
-                  mb: 1.75,
-                }}
-              >
-                {MATERIAL_YOU_THEMES.map((preset) => {
-                  const selected = materialThemeId === preset.id;
-                  const modeTokens = resolvedMode === 'dark' ? preset.dark : preset.light;
-                  return (
-                    <Box
-                      key={preset.id}
-                      component="button"
-                      type="button"
-                      onClick={() => setMaterialThemeId(preset.id)}
-                      aria-pressed={selected}
-                      sx={{
-                        appearance: 'none',
-                        font: 'inherit',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 0.55,
-                        p: 0.85,
-                        borderRadius: '12px',
-                        bgcolor: selected
-                          ? alpha(theme.palette.primary.main, 0.12)
-                          : 'background.default',
-                        border: '1.5px solid',
-                        borderColor: selected ? 'primary.main' : 'divider',
-                        transition: 'transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease',
-                        '&:active': { transform: 'scale(0.97)' },
-                        '&:focus-visible': {
-                          outline: `2px solid ${theme.palette.primary.main}`,
-                          outlineOffset: 2,
-                        },
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          position: 'relative',
-                          width: 32,
-                          height: 32,
-                          borderRadius: '50%',
-                          overflow: 'hidden',
-                          border: `1.5px solid ${
-                            selected ? modeTokens.primaryMain : 'rgba(128,128,128,0.2)'
-                          }`,
-                          boxShadow: selected
-                            ? `0 0 0 2px ${alpha(modeTokens.primaryMain, 0.25)}`
-                            : 'none',
-                          display: 'grid',
-                          gridTemplateColumns: '1fr 1fr',
-                        }}
-                      >
-                        <Box sx={{ bgcolor: modeTokens.primaryMain, height: '100%' }} />
-                        <Box
-                          sx={{
-                            display: 'grid',
-                            gridTemplateRows: '1fr 1fr',
-                            height: '100%',
-                          }}
-                        >
-                          <Box sx={{ bgcolor: modeTokens.primaryContainer }} />
-                          <Box sx={{ bgcolor: modeTokens.secondaryContainer }} />
-                        </Box>
-
-                        {selected && (
-                          <Box
-                            sx={{
-                              position: 'absolute',
-                              inset: 0,
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              bgcolor: alpha('#000000', 0.28),
-                              color: '#FFFFFF',
-                            }}
-                          >
-                            <CheckIcon sx={{ fontSize: 15 }} />
-                          </Box>
-                        )}
-                      </Box>
-
-                      <Typography
-                        variant="caption"
-                        fontWeight={selected ? 700 : 600}
-                        color={selected ? 'primary.main' : 'text.primary'}
-                        noWrap
-                        sx={{ maxWidth: '100%', fontSize: '0.7rem' }}
-                      >
-                        {preset.name}
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Box>
-
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                fontWeight={700}
-                sx={{ display: 'block', mb: 0.85, fontSize: '0.68rem' }}
-              >
-                FONT STYLE
-              </Typography>
-
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: {
-                    xs: 'repeat(2, minmax(0, 1fr))',
-                    sm: 'repeat(3, minmax(0, 1fr))',
-                  },
-                  gap: 0.85,
-                }}
-              >
-                {FONT_STYLES.map((font) => {
-                  const selected = fontStyleId === font.id;
-                  return (
-                    <Box
-                      key={font.id}
-                      component="button"
-                      type="button"
-                      onClick={() => setFontStyleId(font.id)}
-                      aria-pressed={selected}
-                      sx={{
-                        appearance: 'none',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        p: 0.9,
-                        borderRadius: '12px',
-                        bgcolor: selected
-                          ? alpha(theme.palette.primary.main, 0.12)
-                          : 'background.default',
-                        border: '1.5px solid',
-                        borderColor: selected ? 'primary.main' : 'divider',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 0.2,
-                        minWidth: 0,
-                        transition: 'transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease',
-                        '&:active': { transform: 'scale(0.97)' },
-                        '&:focus-visible': {
-                          outline: `2px solid ${theme.palette.primary.main}`,
-                          outlineOffset: 2,
-                        },
-                      }}
-                    >
-                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                        <Typography
-                          sx={{
-                            fontFamily: font.headingFamily,
-                            fontSize: '1.1rem',
-                            fontWeight: 700,
-                            lineHeight: 1.1,
-                            color: selected ? 'primary.main' : 'text.primary',
-                          }}
-                        >
-                          Aa
-                        </Typography>
-                        {selected && (
-                          <CheckIcon sx={{ fontSize: 14, color: 'primary.main' }} />
-                        )}
-                      </Box>
-                      <Typography
-                        variant="caption"
-                        fontWeight={700}
-                        color={selected ? 'primary.main' : 'text.primary'}
-                        noWrap
-                        sx={{ fontSize: '0.72rem' }}
-                      >
-                        {font.name}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        noWrap
-                        sx={{ fontSize: '0.64rem', fontFamily: font.bodyFamily }}
-                      >
-                        {font.subtitle}
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Box>
-            </CardContent>
-          </Card>
-        </Stack>
-
-        <Stack spacing={2}>
-          <Card>
-            <CardContent sx={{ p: 2.5 }}>
+          {/* Account & Cloud Sync Fluid Glass Card */}
+          <Card sx={{ borderRadius: '26px' }}>
+            <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
               <Box
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   gap: 1,
-                  mb: 1.5,
+                  mb: 1.25,
                 }}
               >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <CloudDoneOutlinedIcon color="primary" />
-                  <Typography variant="subtitle1" fontWeight={700}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.15 }}>
+                  <CloudOutlinedIcon color="primary" />
+                  <Typography variant="subtitle1" fontWeight={700} sx={{ fontSize: '1.05rem' }}>
                     Account &amp; Cloud Sync
                   </Typography>
                 </Box>
@@ -551,6 +277,7 @@ export const SettingsPage: React.FC = () => {
                       }
                       onClick={handleMigrateLocal}
                       disabled={syncing}
+                      sx={{ py: 1.3 }}
                     >
                       Upload {unmigratedLocalCount} Local{' '}
                       {unmigratedLocalCount === 1 ? 'Trip' : 'Trips'} to Cloud
@@ -563,27 +290,30 @@ export const SettingsPage: React.FC = () => {
                     fullWidth
                     startIcon={<LogoutIcon />}
                     onClick={signOutUser}
+                    sx={{ py: 1.15 }}
                   >
                     Sign out
                   </Button>
                 </Stack>
               ) : (
                 <>
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                    Currently saving on this device only. Sign in with Google to sync your trips, itineraries, checklists, and budgets across all your devices.
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2, lineHeight: 1.5 }}>
+                    Currently saving on this device only. Sign in with Google to sync your trips, itineraries, checklists, and budgets across devices.
                   </Typography>
                   <Button
                     variant="contained"
                     fullWidth
-                    startIcon={
-                      signingIn ? (
-                        <CircularProgress size={16} color="inherit" />
-                      ) : (
-                        <GoogleIcon />
-                      )
-                    }
                     onClick={signInWithGoogle}
                     disabled={signingIn}
+                    startIcon={
+                      signingIn ? <CircularProgress size={16} color="inherit" /> : undefined
+                    }
+                    sx={{
+                      py: 1.35,
+                      borderRadius: 999,
+                      fontWeight: 700,
+                      fontSize: '0.95rem',
+                    }}
                   >
                     Sign in with Google
                   </Button>
@@ -592,16 +322,260 @@ export const SettingsPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
-                <StorageIcon color="primary" />
-                <Typography variant="subtitle1" fontWeight={700}>
+          {/* Appearance & Material You Fluid Glass Card */}
+          <Card sx={{ borderRadius: '26px' }}>
+            <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.15, mb: 1.75 }}>
+                <PaletteOutlinedIcon color="primary" fontSize="small" />
+                <Typography variant="subtitle1" fontWeight={700} sx={{ fontSize: '1.05rem' }}>
+                  Appearance &amp; Material You
+                </Typography>
+              </Box>
+
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                fontWeight={700}
+                sx={{ display: 'block', mb: 0.9, fontSize: '0.68rem', letterSpacing: '0.07em' }}
+              >
+                COLOR MODE
+              </Typography>
+
+              <ToggleButtonGroup
+                value={themeMode}
+                exclusive
+                fullWidth
+                onChange={(_, next: ThemeModePreference | null) => {
+                  if (next) setThemeMode(next);
+                }}
+                aria-label="Color mode"
+                sx={{
+                  bgcolor: theme.glass.pillTrackBg,
+                  p: 0.5,
+                  borderRadius: 999,
+                  border: theme.glass.subtleBorder,
+                  '& .MuiToggleButton-root': {
+                    border: 'none',
+                    borderRadius: '999px !important',
+                    py: 0.8,
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    fontSize: '0.84rem',
+                    color: 'text.primary',
+                    '&.Mui-selected': {
+                      bgcolor: theme.glass.pillActiveBg,
+                      color: theme.glass.pillActiveColor,
+                      fontWeight: 700,
+                      boxShadow: isLight
+                        ? 'inset 0 1px 0 rgba(255, 255, 255, 0.7)'
+                        : 'inset 0 1px 0 rgba(255, 255, 255, 0.14)',
+                      '&:hover': {
+                        bgcolor: theme.glass.pillActiveBg,
+                      },
+                    },
+                  },
+                }}
+              >
+                <ToggleButton value="system" aria-label="Auto by system">
+                  Auto
+                </ToggleButton>
+                <ToggleButton value="light" aria-label="Light mode">
+                  Light
+                </ToggleButton>
+                <ToggleButton value="dark" aria-label="Dark mode">
+                  Dark
+                </ToggleButton>
+              </ToggleButtonGroup>
+
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                fontWeight={700}
+                sx={{ display: 'block', mt: 2, mb: 1, fontSize: '0.68rem', letterSpacing: '0.07em' }}
+              >
+                MATERIAL YOU PALETTE
+              </Typography>
+
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                  gap: 1,
+                  mb: 2,
+                }}
+              >
+                {MATERIAL_YOU_THEMES.map((preset) => {
+                  const selected = materialThemeId === preset.id;
+                  const modeTokens = resolvedMode === 'dark' ? preset.dark : preset.light;
+                  return (
+                    <Box
+                      key={preset.id}
+                      component="button"
+                      type="button"
+                      onClick={() => setMaterialThemeId(preset.id)}
+                      aria-pressed={selected}
+                      sx={{
+                        appearance: 'none',
+                        font: 'inherit',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 0.8,
+                        px: 0.75,
+                        py: 1.25,
+                        borderRadius: '18px',
+                        bgcolor: selected
+                          ? alpha(theme.palette.primary.main, isLight ? 0.08 : 0.14)
+                          : theme.glass.wellBg,
+                        border: '1.5px solid',
+                        borderColor: selected ? 'primary.main' : 'transparent',
+                        boxShadow: selected
+                          ? `0 0 0 1px ${alpha(theme.palette.primary.main, 0.18)}`
+                          : 'none',
+                        transition: 'transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease',
+                        '&:active': { transform: 'scale(0.97)' },
+                        '&:focus-visible': {
+                          outline: `2px solid ${theme.palette.primary.main}`,
+                          outlineOffset: 2,
+                        },
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: '50%',
+                          overflow: 'hidden',
+                          display: 'grid',
+                          gridTemplateColumns: '1fr 1fr',
+                          boxShadow: isLight
+                            ? '0 2px 8px rgba(15, 23, 42, 0.12)'
+                            : '0 2px 10px rgba(0, 0, 0, 0.4)',
+                        }}
+                      >
+                        <Box sx={{ bgcolor: modeTokens.primaryContrastText === '#FFFFFF' ? modeTokens.primaryAccentHover : modeTokens.primaryContainer, height: '100%' }} />
+                        <Box sx={{ bgcolor: modeTokens.primaryMain, height: '100%' }} />
+                      </Box>
+
+                      <Typography
+                        variant="caption"
+                        fontWeight={selected ? 700 : 600}
+                        color={selected ? 'primary.main' : 'text.primary'}
+                        noWrap
+                        sx={{ maxWidth: '100%', fontSize: '0.73rem' }}
+                      >
+                        {preset.name}
+                      </Typography>
+                    </Box>
+                  );
+                })}
+              </Box>
+
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                fontWeight={700}
+                sx={{ display: 'block', mb: 0.9, fontSize: '0.68rem', letterSpacing: '0.07em' }}
+              >
+                FONT STYLE
+              </Typography>
+
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: 'repeat(2, minmax(0, 1fr))',
+                    sm: 'repeat(3, minmax(0, 1fr))',
+                  },
+                  gap: 0.85,
+                }}
+              >
+                {FONT_STYLES.map((font) => {
+                  const selected = fontStyleId === font.id;
+                  return (
+                    <Box
+                      key={font.id}
+                      component="button"
+                      type="button"
+                      onClick={() => setFontStyleId(font.id)}
+                      aria-pressed={selected}
+                      sx={{
+                        appearance: 'none',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        p: 1,
+                        borderRadius: '14px',
+                        bgcolor: selected
+                          ? alpha(theme.palette.primary.main, isLight ? 0.08 : 0.14)
+                          : theme.glass.wellBg,
+                        border: '1.5px solid',
+                        borderColor: selected ? 'primary.main' : 'transparent',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 0.2,
+                        minWidth: 0,
+                        transition: 'transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease',
+                        '&:active': { transform: 'scale(0.97)' },
+                        '&:focus-visible': {
+                          outline: `2px solid ${theme.palette.primary.main}`,
+                          outlineOffset: 2,
+                        },
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                        <Typography
+                          sx={{
+                            fontFamily: font.headingFamily,
+                            fontSize: '1.08rem',
+                            fontWeight: 700,
+                            lineHeight: 1.1,
+                            color: selected ? 'primary.main' : 'text.primary',
+                          }}
+                        >
+                          Aa
+                        </Typography>
+                        {selected && (
+                          <CheckIcon sx={{ fontSize: 14, color: 'primary.main' }} />
+                        )}
+                      </Box>
+                      <Typography
+                        variant="caption"
+                        fontWeight={700}
+                        color={selected ? 'primary.main' : 'text.primary'}
+                        noWrap
+                        sx={{ fontSize: '0.72rem' }}
+                      >
+                        {font.name}
+                      </Typography>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        noWrap
+                        sx={{ fontSize: '0.64rem', fontFamily: font.bodyFamily }}
+                      >
+                        {font.subtitle}
+                      </Typography>
+                    </Box>
+                  );
+                })}
+              </Box>
+            </CardContent>
+          </Card>
+        </Stack>
+
+        {/* Right Column */}
+        <Stack spacing={2}>
+          <Card sx={{ borderRadius: '26px' }}>
+            <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.15, mb: 1.25 }}>
+                <StorageOutlinedIcon color="primary" />
+                <Typography variant="subtitle1" fontWeight={700} sx={{ fontSize: '1.05rem' }}>
                   {user ? 'Cloud Sync Storage' : 'Offline Local Storage'}
                 </Typography>
               </Box>
 
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2, lineHeight: 1.5 }}>
                 {user
                   ? 'Your trips, itineraries, checklists, and expenses sync live to your Google account in Cloud Firestore.'
                   : 'All trips, itineraries, maps, and expenses are stored locally on this device in IndexedDB.'}
@@ -628,11 +602,16 @@ export const SettingsPage: React.FC = () => {
                     key={stat.label}
                     sx={{
                       p: 1.5,
-                      borderRadius: '14px',
-                      bgcolor: 'background.default',
+                      borderRadius: '16px',
+                      bgcolor: theme.glass.wellBg,
+                      border: theme.glass.subtleBorder,
                     }}
                   >
-                    <Typography variant="h6" fontWeight={700}>
+                    <Typography
+                      variant="h6"
+                      fontWeight={800}
+                      sx={{ fontVariantNumeric: 'tabular-nums' }}
+                    >
                       {stat.value}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
@@ -655,12 +634,12 @@ export const SettingsPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent sx={{ p: 2.5 }}>
-              <Typography variant="subtitle1" fontWeight={700} gutterBottom>
+          <Card sx={{ borderRadius: '26px' }}>
+            <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
+              <Typography variant="subtitle1" fontWeight={700} gutterBottom sx={{ fontSize: '1.05rem' }}>
                 JSON Full Backup
               </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2, lineHeight: 1.5 }}>
                 Download a complete snapshot of your trips, places, notes, documents, checklists, and expenses, or restore from a previous backup.
               </Typography>
 
@@ -694,15 +673,15 @@ export const SettingsPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
+          <Card sx={{ borderRadius: '26px' }}>
+            <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75 }}>
                 <TableChartIcon color="primary" fontSize="small" />
-                <Typography variant="subtitle1" fontWeight={700}>
+                <Typography variant="subtitle1" fontWeight={700} sx={{ fontSize: '1.05rem' }}>
                   CSV Expense Export
                 </Typography>
               </Box>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 2, lineHeight: 1.5 }}>
                 Export expenses with original and converted currencies for Excel or Google Sheets.
               </Typography>
 
@@ -743,7 +722,7 @@ export const SettingsPage: React.FC = () => {
         onClose={() => setPendingFile(null)}
         fullWidth
         maxWidth="xs"
-        PaperProps={{ sx: { borderRadius: '24px', bgcolor: 'background.default' } }}
+        PaperProps={{ sx: { borderRadius: '26px' } }}
       >
         <DialogTitle sx={{ fontWeight: 700 }}>Restore JSON Backup</DialogTitle>
         <DialogContent>
@@ -777,7 +756,7 @@ export const SettingsPage: React.FC = () => {
         autoHideDuration={3500}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: { xs: 'calc(80px + env(safe-area-inset-bottom))', md: 28 } }}
+        sx={{ bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 } }}
       />
     </Stack>
   );

@@ -57,16 +57,17 @@ export const TransitCard: React.FC<TransitCardProps> = ({
   );
 
   return (
-    <Card sx={{ borderRadius: '20px', border: `1px solid ${theme.palette.divider}` }}>
-      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+    <Card sx={{ borderRadius: '24px' }}>
+      <CardContent sx={{ p: 2.25, '&:last-child': { pb: 2.25 } }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, minWidth: 0, flex: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.35, minWidth: 0, flex: 1 }}>
             <Box
               sx={{
-                width: 40,
-                height: 40,
-                borderRadius: '12px',
-                bgcolor: alpha('#006493', 0.15),
+                width: 42,
+                height: 42,
+                borderRadius: '14px',
+                bgcolor: alpha('#0077B6', theme.palette.mode === 'light' ? 0.12 : 0.2),
+                border: `1px solid ${alpha('#0077B6', 0.24)}`,
                 color: theme.palette.mode === 'dark' ? '#7CCBFF' : '#006493',
                 display: 'flex',
                 alignItems: 'center',
@@ -82,12 +83,14 @@ export const TransitCard: React.FC<TransitCardProps> = ({
                 {mode && (
                   <Chip
                     size="small"
+                    variant="outlined"
                     label={mode}
                     sx={{
-                      height: 22,
-                      fontSize: '0.7rem',
+                      height: 24,
+                      fontSize: '0.72rem',
                       fontWeight: 600,
-                      bgcolor: alpha('#006493', 0.14),
+                      borderColor: alpha('#0077B6', 0.45),
+                      bgcolor: alpha('#0077B6', 0.1),
                       color: theme.palette.mode === 'dark' ? '#9FD9FF' : '#006493',
                     }}
                   />
@@ -98,7 +101,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
                     icon={<AccessTimeIcon sx={{ fontSize: 13 }} />}
                     label={formatTime12h(place.time)}
                     variant="outlined"
-                    sx={{ height: 22, fontSize: '0.7rem', fontWeight: 600 }}
+                    sx={{ height: 24, fontSize: '0.72rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
                   />
                 )}
                 <ExpenseBadge expense={linkedExpense} />

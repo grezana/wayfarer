@@ -15,17 +15,15 @@ import {
   Tabs,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
   alpha,
   useTheme,
 } from '@mui/material';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded';
 import AddIcon from '@mui/icons-material/Add';
-import MapIcon from '@mui/icons-material/Map';
+import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import ExploreIcon from '@mui/icons-material/Explore';
-import FormatListNumberedIcon from '@mui/icons-material/FormatListNumbered';
-import ChecklistIcon from '@mui/icons-material/Checklist';
-import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import {
   useChecklist,
   useExpenses,
@@ -62,6 +60,7 @@ export const TripDetailPage: React.FC = () => {
   const numericTripId = tripId ? Number(tripId) : undefined;
   const navigate = useNavigate();
   const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
 
   const { trip, isLoading: tripLoading } = useTrip(numericTripId);
   const { updateTrip } = useTrips();
@@ -287,50 +286,81 @@ export const TripDetailPage: React.FC = () => {
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-      <Card sx={{ overflow: 'hidden' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, flex: 1 }}>
+      {/* Hero Trip Header Card */}
+      <Card sx={{ overflow: 'hidden', borderRadius: '26px' }}>
         <Box
           sx={{
             background: resolveCoverStyle(trip.cover),
-            p: 2.25,
+            p: { xs: 2, sm: 2.5 },
             color: '#FFFFFF',
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.75 }}>
             <IconButton
               size="small"
               onClick={() => navigate('/trips')}
               aria-label="Back to trips"
               sx={{
-                bgcolor: alpha('#000000', 0.32),
+                width: 40,
+                height: 40,
+                minWidth: 40,
+                minHeight: 40,
+                borderRadius: '50%',
+                bgcolor: 'rgba(0, 0, 0, 0.30)',
                 color: '#FFFFFF',
-                '&:hover': { bgcolor: alpha('#000000', 0.5) },
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255, 255, 255, 0.18)',
+                '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.48)' },
               }}
             >
-              <ArrowBackIcon fontSize="small" />
+              <ArrowBackIosNewRoundedIcon sx={{ fontSize: 16 }} />
             </IconButton>
 
             <Button
               size="small"
-              startIcon={<MapIcon />}
+              startIcon={<MapOutlinedIcon sx={{ fontSize: 17 }} />}
               onClick={() => navigate(`/map?tripId=${trip.id}`)}
               sx={{
-                bgcolor: alpha('#000000', 0.35),
+                height: 38,
+                borderRadius: 999,
+                bgcolor: 'rgba(0, 0, 0, 0.30)',
                 color: '#FFFFFF',
-                backdropFilter: 'blur(8px)',
-                px: 1.75,
-                py: 0.5,
-                '&:hover': { bgcolor: alpha('#000000', 0.5) },
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                border: '1px solid rgba(255, 255, 255, 0.18)',
+                px: 1.85,
+                fontWeight: 600,
+                fontSize: '0.8rem',
+                '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.48)' },
               }}
             >
               View Map
             </Button>
           </Box>
 
-          <Typography variant="h5" fontWeight={700} sx={{ lineHeight: 1.2 }}>
+          <Typography
+            variant="h5"
+            fontWeight={800}
+            sx={{
+              lineHeight: 1.18,
+              fontSize: { xs: '1.4rem', sm: '1.65rem' },
+              letterSpacing: '-0.025em',
+              textShadow: '0 2px 8px rgba(0,0,0,0.25)',
+            }}
+          >
             {trip.name}
           </Typography>
-          <Typography variant="body2" sx={{ opacity: 0.9, mt: 0.5 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              opacity: 0.92,
+              mt: 0.45,
+              fontSize: '0.84rem',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
             {trip.destination} · {formatDateRange(trip.startDate, trip.endDate)}
           </Typography>
         </Box>
@@ -345,6 +375,7 @@ export const TripDetailPage: React.FC = () => {
         onSwitchSection={setSection}
       />
 
+      {/* Fluid Glass Section Segmented Pill */}
       <ToggleButtonGroup
         value={section}
         exclusive
@@ -352,142 +383,194 @@ export const TripDetailPage: React.FC = () => {
         onChange={(_, next: TripSection | null) => {
           if (next) setSection(next);
         }}
+        aria-label="Trip sections"
         sx={{
-          bgcolor: 'background.paper',
-          p: 0.5,
+          background: theme.glass.pillTrackBg,
+          backdropFilter: theme.glass.backdrop,
+          WebkitBackdropFilter: theme.glass.backdrop,
+          p: 0.55,
           borderRadius: 999,
-          border: 1,
-          borderColor: 'divider',
+          border: theme.glass.border,
+          boxShadow: theme.glass.shadow,
           '& .MuiToggleButton-root': {
             border: 'none',
             borderRadius: '999px !important',
-            py: 0.85,
+            py: 0.9,
+            px: 1,
             textTransform: 'none',
             fontWeight: 600,
-            fontSize: '0.82rem',
-            gap: 0.75,
+            fontSize: '0.84rem',
+            color: 'text.primary',
+            whiteSpace: 'nowrap',
+            transition: 'background-color 0.16s ease, color 0.16s ease',
             '&.Mui-selected': {
-              bgcolor: 'primary.main',
-              color: 'primary.contrastText',
+              bgcolor: theme.glass.pillActiveBg,
+              color: theme.glass.pillActiveColor,
+              fontWeight: 700,
+              boxShadow: isLight
+                ? 'inset 0 1px 0 rgba(255, 255, 255, 0.7)'
+                : 'inset 0 1px 0 rgba(255, 255, 255, 0.12)',
               '&:hover': {
-                bgcolor: 'primary.main',
+                bgcolor: theme.glass.pillActiveBg,
               },
             },
           },
         }}
       >
-        <ToggleButton value="itinerary">
-          <FormatListNumberedIcon fontSize="small" />
-          Itinerary
-        </ToggleButton>
-        <ToggleButton value="checklist">
-          <ChecklistIcon fontSize="small" />
-          Packing
-        </ToggleButton>
-        <ToggleButton value="notes">
-          <DescriptionOutlinedIcon fontSize="small" />
-          Notes & Docs
-        </ToggleButton>
+        <ToggleButton value="itinerary">Itinerary</ToggleButton>
+        <ToggleButton value="checklist">Packing</ToggleButton>
+        <ToggleButton value="notes">Notes &amp; Docs</ToggleButton>
       </ToggleButtonGroup>
 
       {section === 'itinerary' && (
         <>
-          <Card sx={{ overflow: 'hidden' }}>
-            <Tabs
-              value={activeDay}
-              onChange={(_, val: number) => setSelectedDay(val)}
-              variant="scrollable"
-              scrollButtons="auto"
-              allowScrollButtonsMobile
-              sx={{
-                px: 1,
-                bgcolor: 'background.paper',
-                '& .MuiTab-root': {
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  minHeight: 54,
-                  borderRadius: '12px',
-                  my: 0.5,
+          {/* Unboxed Horizontal Day Selector matching ColorOS 17 */}
+          <Tabs
+            value={activeDay}
+            onChange={(_, val: number) => setSelectedDay(val)}
+            variant="scrollable"
+            scrollButtons="auto"
+            allowScrollButtonsMobile
+            TabIndicatorProps={{ style: { display: 'none' } }}
+            sx={{
+              minHeight: 54,
+              '& .MuiTabs-scroller': {
+                overflowY: 'visible',
+              },
+              '& .MuiTabs-scrollButtons.Mui-disabled': {
+                opacity: 0.25,
+              },
+              '& .MuiTab-root': {
+                textTransform: 'none',
+                fontWeight: 600,
+                minHeight: 52,
+                minWidth: 82,
+                px: 1.5,
+                py: 0.75,
+                mr: 0.75,
+                borderRadius: '14px',
+                border: '1.5px solid transparent',
+                color: 'text.primary',
+                transition: 'all 0.16s ease',
+                '&.Mui-selected': {
+                  borderColor: 'primary.main',
+                  bgcolor: alpha(theme.palette.primary.main, isLight ? 0.08 : 0.14),
+                  color: 'primary.main',
                 },
-              }}
-            >
-              {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((dayNum) => {
-                const count = places.filter((p) => p.day === dayNum).length;
-                const isTabDropTarget = dropTargetTabDay === dayNum;
-                return (
-                  <Tab
-                    key={dayNum}
-                    value={dayNum}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setDropTargetTabDay(dayNum);
-                    }}
-                    onDragLeave={() => setDropTargetTabDay(null)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      handleDropOnDayTab(dayNum);
-                    }}
-                    sx={{
-                      bgcolor: isTabDropTarget
-                        ? alpha(theme.palette.primary.main, 0.16)
-                        : undefined,
-                    }}
-                    label={
-                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                          <span>Day {dayNum}</span>
-                          {count > 0 && (
-                            <Chip
-                              size="small"
-                              label={count}
-                              sx={{ height: 18, fontSize: '0.68rem', fontWeight: 700 }}
-                            />
-                          )}
-                        </Box>
+              },
+            }}
+          >
+            {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((dayNum) => {
+              const count = places.filter((p) => p.day === dayNum).length;
+              const isTabDropTarget = dropTargetTabDay === dayNum;
+              const isSelected = activeDay === dayNum;
+              return (
+                <Tab
+                  key={dayNum}
+                  value={dayNum}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDropTargetTabDay(dayNum);
+                  }}
+                  onDragLeave={() => setDropTargetTabDay(null)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    handleDropOnDayTab(dayNum);
+                  }}
+                  sx={{
+                    bgcolor: isTabDropTarget
+                      ? alpha(theme.palette.primary.main, 0.2)
+                      : undefined,
+                  }}
+                  label={
+                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ fontSize: '0.68rem' }}
+                          variant="body2"
+                          fontWeight={isSelected ? 700 : 600}
+                          color={isSelected ? 'primary.main' : 'text.primary'}
+                          sx={{ fontSize: '0.84rem', lineHeight: 1.2 }}
                         >
-                          {getDateForTripDay(trip.startDate, dayNum)}
+                          Day {dayNum}
                         </Typography>
+                        {count > 0 && (
+                          <Chip
+                            size="small"
+                            label={count}
+                            sx={{
+                              height: 17,
+                              minWidth: 17,
+                              fontSize: '0.65rem',
+                              fontWeight: 700,
+                              fontVariantNumeric: 'tabular-nums',
+                              bgcolor: isSelected
+                                ? alpha(theme.palette.primary.main, 0.18)
+                                : theme.glass.wellBg,
+                              color: isSelected ? 'primary.main' : 'text.secondary',
+                              '& .MuiChip-label': { px: 0.6 },
+                            }}
+                          />
+                        )}
                       </Box>
-                    }
-                  />
-                );
-              })}
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{
+                          fontSize: '0.68rem',
+                          mt: 0.25,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {getDateForTripDay(trip.startDate, dayNum)}
+                      </Typography>
+                    </Box>
+                  }
+                />
+              );
+            })}
 
-              <Tab
-                value={0}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDropTargetTabDay(0);
-                }}
-                onDragLeave={() => setDropTargetTabDay(null)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  handleDropOnDayTab(0);
-                }}
-                label={
-                  <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                    <span>Ideas</span>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem' }}>
-                      Unscheduled
-                    </Typography>
-                  </Box>
-                }
-              />
-            </Tabs>
-          </Card>
+            <Tab
+              value={0}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDropTargetTabDay(0);
+              }}
+              onDragLeave={() => setDropTargetTabDay(null)}
+              onDrop={(e) => {
+                e.preventDefault();
+                handleDropOnDayTab(0);
+              }}
+              label={
+                <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 }}>
+                  <Typography
+                    variant="body2"
+                    fontWeight={activeDay === 0 ? 700 : 600}
+                    color={activeDay === 0 ? 'primary.main' : 'text.primary'}
+                    sx={{ fontSize: '0.84rem', lineHeight: 1.2 }}
+                  >
+                    Ideas
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.68rem', mt: 0.25 }}>
+                    Unscheduled
+                  </Typography>
+                </Box>
+              }
+            />
+          </Tabs>
 
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 0.5 }}>
-            <Typography variant="subtitle2" color="text.secondary" fontWeight={700}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              fontWeight={700}
+              sx={{ letterSpacing: '0.07em', fontSize: '0.72rem' }}
+            >
               {activeDay === 0
                 ? 'SAVED IDEAS'
                 : `DAY ${activeDay} · ${getDateForTripDay(trip.startDate, activeDay).toUpperCase()}`}
             </Typography>
             {dayStops.length > 1 && (
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.72rem' }}>
                 Drag stops to reorder
               </Typography>
             )}
@@ -498,8 +581,7 @@ export const TripDetailPage: React.FC = () => {
               sx={{
                 borderStyle: 'dashed',
                 borderWidth: 1.5,
-                borderColor: 'divider',
-                bgcolor: alpha(theme.palette.primary.main, 0.03),
+                borderColor: alpha(theme.palette.primary.main, 0.28),
               }}
             >
               <CardContent
@@ -536,14 +618,14 @@ export const TripDetailPage: React.FC = () => {
               const hasStops = dayStops.length > 0;
 
               const logisticsBlock = hasLogistics ? (
-                <Stack spacing={2.5}>
+                <Stack spacing={2.25}>
                   {dayFlights.length > 0 && (
                     <Box>
                       <Typography
                         variant="caption"
                         color="text.secondary"
                         fontWeight={700}
-                        sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                        sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.07em', fontSize: '0.7rem' }}
                       >
                         FLIGHTS
                       </Typography>
@@ -586,7 +668,7 @@ export const TripDetailPage: React.FC = () => {
                         variant="caption"
                         color="text.secondary"
                         fontWeight={700}
-                        sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                        sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.07em', fontSize: '0.7rem' }}
                       >
                         LODGING
                       </Typography>
@@ -629,7 +711,7 @@ export const TripDetailPage: React.FC = () => {
                         variant="caption"
                         color="text.secondary"
                         fontWeight={700}
-                        sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                        sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.07em', fontSize: '0.7rem' }}
                       >
                         TRANSIT
                       </Typography>
@@ -675,7 +757,7 @@ export const TripDetailPage: React.FC = () => {
                       variant="caption"
                       color="text.secondary"
                       fontWeight={700}
-                      sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.06em' }}
+                      sx={{ display: 'block', px: 0.5, mb: 1, letterSpacing: '0.07em', fontSize: '0.7rem' }}
                     >
                       PLACES &amp; ACTIVITIES
                     </Typography>
@@ -741,7 +823,7 @@ export const TripDetailPage: React.FC = () => {
                       hasLogistics && hasStops
                         ? { xs: '1fr', md: '5fr 7fr' }
                         : '1fr',
-                    gap: 2.5,
+                    gap: 2.25,
                     alignItems: 'start',
                   }}
                 >
@@ -752,20 +834,27 @@ export const TripDetailPage: React.FC = () => {
             })()
           )}
 
-          <Fab
-            variant="extended"
-            aria-label="Add Place"
-            onClick={handleOpenAdd}
-            sx={{
-              position: 'fixed',
-              bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
-              right: { xs: 20, md: 32 },
-              zIndex: theme.zIndex.speedDial,
-            }}
-          >
-            <AddIcon sx={{ mr: 1 }} />
-            Add Place
-          </Fab>
+          <Tooltip title="Add Place" placement="left">
+            <Fab
+              aria-label="Add Place"
+              onClick={handleOpenAdd}
+              sx={{
+                position: 'fixed',
+                bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
+                right: { xs: 20, md: 32 },
+                zIndex: theme.zIndex.speedDial,
+                width: 56,
+                height: 56,
+                minHeight: 56,
+                borderRadius: '50%',
+                transition: 'transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease',
+                '&:hover': { transform: 'scale(1.06)' },
+                '&:active': { transform: 'scale(0.94)' },
+              }}
+            >
+              <AddIcon sx={{ fontSize: 26 }} />
+            </Fab>
+          </Tooltip>
         </>
       )}
 
@@ -804,7 +893,7 @@ export const TripDetailPage: React.FC = () => {
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 } }}
+        sx={{ bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 } }}
       />
     </Box>
   );

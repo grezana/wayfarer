@@ -112,9 +112,8 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
       disableSwipeToOpen
       PaperProps={{
         sx: {
-          borderTopLeftRadius: 24,
-          borderTopRightRadius: 24,
-          bgcolor: 'background.default',
+          borderTopLeftRadius: 26,
+          borderTopRightRadius: 26,
           maxWidth: 'sm',
           mx: 'auto',
           px: 2.5,

@@ -405,8 +405,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
       maxWidth="sm"
       PaperProps={{
         sx: {
-          borderRadius: isMobile ? 0 : '24px',
-          bgcolor: 'background.default',
+          borderRadius: isMobile ? 0 : '26px',
         },
       }}
     >
@@ -493,11 +492,10 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                       if (val) setFlightDirection(val);
                     }}
                     sx={{
-                      bgcolor: 'background.paper',
-                      p: 0.4,
+                      bgcolor: theme.glass.pillTrackBg,
+                      p: 0.45,
                       borderRadius: 999,
-                      border: 1,
-                      borderColor: 'divider',
+                      border: theme.glass.subtleBorder,
                       '& .MuiToggleButton-root': {
                         border: 'none',
                         borderRadius: '999px !important',
@@ -507,9 +505,10 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                         gap: 0.5,
                         py: 0.65,
                         '&.Mui-selected': {
-                          bgcolor: 'primary.main',
-                          color: 'primary.contrastText',
-                          '&:hover': { bgcolor: 'primary.main' },
+                          bgcolor: theme.glass.pillActiveBg,
+                          color: theme.glass.pillActiveColor,
+                          fontWeight: 700,
+                          '&:hover': { bgcolor: theme.glass.pillActiveBg },
                         },
                       },
                     }}

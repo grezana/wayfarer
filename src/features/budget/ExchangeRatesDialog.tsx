@@ -11,6 +11,7 @@ import {
   Stack,
   TextField,
   Typography,
+  useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import AddIcon from '@mui/icons-material/Add';
@@ -42,6 +43,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   onClose,
   onSaveRates,
 }) => {
+  const theme = useTheme();
   const [rows, setRows] = useState<RateRow[]>([]);
   const [newCurrency, setNewCurrency] = useState('');
   const [newRate, setNewRate] = useState('');
@@ -193,7 +195,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
       fullWidth
       maxWidth="sm"
       PaperProps={{
-        sx: { borderRadius: 3, bgcolor: 'background.default' },
+        sx: { borderRadius: '26px' },
       }}
     >
       <form onSubmit={handleSave}>
@@ -243,8 +245,9 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
               <Box
                 sx={{
                   p: 2,
-                  borderRadius: 2,
-                  bgcolor: 'background.paper',
+                  borderRadius: '16px',
+                  bgcolor: theme.glass.wellBg,
+                  border: theme.glass.subtleBorder,
                   textAlign: 'center',
                 }}
               >

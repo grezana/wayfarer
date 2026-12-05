@@ -71,6 +71,7 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
       onDrop={onDrop}
       onDragEnd={onDragEnd}
       sx={{
+        borderRadius: '24px',
         opacity: isDragging ? 0.45 : 1,
         borderColor: isDropTarget ? 'primary.main' : undefined,
         borderWidth: isDropTarget ? 2 : 1,
@@ -81,7 +82,7 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
         },
       }}
     >
-      <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
+      <CardContent sx={{ p: 2.25, '&:last-child': { pb: 2.25 } }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
           <Box
             sx={{

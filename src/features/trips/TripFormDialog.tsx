@@ -118,8 +118,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       maxWidth="sm"
       PaperProps={{
         sx: {
-          borderRadius: isMobile ? 0 : '24px',
-          bgcolor: 'background.default',
+          borderRadius: isMobile ? 0 : '26px',
         },
       }}
     >

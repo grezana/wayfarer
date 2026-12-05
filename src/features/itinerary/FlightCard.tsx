@@ -17,7 +17,6 @@ import {
   MenuItem,
   Stack,
   Typography,
-  alpha,
   useTheme,
 } from '@mui/material';
 import FlightIcon from '@mui/icons-material/Flight';
@@ -102,8 +101,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
     <>
       <Card
         sx={{
-          borderRadius: '20px',
-          border: `1px solid ${theme.palette.divider}`,
+          borderRadius: '24px',
         }}
       >
         <CardContent sx={{ p: 2.25, '&:last-child': { pb: 2.25 } }}>
@@ -155,7 +153,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                   height: 26,
                   fontSize: '0.72rem',
                   fontWeight: 600,
-                  bgcolor: 'background.default',
+                  fontVariantNumeric: 'tabular-nums',
+                  bgcolor: theme.glass.wellBg,
+                  border: theme.glass.subtleBorder,
                   color: 'text.secondary',
                 }}
               />
@@ -245,8 +245,11 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                 <Box
                   sx={{
                     position: 'relative',
-                    px: 0.6,
-                    bgcolor: 'background.paper',
+                    px: 0.75,
+                    py: 0.25,
+                    borderRadius: 999,
+                    bgcolor: theme.glass.wellBg,
+                    backdropFilter: 'blur(8px)',
                     display: 'flex',
                     alignItems: 'center',
                   }}
@@ -431,7 +434,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         fullWidth
         maxWidth="xs"
         PaperProps={{
-          sx: { borderRadius: '24px', bgcolor: 'background.default' },
+          sx: { borderRadius: '26px' },
         }}
       >
         <DialogTitle
@@ -479,8 +482,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
             <Box
               sx={{
                 p: 1.75,
-                borderRadius: '14px',
-                bgcolor: 'background.paper',
+                borderRadius: '16px',
+                bgcolor: theme.glass.wellBg,
+                border: theme.glass.subtleBorder,
                 display: 'grid',
                 gridTemplateColumns: '1fr auto 1fr',
                 alignItems: 'center',
@@ -545,9 +549,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                   key={item.label}
                   sx={{
                     p: 1.5,
-                    borderRadius: '14px',
-                    bgcolor: alpha(theme.palette.background.paper, 0.8),
-                    border: `1px solid ${theme.palette.divider}`,
+                    borderRadius: '16px',
+                    bgcolor: theme.glass.wellBg,
+                    border: theme.glass.subtleBorder,
                   }}
                 >
                   <Typography
@@ -569,8 +573,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
               <Box
                 sx={{
                   p: 1.5,
-                  borderRadius: '14px',
-                  bgcolor: 'background.paper',
+                  borderRadius: '16px',
+                  bgcolor: theme.glass.wellBg,
+                  border: theme.glass.subtleBorder,
                 }}
               >
                 <Typography
