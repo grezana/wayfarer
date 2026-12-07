@@ -26,6 +26,21 @@ const BudgetPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./features/expenses/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
+const SettingsAppearancePage = lazy(() =>
+  import('./features/expenses/SettingsAppearancePage').then((m) => ({
+    default: m.SettingsAppearancePage,
+  }))
+);
+const SettingsBackupPage = lazy(() =>
+  import('./features/expenses/SettingsBackupPage').then((m) => ({
+    default: m.SettingsBackupPage,
+  }))
+);
+const SettingsAboutPage = lazy(() =>
+  import('./features/expenses/SettingsAboutPage').then((m) => ({
+    default: m.SettingsAboutPage,
+  }))
+);
 
 const RouteFallback: React.FC = () => (
   <Box
@@ -38,7 +53,7 @@ const RouteFallback: React.FC = () => (
 );
 
 const ThemedAppContent: React.FC = () => {
-  const { resolvedMode, materialThemeId, fontStyleId } = useThemePreference();
+  const { resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex } = useThemePreference();
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   useEffect(() => {
@@ -48,8 +63,8 @@ const ThemedAppContent: React.FC = () => {
   }, []);
 
   const theme = useMemo(
-    () => getAppTheme(resolvedMode, materialThemeId, fontStyleId),
-    [resolvedMode, materialThemeId, fontStyleId]
+    () => getAppTheme(resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex),
+    [resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex]
   );
 
   return (
@@ -104,6 +119,9 @@ const ThemedAppContent: React.FC = () => {
                     <Route path="/map" element={<MapPage />} />
                     <Route path="/budget" element={<BudgetPage />} />
                     <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/settings/appearance" element={<SettingsAppearancePage />} />
+                    <Route path="/settings/backup" element={<SettingsBackupPage />} />
+                    <Route path="/settings/about" element={<SettingsAboutPage />} />
                   </Route>
                 </Routes>
               </Suspense>

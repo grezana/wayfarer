@@ -12,6 +12,7 @@ import {
   MenuItem,
   Typography,
   alpha,
+  useTheme,
 } from '@mui/material';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
@@ -19,9 +20,16 @@ import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import EditIcon from '@mui/icons-material/Edit';
 import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import type { Expense, Place } from '../../db';
+import CheckIcon from '@mui/icons-material/Check';
+import type { Expense, Place, PlaceStatus } from '../../db';
 import { ExpenseBadge } from './ExpenseBadge';
-import { getCategoryMeta, getDateForTripDay } from './placeCategories';
+import {
+  PLACE_STATUS_OPTIONS,
+  getCategoryMeta,
+  getDateForTripDay,
+  getPlaceStatusMeta,
+  supportsPlaceStatus,
+} from './placeCategories';
 
 interface ItineraryStopCardProps {
   place: Place;
@@ -36,6 +44,7 @@ interface ItineraryStopCardProps {
   onDrop: (e: React.DragEvent) => void;
   onDragEnd: () => void;
   onEdit: (place: Place) => void;
+  onChangeStatus: (place: Place, status: PlaceStatus) => void;
   onMoveToDay: (place: Place, targetDay: number) => void;
   onDelete: (place: Place) => void;
 }
@@ -53,11 +62,17 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
   onDrop,
   onDragEnd,
   onEdit,
+  onChangeStatus,
   onMoveToDay,
   onDelete,
 }) => {
+  const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const meta = getCategoryMeta(place.category);
+  const showStatus = supportsPlaceStatus(place.category);
+  const activeStatus: PlaceStatus = place.status ?? 'plan';
+  const statusMeta = getPlaceStatusMeta(activeStatus);
 
   const dayOptions = [0, ...Array.from({ length: totalDays }, (_, i) => i + 1)].filter(
     (d) => d !== place.day
@@ -131,6 +146,25 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
                   },
                 }}
               />
+              {showStatus && (
+                <Chip
+                  size="small"
+                  icon={statusMeta.icon}
+                  label={statusMeta.label}
+                  sx={{
+                    height: 24,
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    bgcolor: alpha(statusMeta.color, isLight ? 0.12 : 0.22),
+                    border: `1px solid ${alpha(statusMeta.color, 0.28)}`,
+                    color: statusMeta.color,
+                    '& .MuiChip-icon': {
+                      color: statusMeta.color,
+                      fontSize: 15,
+                    },
+                  }}
+                />
+              )}
               {place.time && (
                 <Chip
                   size="small"
@@ -146,7 +180,12 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
             <Typography
               variant="subtitle1"
               fontWeight={700}
-              sx={{ lineHeight: 1.3, wordBreak: 'break-word' }}
+              sx={{
+                lineHeight: 1.3,
+                wordBreak: 'break-word',
+                textDecoration: showStatus && activeStatus === 'cancelled' ? 'line-through' : 'none',
+                opacity: showStatus && activeStatus === 'cancelled' ? 0.68 : 1,
+              }}
             >
               {place.name}
             </Typography>
@@ -189,7 +228,7 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         slotProps={{
           paper: {
-            sx: { borderRadius: '16px', minWidth: 190, maxHeight: 320 },
+            sx: { minWidth: 188, maxHeight: 360, mt: 0.5 },
           },
         }}
       >
@@ -205,12 +244,50 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
           <ListItemText>Edit stop</ListItemText>
         </MenuItem>
 
-        <Divider />
+        {showStatus && (
+          <>
+            <Divider sx={{ my: 0.35 }} />
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              fontWeight={700}
+              sx={{ px: 1.25, py: 0.25, display: 'block', letterSpacing: '0.06em', fontSize: '0.64rem' }}
+            >
+              STATUS
+            </Typography>
+            {PLACE_STATUS_OPTIONS.map((opt) => {
+              const isSelected = activeStatus === opt.value;
+              return (
+                <MenuItem
+                  key={opt.value}
+                  selected={isSelected}
+                  onClick={() => {
+                    setAnchorEl(null);
+                    if (opt.value !== activeStatus) {
+                      onChangeStatus(place, opt.value);
+                    }
+                  }}
+                >
+                  <ListItemIcon sx={{ color: opt.color }}>{opt.icon}</ListItemIcon>
+                  <ListItemText
+                    primary={opt.label}
+                    primaryTypographyProps={{
+                      fontWeight: isSelected ? 700 : 500,
+                    }}
+                  />
+                  {isSelected && <CheckIcon color="primary" sx={{ ml: 0.75, fontSize: 15 }} />}
+                </MenuItem>
+              );
+            })}
+          </>
+        )}
+
+        <Divider sx={{ my: 0.5 }} />
         <Typography
           variant="caption"
           color="text.secondary"
           fontWeight={700}
-          sx={{ px: 2, py: 0.5, display: 'block' }}
+          sx={{ px: 1.5, py: 0.35, display: 'block', letterSpacing: '0.06em' }}
         >
           MOVE TO DAY
         </Typography>
@@ -222,6 +299,7 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
               setAnchorEl(null);
               onMoveToDay(place, targetDay);
             }}
+            sx={{ borderRadius: '12px' }}
           >
             <ListItemIcon>
               <DriveFileMoveIcon fontSize="small" />
@@ -237,13 +315,13 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
           </MenuItem>
         ))}
 
-        <Divider />
+        <Divider sx={{ my: 0.5 }} />
         <MenuItem
           onClick={() => {
             setAnchorEl(null);
             onDelete(place);
           }}
-          sx={{ color: 'error.main' }}
+          sx={{ borderRadius: '12px', color: 'error.main' }}
         >
           <ListItemIcon sx={{ color: 'error.main' }}>
             <DeleteOutlineIcon fontSize="small" />

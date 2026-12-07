@@ -282,6 +282,7 @@ export function usePlaces(tripId: number | undefined) {
               notes: data.notes,
               time: data.time,
               category: data.category,
+              status: data.status,
               flightDetails: data.flightDetails,
               lodgingDetails: data.lodgingDetails,
               transitDetails: data.transitDetails,

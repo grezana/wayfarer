@@ -3,19 +3,16 @@ import {
   Box,
   Button,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   IconButton,
   InputAdornment,
   MenuItem,
   Stack,
+  SwipeableDrawer,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
-  useMediaQuery,
+  alpha,
   useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -29,6 +26,7 @@ import type {
   NewPlace,
   Place,
   PlaceCategory,
+  PlaceStatus,
   TransitDetails,
 } from '../../db';
 import { formatCurrency } from '../trips/tripCovers';
@@ -39,9 +37,11 @@ import {
 } from '../expenses/expenseCategories';
 import {
   PLACE_CATEGORIES,
+  PLACE_STATUS_OPTIONS,
   getDateForTripDay,
   getISODateForTripDay,
   mapPlaceCategoryToExpenseCategory,
+  supportsPlaceStatus,
 } from './placeCategories';
 import {
   PlaceSearchAutocomplete,
@@ -89,9 +89,9 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
   onSave,
 }) => {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 
   const [category, setCategory] = useState<PlaceCategory>('sightseeing');
+  const [status, setStatus] = useState<PlaceStatus>('plan');
   const [day, setDay] = useState<number>(defaultDay);
   const [time, setTime] = useState('');
   const [notes, setNotes] = useState('');
@@ -140,6 +140,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
     if (initialPlace) {
       setCategory(initialPlace.category);
+      setStatus(initialPlace.status ?? 'plan');
       setDay(initialPlace.day);
       setTime(initialPlace.time ?? '');
       setNotes(initialPlace.notes ?? '');
@@ -198,6 +199,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
       }
     } else {
       setCategory('sightseeing');
+      setStatus('plan');
       setDay(defaultDay);
       setTime('');
       setNotes('');
@@ -382,6 +384,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
           lng: resolvedLng,
           time: resolvedTime,
           category,
+          status: supportsPlaceStatus(category) ? status : undefined,
           notes: notes.trim() || undefined,
           flightDetails,
           lodgingDetails,
@@ -397,42 +400,76 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
   };
 
   return (
-    <Dialog
+    <SwipeableDrawer
+      anchor="bottom"
       open={open}
       onClose={onClose}
-      fullScreen={isMobile}
-      fullWidth
-      maxWidth="sm"
+      onOpen={() => {}}
+      disableSwipeToOpen
       PaperProps={{
         sx: {
-          borderRadius: isMobile ? 0 : '26px',
+          borderTopLeftRadius: 26,
+          borderTopRightRadius: 26,
+          maxWidth: 'sm',
+          mx: 'auto',
+          maxHeight: '92dvh',
+          display: 'flex',
+          flexDirection: 'column',
+          px: 2.5,
+          pt: 1.25,
+          pb: 'calc(24px + env(safe-area-inset-bottom))',
         },
       }}
     >
       <form
         onSubmit={handleSubmit}
-        style={{ display: 'flex', flexDirection: 'column', height: '100%' }}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+          flex: 1,
+        }}
       >
-        <DialogTitle
-          component="div"
+        <Box
+          sx={{
+            width: 36,
+            height: 4,
+            borderRadius: 999,
+            bgcolor: 'text.disabled',
+            mx: 'auto',
+            mb: 1.75,
+            opacity: 0.45,
+            flexShrink: 0,
+          }}
+        />
+
+        <Box
           sx={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            pt: isMobile ? 'calc(16px + env(safe-area-inset-top))' : 2.5,
-            pb: 1.5,
+            mb: 2,
+            flexShrink: 0,
           }}
         >
           <Typography variant="h6" component="h2" fontWeight={700}>
             {initialPlace ? 'Edit Stop' : 'Add Place to Itinerary'}
           </Typography>
-          <IconButton onClick={onClose} edge="end" aria-label="Close">
-            <CloseIcon />
+          <IconButton size="small" onClick={onClose} aria-label="Close">
+            <CloseIcon fontSize="small" />
           </IconButton>
-        </DialogTitle>
+        </Box>
 
-        <DialogContent sx={{ pt: 1 }}>
-          <Stack spacing={2.25} sx={{ mt: 0.5 }}>
+        <Box
+          sx={{
+            overflowY: 'auto',
+            flex: 1,
+            minHeight: 0,
+            pt: 0.75,
+            pb: 0.5,
+          }}
+        >
+          <Stack spacing={2.25}>
             {/* Category Selector */}
             <Box>
               <Typography
@@ -492,12 +529,15 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                       if (val) setFlightDirection(val);
                     }}
                     sx={{
-                      bgcolor: theme.glass.pillTrackBg,
+                      background: theme.glass.pillTrackBg,
+                      backdropFilter: theme.glass.menuBackdrop,
+                      WebkitBackdropFilter: theme.glass.menuBackdrop,
                       p: 0.45,
                       borderRadius: 999,
-                      border: theme.glass.subtleBorder,
+                      border: theme.glass.border,
+                      boxShadow: theme.glass.subtleShadow,
                       '& .MuiToggleButton-root': {
-                        border: 'none',
+                        border: '1px solid transparent',
                         borderRadius: '999px !important',
                         textTransform: 'none',
                         fontWeight: 600,
@@ -505,10 +545,12 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                         gap: 0.5,
                         py: 0.65,
                         '&.Mui-selected': {
-                          bgcolor: theme.glass.pillActiveBg,
+                          background: theme.glass.pillActiveBg,
                           color: theme.glass.pillActiveColor,
                           fontWeight: 700,
-                          '&:hover': { bgcolor: theme.glass.pillActiveBg },
+                          borderColor: alpha(theme.palette.primary.main, 0.28),
+                          boxShadow: theme.glass.pillActiveShadow,
+                          '&:hover': { background: theme.glass.pillActiveBg },
                         },
                       },
                     }}
@@ -822,6 +864,75 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                     InputLabelProps={{ shrink: true }}
                   />
                 </Stack>
+
+                {supportsPlaceStatus(category) && (
+                  <Box>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      fontWeight={600}
+                      sx={{ display: 'block', mb: 0.75 }}
+                    >
+                      STATUS
+                    </Typography>
+                    <ToggleButtonGroup
+                      value={status}
+                      exclusive
+                      fullWidth
+                      size="small"
+                      onChange={(_, val: PlaceStatus | null) => {
+                        if (val) setStatus(val);
+                      }}
+                      aria-label="Place status"
+                      sx={{
+                        background: theme.glass.pillTrackBg,
+                        backdropFilter: theme.glass.menuBackdrop,
+                        WebkitBackdropFilter: theme.glass.menuBackdrop,
+                        p: 0.45,
+                        borderRadius: 999,
+                        border: theme.glass.border,
+                        boxShadow: theme.glass.subtleShadow,
+                        '& .MuiToggleButton-root': {
+                          border: '1px solid transparent',
+                          borderRadius: '999px !important',
+                          textTransform: 'none',
+                          fontWeight: 600,
+                          fontSize: '0.78rem',
+                          gap: 0.55,
+                          py: 0.65,
+                          '& svg': { fontSize: 16 },
+                        },
+                      }}
+                    >
+                      {PLACE_STATUS_OPTIONS.map((opt) => {
+                        const isSelected = status === opt.value;
+                        return (
+                          <ToggleButton
+                            key={opt.value}
+                            value={opt.value}
+                            sx={{
+                              color: isSelected ? `${opt.color} !important` : 'text.primary',
+                              background: isSelected
+                                ? `linear-gradient(180deg, ${alpha(opt.color, theme.palette.mode === 'light' ? 0.2 : 0.3)} 0%, ${alpha(opt.color, theme.palette.mode === 'light' ? 0.12 : 0.18)} 100%) !important`
+                                : 'transparent',
+                              borderColor: isSelected ? `${alpha(opt.color, 0.34)} !important` : 'transparent',
+                              boxShadow: isSelected ? theme.glass.subtleShadow : 'none',
+                              fontWeight: isSelected ? '700 !important' : 600,
+                              '&:hover': {
+                                background: isSelected
+                                  ? `${alpha(opt.color, theme.palette.mode === 'light' ? 0.24 : 0.34)} !important`
+                                  : undefined,
+                              },
+                            }}
+                          >
+                            {opt.icon}
+                            {opt.label}
+                          </ToggleButton>
+                        );
+                      })}
+                    </ToggleButtonGroup>
+                  </Box>
+                )}
               </>
             )}
 
@@ -901,28 +1012,19 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               maxRows={4}
             />
           </Stack>
-        </DialogContent>
+        </Box>
 
-        <DialogActions
-          sx={{
-            px: 3,
-            pt: 1.5,
-            pb: isMobile ? 'calc(16px + env(safe-area-inset-bottom))' : 2.5,
-            gap: 1,
-          }}
+        <Button
+          type="submit"
+          variant="contained"
+          size="large"
+          fullWidth
+          disabled={!isFormValid || submitting || resolvingPlace}
+          sx={{ mt: 2, py: 1.4, flexShrink: 0 }}
         >
-          <Button onClick={onClose} color="inherit">
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={!isFormValid || submitting || resolvingPlace}
-          >
-            {initialPlace ? 'Save Stop' : 'Add Stop'}
-          </Button>
-        </DialogActions>
+          {initialPlace ? 'Save Stop' : 'Add Stop'}
+        </Button>
       </form>
-    </Dialog>
+    </SwipeableDrawer>
   );
 };

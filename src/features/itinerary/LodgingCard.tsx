@@ -145,8 +145,9 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
               sx={{
                 p: 1.5,
                 borderRadius: '16px',
-                bgcolor: theme.glass.wellBg,
+                background: theme.glass.wellBg,
                 border: theme.glass.subtleBorder,
+                boxShadow: theme.glass.subtleShadow,
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', mb: 0.4 }}>
@@ -183,8 +184,9 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
               sx={{
                 p: 1.5,
                 borderRadius: '16px',
-                bgcolor: theme.glass.wellBg,
+                background: theme.glass.wellBg,
                 border: theme.glass.subtleBorder,
+                boxShadow: theme.glass.subtleShadow,
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary', mb: 0.4 }}>
@@ -260,12 +262,12 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
           <ListItemText>Edit lodging</ListItemText>
         </MenuItem>
 
-        <Divider />
+        <Divider sx={{ my: 0.5 }} />
         <Typography
           variant="caption"
           color="text.secondary"
           fontWeight={700}
-          sx={{ px: 2, py: 0.5, display: 'block' }}
+          sx={{ px: 1.5, py: 0.4, display: 'block', letterSpacing: '0.06em' }}
         >
           MOVE TO DAY
         </Typography>

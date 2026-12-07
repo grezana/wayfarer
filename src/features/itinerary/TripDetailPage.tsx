@@ -8,7 +8,6 @@ import {
   Chip,
   CircularProgress,
   Fab,
-  IconButton,
   Snackbar,
   Stack,
   Tab,
@@ -20,7 +19,6 @@ import {
   alpha,
   useTheme,
 } from '@mui/material';
-import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded';
 import AddIcon from '@mui/icons-material/Add';
 import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
 import ExploreIcon from '@mui/icons-material/Explore';
@@ -33,15 +31,15 @@ import {
   type Expense,
   type NewPlace,
   type Place,
+  type PlaceStatus,
 } from '../../db';
 import {
-  formatDateRange,
   getTripDurationDays,
-  resolveCoverStyle,
 } from '../trips/tripCovers';
 import {
   getDateForTripDay,
   getISODateForTripDay,
+  getPlaceStatusMeta,
   mapPlaceCategoryToExpenseCategory,
 } from './placeCategories';
 import { ItineraryStopCard } from './ItineraryStopCard';
@@ -52,6 +50,108 @@ import { PlaceFormDialog, type PlaceExpenseInput } from './PlaceFormDialog';
 import { TripSummaryCard } from './TripSummaryCard';
 import { TripChecklistSection } from './TripChecklistSection';
 import { TripNotesDocsSection } from './TripNotesDocsSection';
+
+function formatHeroSubtitle(destination: string, startDate: string, endDate: string): string {
+  const cleanDest = (destination ?? '').replace(/\s*\([^)]*\)/g, '').trim();
+  const cleanStart = (startDate ?? '').replace(/\s*\([^)]*\)/g, '').trim();
+  const cleanEnd = (endDate ?? '').replace(/\s*\([^)]*\)/g, '').trim();
+
+  let datePart = '';
+  if (cleanStart && cleanEnd) {
+    const start = new Date(`${cleanStart}T00:00:00`);
+    const end = new Date(`${cleanEnd}T00:00:00`);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      datePart = `${cleanStart} – ${cleanEnd}`;
+    } else {
+      const sameYear = start.getFullYear() === end.getFullYear();
+      const startStr = start.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        ...(sameYear ? {} : { year: 'numeric' }),
+      });
+      const endStr = end.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+      datePart = `${startStr} – ${endStr}`;
+    }
+  }
+
+  const cleanDate = datePart.replace(/\s*\([^)]*\)/g, '').trim();
+  if (cleanDest && cleanDate) return `${cleanDest} · ${cleanDate}`;
+  return cleanDest || cleanDate;
+}
+
+const HERO_COVER_PALETTES: Record<
+  string,
+  { c1: string; c2: string; c3: string; c4: string }
+> = {
+  'teal-lagoon': {
+    c1: '#008B8B',
+    c2: '#26B5A8',
+    c3: '#0E4C75',
+    c4: '#1E2D5C',
+  },
+  'sunset-coral': {
+    c1: '#A81E24',
+    c2: '#DF6D2D',
+    c3: '#68245B',
+    c4: '#1D2558',
+  },
+  'alpine-fjord': {
+    c1: '#00629B',
+    c2: '#2B95D6',
+    c3: '#1B3A6B',
+    c4: '#29225C',
+  },
+  'bamboo-grove': {
+    c1: '#1E6F3E',
+    c2: '#4BA468',
+    c3: '#164E54',
+    c4: '#172E44',
+  },
+  'amber-dunes': {
+    c1: '#A65400',
+    c2: '#DF8B2E',
+    c3: '#6A2E38',
+    c4: '#241F46',
+  },
+  'twilight-plum': {
+    c1: '#5D3FA3',
+    c2: '#9C5CD4',
+    c3: '#293B7A',
+    c4: '#1B224C',
+  },
+};
+
+function resolveHeroCoverBackdrop(
+  cover: string | undefined,
+  isLight: boolean
+): { mesh: string; imageUrl: string | null } {
+  const palette =
+    (cover && HERO_COVER_PALETTES[cover]) || HERO_COVER_PALETTES['teal-lagoon'];
+  const isImage =
+    Boolean(cover) &&
+    !HERO_COVER_PALETTES[cover!] &&
+    !cover!.startsWith('linear-gradient');
+
+  const mesh = isLight
+    ? [
+        `radial-gradient(82% 72% at 14% 8%, ${alpha(palette.c1, 0.36)} 0%, transparent 68%)`,
+        `radial-gradient(68% 64% at 56% 18%, ${alpha(palette.c2, 0.32)} 0%, transparent 68%)`,
+        `radial-gradient(76% 68% at 92% 22%, ${alpha(palette.c3, 0.28)} 0%, transparent 72%)`,
+        `radial-gradient(70% 62% at 78% 62%, ${alpha(palette.c4, 0.22)} 0%, transparent 74%)`,
+      ].join(', ')
+    : [
+        `radial-gradient(84% 72% at 12% 6%, ${alpha(palette.c1, 0.88)} 0%, transparent 66%)`,
+        `radial-gradient(66% 60% at 58% 16%, ${alpha(palette.c2, 0.72)} 0%, transparent 66%)`,
+        `radial-gradient(78% 68% at 94% 24%, ${alpha(palette.c3, 0.78)} 0%, transparent 72%)`,
+        `radial-gradient(72% 64% at 76% 64%, ${alpha(palette.c4, 0.68)} 0%, transparent 74%)`,
+      ].join(', ');
+
+  return { mesh, imageUrl: isImage ? cover! : null };
+}
 
 type TripSection = 'itinerary' | 'checklist' | 'notes';
 
@@ -219,6 +319,12 @@ export const TripDetailPage: React.FC = () => {
     );
   };
 
+  const handleChangeStatus = async (place: Place, status: PlaceStatus) => {
+    if (place.id === undefined) return;
+    await updatePlace(place.id, { status });
+    setToastMessage(`Marked "${place.name}" as ${getPlaceStatusMeta(status).label}`);
+  };
+
   const handleDropOnCard = async (targetPlace: Place) => {
     if (
       draggedPlaceId === null ||
@@ -272,82 +378,145 @@ export const TripDetailPage: React.FC = () => {
 
   if (!trip || numericTripId === undefined) {
     return (
-      <Card>
-        <CardContent sx={{ p: 3, textAlign: 'center' }}>
-          <Typography variant="h6" gutterBottom>
-            Trip not found
-          </Typography>
-          <Button variant="contained" onClick={() => navigate('/trips')} sx={{ mt: 1 }}>
-            Back to Trips
-          </Button>
-        </CardContent>
-      </Card>
+      <Box sx={{ pt: 'calc(76px + env(safe-area-inset-top))' }}>
+        <Card>
+          <CardContent sx={{ p: 3, textAlign: 'center' }}>
+            <Typography variant="h6" gutterBottom>
+              Trip not found
+            </Typography>
+            <Button variant="contained" onClick={() => navigate('/trips')} sx={{ mt: 1 }}>
+              Back to Trips
+            </Button>
+          </CardContent>
+        </Card>
+      </Box>
     );
   }
 
+  const heroBackdrop = resolveHeroCoverBackdrop(trip.cover, isLight);
+
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, flex: 1 }}>
-      {/* Hero Trip Header Card */}
-      <Card sx={{ overflow: 'hidden', borderRadius: '26px' }}>
+    <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
+      {/* Full-Screen Edge-to-Edge Blended Top Cover Backdrop */}
+      <Box
+        aria-hidden
+        sx={{
+          position: 'absolute',
+          top: 0,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: '100vw',
+          height: { xs: 475, sm: 495, md: 430 },
+          pointerEvents: 'none',
+          zIndex: 0,
+          overflow: 'hidden',
+        }}
+      >
+        {heroBackdrop.imageUrl ? (
+          <Box
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              backgroundImage: `url("${heroBackdrop.imageUrl}")`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+              opacity: isLight ? 0.34 : 0.68,
+            }}
+          />
+        ) : null}
+
         <Box
           sx={{
-            background: resolveCoverStyle(trip.cover),
-            p: { xs: 2, sm: 2.5 },
-            color: '#FFFFFF',
+            position: 'absolute',
+            inset: 0,
+            background: heroBackdrop.mesh,
+          }}
+        />
+
+        {/* Seamless progressive dissolve into the clean flat app canvas */}
+        <Box
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            background: isLight
+              ? `linear-gradient(180deg, ${alpha(theme.palette.background.default, 0.12)} 0%, ${alpha(
+                  theme.palette.background.default,
+                  0.32
+                )} 42%, ${alpha(theme.palette.background.default, 0.85)} 78%, ${
+                  theme.palette.background.default
+                } 100%)`
+              : `linear-gradient(180deg, rgba(8, 10, 18, 0.10) 0%, rgba(8, 10, 18, 0.24) 40%, ${alpha(
+                  theme.palette.background.default,
+                  0.88
+                )} 80%, ${theme.palette.background.default} 100%)`,
+          }}
+        />
+      </Box>
+
+      {/* Top Hero Header (Blended seamlessly over the full-screen cover) */}
+      <Box
+        sx={{
+          position: 'relative',
+          zIndex: 1,
+          pt: 'calc(66px + env(safe-area-inset-top))',
+          pb: 0.5,
+        }}
+      >
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            mb: 1.5,
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.75 }}>
-            <IconButton
-              size="small"
-              onClick={() => navigate('/trips')}
-              aria-label="Back to trips"
-              sx={{
-                width: 40,
-                height: 40,
-                minWidth: 40,
-                minHeight: 40,
-                borderRadius: '50%',
-                bgcolor: 'rgba(0, 0, 0, 0.30)',
-                color: '#FFFFFF',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                border: '1px solid rgba(255, 255, 255, 0.18)',
-                '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.48)' },
-              }}
-            >
-              <ArrowBackIosNewRoundedIcon sx={{ fontSize: 16 }} />
-            </IconButton>
+          <Button
+            size="small"
+            startIcon={<MapOutlinedIcon sx={{ fontSize: 17 }} />}
+            onClick={() => navigate(`/map?tripId=${trip.id}`)}
+            sx={{
+              height: 38,
+              borderRadius: 999,
+              background: isLight
+                ? 'linear-gradient(145deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.54) 100%)'
+                : 'linear-gradient(145deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 100%)',
+              color: isLight ? 'text.primary' : '#FFFFFF',
+              backdropFilter: 'blur(22px) saturate(185%)',
+              WebkitBackdropFilter: 'blur(22px) saturate(185%)',
+              border: isLight
+                ? '1px solid rgba(255, 255, 255, 0.92)'
+                : '1px solid rgba(255, 255, 255, 0.28)',
+              boxShadow: isLight
+                ? 'inset 0 1.5px 0 rgba(255, 255, 255, 0.95), 0 6px 18px rgba(15, 23, 42, 0.08)'
+                : 'inset 0 1.5px 0 rgba(255, 255, 255, 0.34), 0 8px 22px rgba(0, 0, 0, 0.28)',
+              px: 1.9,
+              fontWeight: 600,
+              fontSize: '0.82rem',
+              transition:
+                'transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), background 0.18s ease',
+              '&:hover': {
+                transform: 'translateY(-1px)',
+                background: isLight
+                  ? 'linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.72) 100%)'
+                  : 'linear-gradient(145deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.12) 100%)',
+              },
+            }}
+          >
+            View Map
+          </Button>
+        </Box>
 
-            <Button
-              size="small"
-              startIcon={<MapOutlinedIcon sx={{ fontSize: 17 }} />}
-              onClick={() => navigate(`/map?tripId=${trip.id}`)}
-              sx={{
-                height: 38,
-                borderRadius: 999,
-                bgcolor: 'rgba(0, 0, 0, 0.30)',
-                color: '#FFFFFF',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
-                border: '1px solid rgba(255, 255, 255, 0.18)',
-                px: 1.85,
-                fontWeight: 600,
-                fontSize: '0.8rem',
-                '&:hover': { bgcolor: 'rgba(0, 0, 0, 0.48)' },
-              }}
-            >
-              View Map
-            </Button>
-          </Box>
-
+        <Box>
           <Typography
-            variant="h5"
+            variant="h4"
             fontWeight={800}
             sx={{
-              lineHeight: 1.18,
-              fontSize: { xs: '1.4rem', sm: '1.65rem' },
-              letterSpacing: '-0.025em',
-              textShadow: '0 2px 8px rgba(0,0,0,0.25)',
+              color: isLight ? 'text.primary' : '#FFFFFF',
+              lineHeight: 1.15,
+              fontSize: { xs: '1.62rem', sm: '1.95rem' },
+              letterSpacing: '-0.028em',
+              textWrap: 'balance',
+              textShadow: isLight ? 'none' : '0 2px 16px rgba(0, 0, 0, 0.35)',
             }}
           >
             {trip.name}
@@ -355,16 +524,17 @@ export const TripDetailPage: React.FC = () => {
           <Typography
             variant="body2"
             sx={{
-              opacity: 0.92,
-              mt: 0.45,
-              fontSize: '0.84rem',
+              color: isLight ? 'text.secondary' : 'rgba(255, 255, 255, 0.80)',
+              mt: 0.5,
+              fontSize: '0.88rem',
+              fontWeight: 500,
               fontVariantNumeric: 'tabular-nums',
             }}
           >
-            {trip.destination} · {formatDateRange(trip.startDate, trip.endDate)}
+            {formatHeroSubtitle(trip.destination, trip.startDate, trip.endDate)}
           </Typography>
         </Box>
-      </Card>
+      </Box>
 
       <TripSummaryCard
         trip={trip}
@@ -385,15 +555,17 @@ export const TripDetailPage: React.FC = () => {
         }}
         aria-label="Trip sections"
         sx={{
+          position: 'relative',
+          zIndex: 1,
           background: theme.glass.pillTrackBg,
-          backdropFilter: theme.glass.backdrop,
-          WebkitBackdropFilter: theme.glass.backdrop,
+          backdropFilter: theme.glass.menuBackdrop,
+          WebkitBackdropFilter: theme.glass.menuBackdrop,
           p: 0.55,
           borderRadius: 999,
           border: theme.glass.border,
           boxShadow: theme.glass.shadow,
           '& .MuiToggleButton-root': {
-            border: 'none',
+            border: '1px solid transparent',
             borderRadius: '999px !important',
             py: 0.9,
             px: 1,
@@ -402,16 +574,16 @@ export const TripDetailPage: React.FC = () => {
             fontSize: '0.84rem',
             color: 'text.primary',
             whiteSpace: 'nowrap',
-            transition: 'background-color 0.16s ease, color 0.16s ease',
+            transition:
+              'background 0.18s ease, color 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease',
             '&.Mui-selected': {
-              bgcolor: theme.glass.pillActiveBg,
+              background: theme.glass.pillActiveBg,
               color: theme.glass.pillActiveColor,
               fontWeight: 700,
-              boxShadow: isLight
-                ? 'inset 0 1px 0 rgba(255, 255, 255, 0.7)'
-                : 'inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+              borderColor: alpha(theme.palette.primary.main, isLight ? 0.22 : 0.34),
+              boxShadow: theme.glass.pillActiveShadow,
               '&:hover': {
-                bgcolor: theme.glass.pillActiveBg,
+                background: theme.glass.pillActiveBg,
               },
             },
           },
@@ -424,7 +596,7 @@ export const TripDetailPage: React.FC = () => {
 
       {section === 'itinerary' && (
         <>
-          {/* Unboxed Horizontal Day Selector matching ColorOS 17 */}
+          {/* Frosted Horizontal Day Selector */}
           <Tabs
             value={activeDay}
             onChange={(_, val: number) => setSelectedDay(val)}
@@ -433,7 +605,7 @@ export const TripDetailPage: React.FC = () => {
             allowScrollButtonsMobile
             TabIndicatorProps={{ style: { display: 'none' } }}
             sx={{
-              minHeight: 54,
+              minHeight: 56,
               '& .MuiTabs-scroller': {
                 overflowY: 'visible',
               },
@@ -448,13 +620,19 @@ export const TripDetailPage: React.FC = () => {
                 px: 1.5,
                 py: 0.75,
                 mr: 0.75,
-                borderRadius: '14px',
-                border: '1.5px solid transparent',
+                borderRadius: '16px',
+                border: '1px solid transparent',
                 color: 'text.primary',
-                transition: 'all 0.16s ease',
+                transition: 'all 0.18s ease',
+                '&:hover': {
+                  background: theme.glass.wellBg,
+                },
                 '&.Mui-selected': {
-                  borderColor: 'primary.main',
-                  bgcolor: alpha(theme.palette.primary.main, isLight ? 0.08 : 0.14),
+                  borderColor: alpha(theme.palette.primary.main, isLight ? 0.42 : 0.5),
+                  background: theme.glass.pillActiveBg,
+                  backdropFilter: 'blur(18px) saturate(180%)',
+                  WebkitBackdropFilter: 'blur(18px) saturate(180%)',
+                  boxShadow: theme.glass.pillActiveShadow,
                   color: 'primary.main',
                 },
               },
@@ -503,7 +681,7 @@ export const TripDetailPage: React.FC = () => {
                               fontSize: '0.65rem',
                               fontWeight: 700,
                               fontVariantNumeric: 'tabular-nums',
-                              bgcolor: isSelected
+                              background: isSelected
                                 ? alpha(theme.palette.primary.main, 0.18)
                                 : theme.glass.wellBg,
                               color: isSelected ? 'primary.main' : 'text.secondary',
@@ -802,6 +980,7 @@ export const TripDetailPage: React.FC = () => {
                           setDropTargetPlaceId(null);
                         }}
                         onEdit={handleOpenEdit}
+                        onChangeStatus={handleChangeStatus}
                         onMoveToDay={handleMoveToDay}
                         onDelete={async (p) => {
                           if (p.id !== undefined) {

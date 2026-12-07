@@ -33,3 +33,5 @@ interface Window {
   __WAYFARER_MAPS_API_KEY__?: string;
 }
 
+declare const __APP_VERSION__: string;
+

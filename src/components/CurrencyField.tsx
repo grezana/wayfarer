@@ -93,10 +93,10 @@ export const CurrencyField: React.FC<CurrencyFieldProps> = ({
         const { key, ...rest } = props;
         return (
           <Box component="li" key={option.code || key} {...rest}>
-            <Typography variant="body2" fontWeight={700} sx={{ mr: 1, minWidth: 40 }}>
+            <Typography variant="caption" fontWeight={700} sx={{ mr: 0.75, minWidth: 34, fontSize: '0.78rem' }}>
               {option.code}
             </Typography>
-            <Typography variant="caption" color="text.secondary" noWrap>
+            <Typography variant="caption" color="text.secondary" noWrap sx={{ fontSize: '0.70rem' }}>
               {option.label.includes('—')
                 ? option.label.split('—')[1].trim()
                 : 'Custom currency'}

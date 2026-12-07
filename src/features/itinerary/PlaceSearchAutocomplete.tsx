@@ -228,13 +228,13 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
             component="li"
             key={option.placeId}
             {...rest}
-            sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, py: 1 }}
+            sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.65 }}
           >
             <PlaceIcon
-              sx={{ color: 'primary.main', fontSize: 20, mt: 0.3, flexShrink: 0 }}
+              sx={{ color: 'primary.main', fontSize: 17, mt: 0.2, flexShrink: 0 }}
             />
             <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" fontWeight={600} noWrap>
+              <Typography variant="body2" fontWeight={600} noWrap sx={{ fontSize: '0.80rem', lineHeight: 1.25 }}>
                 {option.mainText}
               </Typography>
               {option.secondaryText && (
@@ -246,6 +246,8 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
                     WebkitLineClamp: 2,
                     WebkitBoxOrient: 'vertical',
                     overflow: 'hidden',
+                    fontSize: '0.69rem',
+                    lineHeight: 1.25,
                   }}
                 >
                   {option.secondaryText}

@@ -1,25 +1,30 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useMediaQuery } from '@mui/material';
 import {
+  DARK_THEME_STYLES,
+  DEFAULT_SYSTEM_ACCENT_HEX,
   FONT_STYLES,
-  MATERIAL_YOU_THEMES,
-  getMaterialYouPreset,
+  detectSystemAccentColor,
+  getBackgroundColorForMode,
+  type DarkThemeStyle,
   type FontStyleId,
-  type MaterialYouThemeId,
   type ThemeModePreference,
 } from './theme';
 
-const MODE_STORAGE_KEY = 'wayfarer_theme_mode';
-const PALETTE_STORAGE_KEY = 'wayfarer_material_theme';
-const FONT_STORAGE_KEY = 'wayfarer_font_style';
+const MODE_STORAGE_KEY = 'tripmate_theme_mode';
+const LEGACY_MODE_STORAGE_KEY = 'wayfarer_theme_mode';
+const DARK_STYLE_STORAGE_KEY = 'tripmate_dark_style';
+const FONT_STORAGE_KEY = 'tripmate_font_style';
+const LEGACY_FONT_STORAGE_KEY = 'wayfarer_font_style';
 
 interface ThemePreferenceContextValue {
   themeMode: ThemeModePreference;
   setThemeMode: (mode: ThemeModePreference) => void;
-  materialThemeId: MaterialYouThemeId;
-  setMaterialThemeId: (id: MaterialYouThemeId) => void;
+  darkThemeStyle: DarkThemeStyle;
+  setDarkThemeStyle: (style: DarkThemeStyle) => void;
   fontStyleId: FontStyleId;
   setFontStyleId: (id: FontStyleId) => void;
+  systemAccentHex: string;
   resolvedMode: 'light' | 'dark';
   systemPrefersDark: boolean;
 }
@@ -28,7 +33,9 @@ const ThemePreferenceContext = createContext<ThemePreferenceContextValue | null>
 
 function readStoredMode(): ThemeModePreference {
   try {
-    const val = localStorage.getItem(MODE_STORAGE_KEY);
+    const val =
+      localStorage.getItem(MODE_STORAGE_KEY) ??
+      localStorage.getItem(LEGACY_MODE_STORAGE_KEY);
     if (val === 'system' || val === 'light' || val === 'dark') {
       return val;
     }
@@ -38,21 +45,23 @@ function readStoredMode(): ThemeModePreference {
   return 'system';
 }
 
-function readStoredPalette(): MaterialYouThemeId {
+function readStoredDarkStyle(): DarkThemeStyle {
   try {
-    const val = localStorage.getItem(PALETTE_STORAGE_KEY);
-    if (val && MATERIAL_YOU_THEMES.some((t) => t.id === val)) {
-      return val as MaterialYouThemeId;
+    const val = localStorage.getItem(DARK_STYLE_STORAGE_KEY);
+    if (val && DARK_THEME_STYLES.some((s) => s.id === val)) {
+      return val as DarkThemeStyle;
     }
   } catch {
     // ignore storage errors
   }
-  return 'teal';
+  return 'dusk';
 }
 
 function readStoredFont(): FontStyleId {
   try {
-    const val = localStorage.getItem(FONT_STORAGE_KEY);
+    const val =
+      localStorage.getItem(FONT_STORAGE_KEY) ??
+      localStorage.getItem(LEGACY_FONT_STORAGE_KEY);
     if (val && FONT_STYLES.some((f) => f.id === val)) {
       return val as FontStyleId;
     }
@@ -67,9 +76,10 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
 }) => {
   const systemPrefersDark = useMediaQuery('(prefers-color-scheme: dark)');
   const [themeMode, setThemeModeState] = useState<ThemeModePreference>(readStoredMode);
-  const [materialThemeId, setMaterialThemeIdState] =
-    useState<MaterialYouThemeId>(readStoredPalette);
+  const [darkThemeStyle, setDarkThemeStyleState] =
+    useState<DarkThemeStyle>(readStoredDarkStyle);
   const [fontStyleId, setFontStyleIdState] = useState<FontStyleId>(readStoredFont);
+  const [systemAccentHex, setSystemAccentHex] = useState<string>(DEFAULT_SYSTEM_ACCENT_HEX);
 
   const setThemeMode = (mode: ThemeModePreference) => {
     setThemeModeState(mode);
@@ -80,10 +90,10 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     }
   };
 
-  const setMaterialThemeId = (id: MaterialYouThemeId) => {
-    setMaterialThemeIdState(id);
+  const setDarkThemeStyle = (style: DarkThemeStyle) => {
+    setDarkThemeStyleState(style);
     try {
-      localStorage.setItem(PALETTE_STORAGE_KEY, id);
+      localStorage.setItem(DARK_STYLE_STORAGE_KEY, style);
     } catch {
       // ignore
     }
@@ -102,28 +112,44 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     themeMode === 'system' ? (systemPrefersDark ? 'dark' : 'light') : themeMode;
 
   useEffect(() => {
-    const preset = getMaterialYouPreset(materialThemeId);
+    const syncAccent = () => {
+      const detected = detectSystemAccentColor();
+      setSystemAccentHex((prev) => (prev === detected ? prev : detected));
+    };
+
+    syncAccent();
+    window.addEventListener('focus', syncAccent);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') syncAccent();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('focus', syncAccent);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [resolvedMode]);
+
+  useEffect(() => {
+    const bgHex = getBackgroundColorForMode(resolvedMode, darkThemeStyle);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute(
-        'content',
-        resolvedMode === 'dark' ? preset.dark.backgroundDefault : preset.light.primaryMain
-      );
+      metaTheme.setAttribute('content', bgHex);
     }
-  }, [materialThemeId, resolvedMode]);
+  }, [resolvedMode, darkThemeStyle]);
 
   const value = useMemo<ThemePreferenceContextValue>(
     () => ({
       themeMode,
       setThemeMode,
-      materialThemeId,
-      setMaterialThemeId,
+      darkThemeStyle,
+      setDarkThemeStyle,
       fontStyleId,
       setFontStyleId,
+      systemAccentHex,
       resolvedMode,
       systemPrefersDark,
     }),
-    [themeMode, materialThemeId, fontStyleId, resolvedMode, systemPrefersDark]
+    [themeMode, darkThemeStyle, fontStyleId, systemAccentHex, resolvedMode, systemPrefersDark]
   );
 
   return (

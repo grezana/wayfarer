@@ -1,6 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const packageJson = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf-8')
+) as { version?: string };
+const appVersion = packageJson.version ?? '1.0.0';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -17,6 +23,9 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     server: {
       host: '0.0.0.0',
       port: 3000,
@@ -62,12 +71,12 @@ export default defineConfig(({ mode }) => {
         includeAssets: ['pwa-192x192.svg', 'pwa-512x512.svg', 'pwa-maskable-512x512.svg'],
         manifest: {
           id: '/',
-          name: 'Wayfarer — Trip & Expense Planner',
-          short_name: 'Wayfarer',
+          name: 'Tripmate — Trip & Expense Planner',
+          short_name: 'Tripmate',
           description:
             'Offline-first personal trip planning, interactive itinerary mapping, and multi-currency expense tracker.',
-          theme_color: '#006A6A',
-          background_color: '#F4FBFB',
+          theme_color: '#FFFFFF',
+          background_color: '#FFFFFF',
           display: 'standalone',
           orientation: 'portrait',
           scope: '/',

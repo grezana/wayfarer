@@ -168,6 +168,10 @@
             "other"
           ]
         },
+        "status": {
+          "type": "string",
+          "enum": ["plan", "completed", "cancelled"]
+        },
         "flightDetails": {
           "type": "object"
         },

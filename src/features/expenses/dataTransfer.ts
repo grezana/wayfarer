@@ -8,7 +8,7 @@ import {
 import { convertToTripCurrency } from './expenseCategories';
 
 export interface WayfarerBackupPayload {
-  app: 'Wayfarer';
+  app: 'Tripmate' | 'Wayfarer';
   version: number;
   exportedAt: string;
   data: {
@@ -55,7 +55,7 @@ export async function exportWayfarerBackupJSON(
   }
 
   const payload: WayfarerBackupPayload = {
-    app: 'Wayfarer',
+    app: 'Tripmate',
     version: 3,
     exportedAt: new Date().toISOString(),
     data: {
@@ -70,7 +70,7 @@ export async function exportWayfarerBackupJSON(
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json',
   });
-  triggerFileDownload(blob, `wayfarer-backup-${dateStamp}.json`);
+  triggerFileDownload(blob, `tripmate-backup-${dateStamp}.json`);
   return payload;
 }
 
@@ -89,13 +89,13 @@ export async function importWayfarerBackupJSON(
 
   const candidate = parsed as Partial<WayfarerBackupPayload>;
   if (
-    candidate.app !== 'Wayfarer' ||
+    (candidate.app !== 'Tripmate' && candidate.app !== 'Wayfarer') ||
     !candidate.data ||
     !Array.isArray(candidate.data.trips) ||
     !Array.isArray(candidate.data.places) ||
     !Array.isArray(candidate.data.expenses)
   ) {
-    throw new Error('File is not a valid Wayfarer backup.');
+    throw new Error('File is not a valid Tripmate backup.');
   }
 
   const trips = candidate.data.trips;
@@ -239,6 +239,6 @@ export async function exportExpensesCSV(
     : 'all-trips';
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  triggerFileDownload(blob, `wayfarer-expenses-${slug}-${dateStamp}.csv`);
+  triggerFileDownload(blob, `tripmate-expenses-${slug}-${dateStamp}.csv`);
   return expenses.length;
 }

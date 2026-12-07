@@ -171,8 +171,9 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                     sx={{
                       p: 1.5,
                       borderRadius: '16px',
-                      bgcolor: theme.glass.wellBg,
+                      background: theme.glass.wellBg,
                       border: theme.glass.subtleBorder,
+                      boxShadow: theme.glass.subtleShadow,
                       display: 'flex',
                       alignItems: 'flex-start',
                       gap: 1.25,
@@ -281,7 +282,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             onBlur={handleSaveNotes}
             InputProps={{
               sx: {
-                bgcolor: theme.glass.wellBg,
+                background: theme.glass.wellBg,
               },
             }}
           />

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -81,19 +81,117 @@ export function usePwaInstall() {
   };
 }
 
-export const PwaUpdatePrompt: React.FC = () => {
+export type UpdateCheckStatus = 'idle' | 'checking' | 'up-to-date' | 'available' | 'error';
+
+interface PwaUpdateContextValue {
+  needRefresh: boolean;
+  dismissRefresh: () => void;
+  updateServiceWorker: (reloadPage?: boolean) => Promise<void>;
+  checkingUpdate: boolean;
+  updateStatus: UpdateCheckStatus;
+  lastCheckedAt: Date | null;
+  checkForUpdate: () => Promise<'available' | 'up-to-date' | 'error'>;
+}
+
+const PwaUpdateContext = createContext<PwaUpdateContextValue | null>(null);
+
+export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateCheckStatus>('idle');
+  const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
+
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_, registration) {
       if (registration) {
+        registrationRef.current = registration;
         window.setInterval(() => {
-          registration.update();
+          void registration.update();
         }, 60 * 60 * 1000);
       }
     },
   });
+
+  useEffect(() => {
+    if (needRefresh) {
+      setUpdateStatus('available');
+    }
+  }, [needRefresh]);
+
+  const checkForUpdate = useCallback(async (): Promise<'available' | 'up-to-date' | 'error'> => {
+    setCheckingUpdate(true);
+    setUpdateStatus('checking');
+    try {
+      let reg = registrationRef.current;
+      if (!reg && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        reg = (await navigator.serviceWorker.getRegistration()) ?? null;
+        registrationRef.current = reg;
+      }
+
+      if (reg) {
+        await reg.update();
+        if (reg.waiting || reg.installing) {
+          setLastCheckedAt(new Date());
+          setUpdateStatus('available');
+          return 'available';
+        }
+      } else {
+        const res = await fetch('/', { cache: 'no-store', method: 'HEAD' });
+        if (!res.ok) {
+          throw new Error('Could not reach update server');
+        }
+      }
+
+      setLastCheckedAt(new Date());
+      if (needRefresh) {
+        setUpdateStatus('available');
+        return 'available';
+      }
+      setUpdateStatus('up-to-date');
+      return 'up-to-date';
+    } catch {
+      setLastCheckedAt(new Date());
+      setUpdateStatus('error');
+      return 'error';
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, [needRefresh]);
+
+  const dismissRefresh = useCallback(() => {
+    setNeedRefresh(false);
+  }, [setNeedRefresh]);
+
+  return (
+    <PwaUpdateContext.Provider
+      value={{
+        needRefresh,
+        dismissRefresh,
+        updateServiceWorker,
+        checkingUpdate,
+        updateStatus,
+        lastCheckedAt,
+        checkForUpdate,
+      }}
+    >
+      {children}
+    </PwaUpdateContext.Provider>
+  );
+};
+
+export function usePwaUpdate(): PwaUpdateContextValue {
+  const ctx = useContext(PwaUpdateContext);
+  if (!ctx) {
+    throw new Error('usePwaUpdate must be used within PwaUpdateProvider');
+  }
+  return ctx;
+}
+
+export const PwaUpdatePrompt: React.FC = () => {
+  const { needRefresh, dismissRefresh, updateServiceWorker } = usePwaUpdate();
 
   return (
     <Snackbar
@@ -102,7 +200,7 @@ export const PwaUpdatePrompt: React.FC = () => {
       message={
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <SystemUpdateIcon fontSize="small" />
-          <span>New version of Wayfarer is ready</span>
+          <span>New version of Tripmate is ready</span>
         </Box>
       }
       action={
@@ -118,7 +216,7 @@ export const PwaUpdatePrompt: React.FC = () => {
           <Button
             color="inherit"
             size="small"
-            onClick={() => setNeedRefresh(false)}
+            onClick={dismissRefresh}
           >
             Later
           </Button>
@@ -148,11 +246,11 @@ export const IosInstallHelpDialog: React.FC<IosInstallHelpDialogProps> = ({
       maxWidth="xs"
       PaperProps={{ sx: { borderRadius: '26px' } }}
     >
-      <DialogTitle sx={{ fontWeight: 700 }}>Install Wayfarer on iOS</DialogTitle>
+      <DialogTitle sx={{ fontWeight: 700 }}>Install Tripmate on iOS</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 0.5 }}>
           <Typography variant="body2" color="text.secondary">
-            Install Wayfarer to your Home Screen for full-screen offline access:
+            Install Tripmate to your Home Screen for full-screen offline access:
           </Typography>
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>

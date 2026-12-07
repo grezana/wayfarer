@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -6,7 +6,10 @@ import {
   Card,
   CardContent,
   CircularProgress,
+  Collapse,
   Fab,
+  IconButton,
+  InputBase,
   Snackbar,
   Stack,
   ToggleButton,
@@ -19,6 +22,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import LuggageIcon from '@mui/icons-material/Luggage';
+import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
+import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import {
   db,
@@ -61,21 +66,49 @@ export const TripsPage: React.FC = () => {
   const { trips, isLoading, addTrip, updateTrip, deleteTrip } = useTrips();
 
   const [dateFilter, setDateFilter] = useState<TripDateFilter>('upcoming');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
   const [deletedSnapshot, setDeletedSnapshot] = useState<DeletedTripSnapshot | null>(null);
   const [seeding, setSeeding] = useState(false);
 
   const todayISO = getTodayLocalISO();
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
   const filteredTrips = useMemo(() => {
-    if (dateFilter === 'all') return trips;
     return trips.filter((trip) => {
-      const compareDate = trip.endDate || trip.startDate;
-      if (!compareDate) return dateFilter === 'upcoming';
-      const isCompleted = compareDate < todayISO;
-      return dateFilter === 'completed' ? isCompleted : !isCompleted;
+      if (dateFilter !== 'all') {
+        const compareDate = trip.endDate || trip.startDate;
+        if (!compareDate) {
+          if (dateFilter !== 'upcoming') return false;
+        } else {
+          const isCompleted = compareDate < todayISO;
+          if (dateFilter === 'completed' ? !isCompleted : isCompleted) {
+            return false;
+          }
+        }
+      }
+
+      if (normalizedQuery) {
+        const matchesName = trip.name.toLowerCase().includes(normalizedQuery);
+        const matchesDestination = trip.destination.toLowerCase().includes(normalizedQuery);
+        return matchesName || matchesDestination;
+      }
+
+      return true;
     });
-  }, [trips, dateFilter, todayISO]);
+  }, [trips, dateFilter, todayISO, normalizedQuery]);
+
+  useEffect(() => {
+    if (searchOpen) {
+      const timer = window.setTimeout(() => {
+        searchInputRef.current?.focus();
+      }, 80);
+      return () => window.clearTimeout(timer);
+    }
+  }, [searchOpen]);
 
   useEffect(() => {
     if (authReady && !user) {
@@ -164,6 +197,7 @@ export const TripsPage: React.FC = () => {
           notes: data.notes,
           time: data.time,
           category: data.category,
+          status: data.status,
           flightDetails: data.flightDetails,
           lodgingDetails: data.lodgingDetails,
           transitDetails: data.transitDetails,
@@ -306,58 +340,173 @@ export const TripsPage: React.FC = () => {
           </CardContent>
         </Card>
       ) : (
-        <Stack spacing={1.75}>
-          <ToggleButtonGroup
-            value={dateFilter}
-            exclusive
-            fullWidth
-            onChange={(_, next: TripDateFilter | null) => {
-              if (next) setDateFilter(next);
-            }}
-            aria-label="Filter trips by date"
-            sx={{
-              background: theme.glass.pillTrackBg,
-              backdropFilter: theme.glass.backdrop,
-              WebkitBackdropFilter: theme.glass.backdrop,
-              p: 0.5,
-              borderRadius: 999,
-              border: theme.glass.border,
-              boxShadow: theme.glass.shadow,
-              '& .MuiToggleButton-root': {
-                border: 'none',
-                borderRadius: '999px !important',
-                py: 0.85,
-                px: 1,
-                textTransform: 'none',
-                fontWeight: 600,
-                fontSize: '0.84rem',
-                color: 'text.primary',
-                whiteSpace: 'nowrap',
-                transition: 'background-color 0.16s ease, color 0.16s ease',
-                '&.Mui-selected': {
-                  bgcolor: theme.glass.pillActiveBg,
-                  color: theme.glass.pillActiveColor,
-                  fontWeight: 700,
-                  boxShadow: isLight
-                    ? 'inset 0 1px 0 rgba(255, 255, 255, 0.7)'
-                    : 'inset 0 1px 0 rgba(255, 255, 255, 0.14)',
-                  '&:hover': {
-                    bgcolor: theme.glass.pillActiveBg,
+        <Stack spacing={1.5}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <ToggleButtonGroup
+              value={dateFilter}
+              exclusive
+              fullWidth
+              onChange={(_, next: TripDateFilter | null) => {
+                if (next) setDateFilter(next);
+              }}
+              aria-label="Filter trips by date"
+              sx={{
+                flex: 1,
+                minWidth: 0,
+                background: theme.glass.pillTrackBg,
+                backdropFilter: theme.glass.menuBackdrop,
+                WebkitBackdropFilter: theme.glass.menuBackdrop,
+                p: 0.5,
+                borderRadius: 999,
+                border: theme.glass.border,
+                boxShadow: theme.glass.shadow,
+                '& .MuiToggleButton-root': {
+                  border: '1px solid transparent',
+                  borderRadius: '999px !important',
+                  py: 0.85,
+                  px: 1,
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  fontSize: '0.84rem',
+                  color: 'text.primary',
+                  whiteSpace: 'nowrap',
+                  transition:
+                    'background 0.18s ease, color 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease',
+                  '&.Mui-selected': {
+                    background: theme.glass.pillActiveBg,
+                    color: theme.glass.pillActiveColor,
+                    fontWeight: 700,
+                    borderColor: alpha(theme.palette.primary.main, isLight ? 0.22 : 0.34),
+                    boxShadow: theme.glass.pillActiveShadow,
+                    '&:hover': {
+                      background: theme.glass.pillActiveBg,
+                    },
                   },
                 },
-              },
-            }}
-          >
-            <ToggleButton value="upcoming" aria-label="Upcoming trips">
-              Upcoming
-            </ToggleButton>
-            <ToggleButton value="completed" aria-label="Completed trips">
-              Completed
-            </ToggleButton>
-            <ToggleButton value="all" aria-label="All trips">
-              All
-            </ToggleButton>
-          </ToggleButtonGroup>
+              }}
+            >
+              <ToggleButton value="upcoming" aria-label="Upcoming trips">
+                Upcoming
+              </ToggleButton>
+              <ToggleButton value="completed" aria-label="Completed trips">
+                Completed
+              </ToggleButton>
+              <ToggleButton value="all" aria-label="All trips">
+                All
+              </ToggleButton>
+            </ToggleButtonGroup>
+
+            <Tooltip title={searchOpen ? 'Close search' : 'Search trips'}>
+              <IconButton
+                aria-label={searchOpen ? 'Close search' : 'Search trips'}
+                aria-expanded={searchOpen}
+                onClick={() => {
+                  if (searchOpen) {
+                    setSearchOpen(false);
+                    setSearchQuery('');
+                  } else {
+                    setSearchOpen(true);
+                  }
+                }}
+                sx={{
+                  width: 46,
+                  height: 46,
+                  minWidth: 46,
+                  minHeight: 46,
+                  borderRadius: '50%',
+                  flexShrink: 0,
+                  color: searchOpen || normalizedQuery ? 'primary.main' : 'text.primary',
+                  background:
+                    searchOpen || normalizedQuery
+                      ? theme.glass.pillActiveBg
+                      : theme.glass.controlBg,
+                  backdropFilter: theme.glass.menuBackdrop,
+                  WebkitBackdropFilter: theme.glass.menuBackdrop,
+                  border:
+                    searchOpen || normalizedQuery
+                      ? `1px solid ${alpha(theme.palette.primary.main, 0.42)}`
+                      : theme.glass.border,
+                  boxShadow:
+                    searchOpen || normalizedQuery
+                      ? theme.glass.pillActiveShadow
+                      : theme.glass.shadow,
+                  transition: 'transform 0.16s ease, background 0.2s ease, border-color 0.2s ease',
+                  '&:hover': {
+                    transform: 'scale(1.04)',
+                    background:
+                      searchOpen || normalizedQuery
+                        ? theme.glass.pillActiveBg
+                        : isLight
+                          ? 'rgba(255, 255, 255, 0.92)'
+                          : 'rgba(38, 48, 62, 0.8)',
+                  },
+                  '&:active': {
+                    transform: 'scale(0.94)',
+                  },
+                }}
+              >
+                {searchOpen ? (
+                  <CloseRoundedIcon sx={{ fontSize: 20 }} />
+                ) : (
+                  <SearchRoundedIcon sx={{ fontSize: 20 }} />
+                )}
+              </IconButton>
+            </Tooltip>
+          </Stack>
+
+          <Collapse in={searchOpen} unmountOnExit>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                px: 1.75,
+                py: 0.7,
+                borderRadius: 999,
+                background: theme.glass.controlBg,
+                backdropFilter: theme.glass.menuBackdrop,
+                WebkitBackdropFilter: theme.glass.menuBackdrop,
+                border: theme.glass.border,
+                boxShadow: theme.glass.shadow,
+              }}
+            >
+              <SearchRoundedIcon
+                sx={{
+                  fontSize: 20,
+                  color: normalizedQuery ? 'primary.main' : 'text.secondary',
+                  flexShrink: 0,
+                }}
+              />
+              <InputBase
+                inputRef={searchInputRef}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search trip by name or destination..."
+                inputProps={{ 'aria-label': 'Search trips by name or destination' }}
+                sx={{
+                  flex: 1,
+                  fontSize: '0.9rem',
+                  fontWeight: 500,
+                  '& input::placeholder': {
+                    opacity: 0.72,
+                  },
+                }}
+              />
+              {searchQuery && (
+                <IconButton
+                  size="small"
+                  aria-label="Clear search query"
+                  onClick={() => {
+                    setSearchQuery('');
+                    searchInputRef.current?.focus();
+                  }}
+                  sx={{ p: 0.4, color: 'text.secondary' }}
+                >
+                  <CloseRoundedIcon sx={{ fontSize: 17 }} />
+                </IconButton>
+              )}
+            </Box>
+          </Collapse>
 
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 0.5 }}>
             <Typography
@@ -389,21 +538,39 @@ export const TripsPage: React.FC = () => {
                 }}
               >
                 <Typography variant="subtitle1" fontWeight={700}>
-                  {dateFilter === 'completed' ? 'No completed trips yet' : 'No upcoming trips'}
+                  {normalizedQuery
+                    ? `No trips matching "${searchQuery.trim()}"`
+                    : dateFilter === 'completed'
+                      ? 'No completed trips yet'
+                      : 'No upcoming trips'}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 300 }}>
-                  {dateFilter === 'completed'
-                    ? 'Trips whose end date has passed will appear here.'
-                    : 'Trips starting today or in the future will appear here.'}
+                  {normalizedQuery
+                    ? 'Try a different trip name or destination, or switch date filters.'
+                    : dateFilter === 'completed'
+                      ? 'Trips whose end date has passed will appear here.'
+                      : 'Trips starting today or in the future will appear here.'}
                 </Typography>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={() => setDateFilter('all')}
-                  sx={{ mt: 0.5 }}
-                >
-                  Show All Trips
-                </Button>
+                <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
+                  {normalizedQuery && (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => setSearchQuery('')}
+                    >
+                      Clear Search
+                    </Button>
+                  )}
+                  {dateFilter !== 'all' && (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => setDateFilter('all')}
+                    >
+                      Show All Trips
+                    </Button>
+                  )}
+                </Stack>
               </CardContent>
             </Card>
           ) : (

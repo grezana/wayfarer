@@ -169,7 +169,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         slotProps={{
           paper: {
-            sx: { borderRadius: '16px', minWidth: 190, maxHeight: 320 },
+            sx: { borderRadius: '20px', minWidth: 196, maxHeight: 340 },
           },
         }}
       >
@@ -185,12 +185,12 @@ export const TransitCard: React.FC<TransitCardProps> = ({
           <ListItemText>Edit transit</ListItemText>
         </MenuItem>
 
-        <Divider />
+        <Divider sx={{ my: 0.5 }} />
         <Typography
           variant="caption"
           color="text.secondary"
           fontWeight={700}
-          sx={{ px: 2, py: 0.5, display: 'block' }}
+          sx={{ px: 1.5, py: 0.4, display: 'block', letterSpacing: '0.06em' }}
         >
           MOVE TO DAY
         </Typography>

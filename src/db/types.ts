@@ -8,6 +8,8 @@ export type PlaceCategory =
   | 'shopping'
   | 'other';
 
+export type PlaceStatus = 'plan' | 'completed' | 'cancelled';
+
 export type ExpenseCategory =
   | 'flights'
   | 'lodging'
@@ -82,6 +84,7 @@ export interface Place {
   notes?: string;
   time?: string;
   category: PlaceCategory;
+  status?: PlaceStatus;
   flightDetails?: FlightDetails;
   lodgingDetails?: LodgingDetails;
   transitDetails?: TransitDetails;

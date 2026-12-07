@@ -64,15 +64,22 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
     },
   ];
 
+  const isLight = theme.palette.mode === 'light';
+  const rimStart = isLight ? 'rgba(255, 255, 255, 0.95)' : alpha(theme.palette.primary.main, 0.55);
+  const rimMid = isLight ? 'rgba(255, 255, 255, 0.42)' : 'rgba(255, 255, 255, 0.12)';
+  const rimEnd = isLight ? 'rgba(255, 255, 255, 0.85)' : alpha(theme.palette.secondary.main, 0.48);
+
   return (
     <Box
       sx={{
+        position: 'relative',
+        zIndex: 1,
         display: 'grid',
         gridTemplateColumns: {
           xs: 'repeat(2, minmax(0, 1fr))',
           md: 'repeat(4, minmax(0, 1fr))',
         },
-        gap: { xs: 1.25, sm: 1.5 },
+        gap: { xs: 1.35, sm: 1.5 },
       }}
     >
       {stats.map((item) => (
@@ -88,16 +95,45 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
             }
           }}
           sx={{
-            p: { xs: 1.65, sm: 2 },
-            borderRadius: '20px',
+            position: 'relative',
+            overflow: 'hidden',
+            p: { xs: 1.75, sm: 2 },
+            borderRadius: '22px',
             cursor: 'pointer',
             minWidth: 0,
+            background: isLight
+              ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.56) 100%)'
+              : 'linear-gradient(155deg, rgba(16, 22, 36, 0.62) 0%, rgba(12, 16, 28, 0.52) 100%)',
+            backdropFilter: 'blur(26px) saturate(190%)',
+            WebkitBackdropFilter: 'blur(26px) saturate(190%)',
+            border: isLight
+              ? '1px solid rgba(255, 255, 255, 0.88)'
+              : '1px solid rgba(255, 255, 255, 0.14)',
+            boxShadow: isLight
+              ? `0 12px 30px rgba(15, 23, 42, 0.06), inset 0 1.5px 0 rgba(255, 255, 255, 0.94)`
+              : `0 14px 34px rgba(0, 0, 0, 0.44), 0 0 18px ${alpha(theme.palette.primary.main, 0.08)}, inset 0 1.5px 0 rgba(255, 255, 255, 0.20)`,
+            transition: 'transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease',
+            '&::before': {
+              content: '""',
+              position: 'absolute',
+              inset: 0,
+              borderRadius: 'inherit',
+              padding: '1px',
+              background: `linear-gradient(145deg, ${rimStart} 0%, ${rimMid} 50%, ${rimEnd} 100%)`,
+              WebkitMask:
+                'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+              WebkitMaskComposite: 'xor',
+              maskComposite: 'exclude',
+              pointerEvents: 'none',
+            },
             '&:hover': {
-              transform: 'translateY(-1px)',
-              borderColor: alpha(theme.palette.primary.main, 0.38),
+              transform: 'translateY(-2px)',
+              boxShadow: isLight
+                ? `0 16px 36px rgba(15, 23, 42, 0.10), inset 0 1.5px 0 rgba(255, 255, 255, 0.98)`
+                : `0 18px 40px rgba(0, 0, 0, 0.56), 0 0 24px ${alpha(theme.palette.primary.main, 0.16)}, inset 0 1.5px 0 rgba(255, 255, 255, 0.28)`,
             },
             '&:active': {
-              transform: 'scale(0.985)',
+              transform: 'scale(0.98)',
             },
             '&:focus-visible': {
               outline: `2px solid ${theme.palette.primary.main}`,

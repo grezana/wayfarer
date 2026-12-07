@@ -1,15 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="bgMask" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#006A6A" />
-      <stop offset="100%" stop-color="#003737" />
+    <linearGradient id="tmWhiteMask" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F2F6FC" />
+    </linearGradient>
+    <linearGradient id="tmPinGradMask" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#0EA5E9" />
+      <stop offset="55%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
     </linearGradient>
   </defs>
-  <rect width="512" height="512" fill="url(#bgMask)" />
-  <g transform="translate(72, 72) scale(0.72)">
-    <circle cx="256" cy="256" r="150" fill="none" stroke="#CCE8E7" stroke-width="16" opacity="0.38" />
-    <path d="M256 112 C194 112 144 162 144 224 C144 305 256 406 256 406 C256 406 368 305 368 224 C368 162 318 112 256 112 Z" fill="#4DDADA" />
-    <polygon points="256,166 288,224 256,282 224,224" fill="#002020" />
-    <circle cx="256" cy="224" r="14" fill="#FFFFFF" />
+  <rect width="512" height="512" fill="url(#tmWhiteMask)" />
+  <g transform="translate(66, 66) scale(0.742)">
+    <ellipse cx="256" cy="410" rx="58" ry="14" fill="#2563EB" opacity="0.14" />
+    <path
+      d="M256 85 C180 85 120 145 120 221 C120 312 256 402 256 402 C256 402 392 312 392 221 C392 145 332 85 256 85 Z"
+      fill="url(#tmPinGradMask)"
+    />
+    <circle cx="256" cy="216" r="74" fill="#FFFFFF" opacity="0.16" />
+    <path
+      d="M318.6 164 C323.2 168.5 321.1 177.3 315.2 183.2 L286.9 211.5 L303.5 276 L290.9 288.5 L264.3 234.1 L238.7 259.7 L244.8 281.6 L235.2 291.2 L220.3 270.4 L199.5 255.5 L209.1 245.9 L230.9 252 L256.5 226.4 L202.1 199.7 L214.7 187.2 L279.2 203.7 L307.5 175.5 C313.3 169.6 314.1 159.5 318.6 164 Z"
+      fill="#FFFFFF"
+    />
   </g>
 </svg>

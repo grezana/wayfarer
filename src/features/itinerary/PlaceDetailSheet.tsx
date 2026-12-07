@@ -18,7 +18,12 @@ import LocationOnIcon from '@mui/icons-material/LocationOn';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import type { Expense, Place } from '../../db';
 import { formatCurrency } from '../trips/tripCovers';
-import { getCategoryMeta, getDateForTripDay } from './placeCategories';
+import {
+  getCategoryMeta,
+  getDateForTripDay,
+  getPlaceStatusMeta,
+  supportsPlaceStatus,
+} from './placeCategories';
 
 interface PlaceDetailSheetProps {
   place: Place | null;
@@ -38,7 +43,10 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
   onOpenItinerary,
 }) => {
   const theme = useTheme();
+  const isLight = theme.palette.mode === 'light';
   const meta = place ? getCategoryMeta(place.category) : null;
+  const showStatus = place ? supportsPlaceStatus(place.category) : false;
+  const statusMeta = place ? getPlaceStatusMeta(place.status ?? 'plan') : null;
 
   const externalMapsUrl = place
     ? `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`
@@ -112,6 +120,22 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                     '& .MuiChip-icon': { color: meta.color, fontSize: 15 },
                   }}
                 />
+                {showStatus && statusMeta && (
+                  <Chip
+                    size="small"
+                    icon={statusMeta.icon}
+                    label={statusMeta.label}
+                    sx={{
+                      height: 24,
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      bgcolor: alpha(statusMeta.color, isLight ? 0.12 : 0.22),
+                      border: `1px solid ${alpha(statusMeta.color, 0.28)}`,
+                      color: statusMeta.color,
+                      '& .MuiChip-icon': { color: statusMeta.color, fontSize: 15 },
+                    }}
+                  />
+                )}
                 <Chip
                   size="small"
                   variant="outlined"
@@ -166,8 +190,9 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 sx={{
                   p: 1.5,
                   borderRadius: '16px',
-                  bgcolor: theme.glass.wellBg,
+                  background: theme.glass.wellBg,
                   border: theme.glass.subtleBorder,
+                  boxShadow: theme.glass.subtleShadow,
                 }}
               >
                 <Typography variant="caption" color="text.secondary" fontWeight={700} display="block">
@@ -186,8 +211,9 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 sx={{
                   p: 1.5,
                   borderRadius: '16px',
-                  bgcolor: theme.glass.wellBg,
+                  background: theme.glass.wellBg,
                   border: theme.glass.subtleBorder,
+                  boxShadow: theme.glass.subtleShadow,
                 }}
               >
                 <Typography variant="caption" color="text.secondary" fontWeight={700} display="block">
@@ -211,8 +237,9 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 mt: 2,
                 p: 1.75,
                 borderRadius: '16px',
-                bgcolor: theme.glass.wellBg,
+                background: theme.glass.wellBg,
                 border: theme.glass.subtleBorder,
+                boxShadow: theme.glass.subtleShadow,
               }}
             >
               <Typography variant="body2" color="text.primary" sx={{ whiteSpace: 'pre-line' }}>

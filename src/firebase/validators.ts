@@ -17,6 +17,7 @@ import type {
   NewTrip,
   Place,
   PlaceCategory,
+  PlaceStatus,
   TransitDetails,
   Trip,
   TripDocument,
@@ -58,6 +59,8 @@ const VALID_PLACE_CATEGORIES: PlaceCategory[] = [
   'shopping',
   'other',
 ];
+
+const VALID_PLACE_STATUSES: PlaceStatus[] = ['plan', 'completed', 'cancelled'];
 
 const VALID_EXPENSE_CATEGORIES: ExpenseCategory[] = [
   'flights',
@@ -268,6 +271,9 @@ export function buildPlaceCreatePayload(
 
   if (data.notes?.trim()) payload.notes = data.notes.trim().slice(0, 2000);
   if (data.time?.trim()) payload.time = clampStr(data.time, 20);
+  if (data.status && VALID_PLACE_STATUSES.includes(data.status)) {
+    payload.status = data.status;
+  }
   const flight = sanitizeFlightDetails(data.flightDetails);
   if (flight) payload.flightDetails = flight;
   const lodging = sanitizeLodgingDetails(data.lodgingDetails);
@@ -304,6 +310,12 @@ export function buildPlaceUpdatePayload(
     payload.category = VALID_PLACE_CATEGORIES.includes(changes.category)
       ? changes.category
       : 'other';
+  }
+  if ('status' in changes) {
+    payload.status =
+      changes.status && VALID_PLACE_STATUSES.includes(changes.status)
+        ? changes.status
+        : deleteField();
   }
   if ('notes' in changes) {
     payload.notes = changes.notes?.trim()

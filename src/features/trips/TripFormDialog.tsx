@@ -2,12 +2,9 @@ import React, { useEffect, useState } from 'react';
 import {
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   IconButton,
   Stack,
+  SwipeableDrawer,
   TextField,
   Typography,
   useMediaQuery,
@@ -110,39 +107,76 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   };
 
   return (
-    <Dialog
+    <SwipeableDrawer
+      anchor="bottom"
       open={open}
       onClose={onClose}
-      fullScreen={isMobile}
-      fullWidth
-      maxWidth="sm"
+      onOpen={() => {}}
+      disableSwipeToOpen
       PaperProps={{
         sx: {
-          borderRadius: isMobile ? 0 : '26px',
+          borderTopLeftRadius: 26,
+          borderTopRightRadius: 26,
+          maxWidth: 'sm',
+          mx: 'auto',
+          maxHeight: '92dvh',
+          display: 'flex',
+          flexDirection: 'column',
+          px: 2.5,
+          pt: 1.25,
+          pb: 'calc(24px + env(safe-area-inset-bottom))',
         },
       }}
     >
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        <DialogTitle
-          component="div"
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+          flex: 1,
+        }}
+      >
+        <Box
+          sx={{
+            width: 36,
+            height: 4,
+            borderRadius: 999,
+            bgcolor: 'text.disabled',
+            mx: 'auto',
+            mb: 1.75,
+            opacity: 0.45,
+            flexShrink: 0,
+          }}
+        />
+
+        <Box
           sx={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            pt: isMobile ? 'calc(16px + env(safe-area-inset-top))' : 2.5,
-            pb: 1.5,
+            mb: 2,
+            flexShrink: 0,
           }}
         >
           <Typography variant="h6" component="h2" fontWeight={700}>
             {initialTrip ? 'Edit Trip' : 'Plan a New Trip'}
           </Typography>
-          <IconButton onClick={onClose} edge="end" aria-label="Close dialog">
-            <CloseIcon />
+          <IconButton size="small" onClick={onClose} aria-label="Close">
+            <CloseIcon fontSize="small" />
           </IconButton>
-        </DialogTitle>
+        </Box>
 
-        <DialogContent sx={{ pt: 1 }}>
-          <Stack spacing={2.25} sx={{ mt: 0.5 }}>
+        <Box
+          sx={{
+            overflowY: 'auto',
+            flex: 1,
+            minHeight: 0,
+            pt: 0.75,
+            pb: 0.5,
+          }}
+        >
+          <Stack spacing={2.25}>
             <Box>
               <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ display: 'block', mb: 1 }}>
                 CARD THEME
@@ -234,12 +268,12 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
               />
             </Stack>
 
-            <Stack direction="row" spacing={1.5}>
+            <Stack direction="row" spacing={1.25}>
               <CurrencyField
                 value={currency}
                 onChange={setCurrency}
                 extraCodes={initialTrip ? Object.keys(initialTrip.exchangeRates ?? {}) : []}
-                sx={{ width: { xs: 124, sm: 140 }, flexShrink: 0 }}
+                sx={{ width: { xs: 120, sm: 136 }, flexShrink: 0 }}
               />
 
               <TextField
@@ -252,28 +286,19 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
               />
             </Stack>
           </Stack>
-        </DialogContent>
+        </Box>
 
-        <DialogActions
-          sx={{
-            px: 3,
-            pt: 1.5,
-            pb: isMobile ? 'calc(16px + env(safe-area-inset-bottom))' : 2.5,
-            gap: 1,
-          }}
+        <Button
+          type="submit"
+          variant="contained"
+          size="large"
+          fullWidth
+          disabled={!isFormValid || submitting}
+          sx={{ mt: 2, py: 1.4, flexShrink: 0 }}
         >
-          <Button onClick={onClose} color="inherit">
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={!isFormValid || submitting}
-          >
-            {initialTrip ? 'Save Changes' : 'Create Trip'}
-          </Button>
-        </DialogActions>
+          {initialTrip ? 'Save Changes' : 'Create Trip'}
+        </Button>
       </form>
-    </Dialog>
+    </SwipeableDrawer>
   );
 };

@@ -154,8 +154,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                   fontSize: '0.72rem',
                   fontWeight: 600,
                   fontVariantNumeric: 'tabular-nums',
-                  bgcolor: theme.glass.wellBg,
+                  background: theme.glass.wellBg,
                   border: theme.glass.subtleBorder,
+                  boxShadow: theme.glass.subtleShadow,
                   color: 'text.secondary',
                 }}
               />
@@ -248,8 +249,11 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                     px: 0.75,
                     py: 0.25,
                     borderRadius: 999,
-                    bgcolor: theme.glass.wellBg,
-                    backdropFilter: 'blur(8px)',
+                    background: theme.glass.wellBg,
+                    backdropFilter: 'blur(12px)',
+                    WebkitBackdropFilter: 'blur(12px)',
+                    border: theme.glass.subtleBorder,
+                    boxShadow: theme.glass.subtleShadow,
                     display: 'flex',
                     alignItems: 'center',
                   }}
@@ -380,12 +384,12 @@ export const FlightCard: React.FC<FlightCardProps> = ({
           <ListItemText>Edit flight</ListItemText>
         </MenuItem>
 
-        <Divider />
+        <Divider sx={{ my: 0.5 }} />
         <Typography
           variant="caption"
           color="text.secondary"
           fontWeight={700}
-          sx={{ px: 2, py: 0.5, display: 'block' }}
+          sx={{ px: 1.5, py: 0.4, display: 'block', letterSpacing: '0.06em' }}
         >
           MOVE TO DAY
         </Typography>
@@ -482,9 +486,10 @@ export const FlightCard: React.FC<FlightCardProps> = ({
             <Box
               sx={{
                 p: 1.75,
-                borderRadius: '16px',
-                bgcolor: theme.glass.wellBg,
+                borderRadius: '18px',
+                background: theme.glass.wellBg,
                 border: theme.glass.subtleBorder,
+                boxShadow: theme.glass.subtleShadow,
                 display: 'grid',
                 gridTemplateColumns: '1fr auto 1fr',
                 alignItems: 'center',
@@ -550,8 +555,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                   sx={{
                     p: 1.5,
                     borderRadius: '16px',
-                    bgcolor: theme.glass.wellBg,
+                    background: theme.glass.wellBg,
                     border: theme.glass.subtleBorder,
+                    boxShadow: theme.glass.subtleShadow,
                   }}
                 >
                   <Typography
@@ -574,8 +580,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                 sx={{
                   p: 1.5,
                   borderRadius: '16px',
-                  bgcolor: theme.glass.wellBg,
+                  background: theme.glass.wellBg,
                   border: theme.glass.subtleBorder,
+                  boxShadow: theme.glass.subtleShadow,
                 }}
               >
                 <Typography

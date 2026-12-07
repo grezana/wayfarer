@@ -332,6 +332,7 @@ export async function fetchAllCloudData(uid: string): Promise<{
             notes: data.notes,
             time: data.time,
             category: data.category,
+            status: data.status,
             flightDetails: data.flightDetails,
             lodgingDetails: data.lodgingDetails,
             transitDetails: data.transitDetails,

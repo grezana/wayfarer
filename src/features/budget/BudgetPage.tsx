@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Alert,
@@ -11,6 +11,9 @@ import {
   Fab,
   IconButton,
   LinearProgress,
+  ListItemIcon,
+  ListItemText,
+  Menu,
   MenuItem,
   Select,
   Snackbar,
@@ -23,21 +26,37 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import EditIcon from '@mui/icons-material/Edit';
+import MoreVertIcon from '@mui/icons-material/MoreVert';
+import FilterListRoundedIcon from '@mui/icons-material/FilterListRounded';
+import CheckIcon from '@mui/icons-material/Check';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import {
   useExpenses,
+  usePlaces,
   useTrips,
   type Expense,
+  type ExpenseCategory,
   type NewExpense,
+  type NewPlace,
+  type Place,
 } from '../../db';
-import { formatCurrency } from '../trips/tripCovers';
+import { formatCurrency, getTripDurationDays } from '../trips/tripCovers';
 import {
   EXPENSE_CATEGORIES,
   convertToTripCurrency,
   getExpenseCategoryMeta,
 } from '../expenses/expenseCategories';
 import { QuickExpenseSheet } from '../expenses/QuickExpenseSheet';
+import {
+  PlaceFormDialog,
+  type PlaceExpenseInput,
+} from '../itinerary/PlaceFormDialog';
+import {
+  getISODateForTripDay,
+  mapPlaceCategoryToExpenseCategory,
+} from '../itinerary/placeCategories';
 import { ExchangeRatesDialog } from './ExchangeRatesDialog';
 import {
   BudgetCharts,
@@ -74,10 +93,53 @@ export const BudgetPage: React.FC = () => {
     deleteExpense,
   } = useExpenses(activeTripId);
 
+  const { places, updatePlace } = usePlaces(activeTripId);
+
   const [expenseSheetOpen, setExpenseSheetOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [placeDialogOpen, setPlaceDialogOpen] = useState(false);
+  const [editingLinkedPlace, setEditingLinkedPlace] = useState<Place | null>(null);
+  const [editingLinkedExpense, setEditingLinkedExpense] = useState<Expense | null>(null);
   const [ratesDialogOpen, setRatesDialogOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const [selectedCategory, setSelectedCategory] = useState<'all' | ExpenseCategory>('all');
+  const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null);
+  const [actionAnchorEl, setActionAnchorEl] = useState<HTMLElement | null>(null);
+  const [actionExpense, setActionExpense] = useState<Expense | null>(null);
+
+  useEffect(() => {
+    setSelectedCategory('all');
+    setFilterAnchorEl(null);
+    setActionAnchorEl(null);
+    setActionExpense(null);
+  }, [activeTripId]);
+
+  const placeById = useMemo(() => {
+    const map = new Map<number, Place>();
+    places.forEach((place) => {
+      if (place.id !== undefined) {
+        map.set(place.id, place);
+      }
+    });
+    return map;
+  }, [places]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Partial<Record<ExpenseCategory, number>> = {};
+    expenses.forEach((exp) => {
+      counts[exp.category] = (counts[exp.category] ?? 0) + 1;
+    });
+    return counts;
+  }, [expenses]);
+
+  const filteredExpenses = useMemo(
+    () =>
+      selectedCategory === 'all'
+        ? expenses
+        : expenses.filter((exp) => exp.category === selectedCategory),
+    [expenses, selectedCategory]
+  );
 
   const usedForeignCurrencies = useMemo(() => {
     if (!activeTrip) return [];
@@ -165,6 +227,65 @@ export const BudgetPage: React.FC = () => {
     }
   };
 
+  const handleOpenEditExpense = (expense: Expense) => {
+    const linkedPlace =
+      expense.placeId !== undefined ? placeById.get(expense.placeId) : undefined;
+    if (linkedPlace) {
+      setEditingLinkedPlace(linkedPlace);
+      setEditingLinkedExpense(expense);
+      setPlaceDialogOpen(true);
+    } else {
+      setEditingExpense(expense);
+      setExpenseSheetOpen(true);
+    }
+  };
+
+  const handleSaveLinkedPlace = async (
+    data: NewPlace,
+    existingPlaceId?: number,
+    expenseInput?: PlaceExpenseInput | null
+  ) => {
+    if (!activeTrip || existingPlaceId === undefined) return;
+    await updatePlace(existingPlaceId, data);
+
+    const expenseDate = getISODateForTripDay(activeTrip.startDate, data.day);
+    const expenseCategory = mapPlaceCategoryToExpenseCategory(data.category);
+
+    if (expenseInput && expenseInput.amount > 0) {
+      if (editingLinkedExpense?.id !== undefined) {
+        await updateExpense(editingLinkedExpense.id, {
+          amount: expenseInput.amount,
+          currency: expenseInput.currency,
+          category: expenseCategory,
+          date: expenseDate,
+          note: data.name,
+          placeId: existingPlaceId,
+        });
+      } else {
+        await addExpense({
+          tripId: data.tripId,
+          amount: expenseInput.amount,
+          currency: expenseInput.currency,
+          category: expenseCategory,
+          date: expenseDate,
+          note: data.name,
+          placeId: existingPlaceId,
+        });
+      }
+      setToastMessage(`Updated "${data.name}" & synced itinerary`);
+    } else if (editingLinkedExpense?.id !== undefined) {
+      await deleteExpense(editingLinkedExpense.id);
+      setToastMessage(`Updated "${data.name}" & removed cost`);
+    }
+  };
+
+  const handleDeleteExpense = async (expense: Expense) => {
+    if (expense.id !== undefined) {
+      await deleteExpense(expense.id);
+      setToastMessage('Expense deleted');
+    }
+  };
+
   if (tripsLoading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1, py: 8 }}>
@@ -224,8 +345,8 @@ export const BudgetPage: React.FC = () => {
               flexDirection: 'column',
               justifyContent: 'center',
               background: theme.glass.controlBg,
-              backdropFilter: theme.glass.backdrop,
-              WebkitBackdropFilter: theme.glass.backdrop,
+              backdropFilter: theme.glass.menuBackdrop,
+              WebkitBackdropFilter: theme.glass.menuBackdrop,
               border: theme.glass.border,
               boxShadow: theme.glass.shadow,
             }}
@@ -281,8 +402,8 @@ export const BudgetPage: React.FC = () => {
               fontSize: '0.84rem',
               whiteSpace: 'nowrap',
               background: theme.glass.controlBg,
-              backdropFilter: theme.glass.backdrop,
-              WebkitBackdropFilter: theme.glass.backdrop,
+              backdropFilter: theme.glass.menuBackdrop,
+              WebkitBackdropFilter: theme.glass.menuBackdrop,
               border: theme.glass.border,
               boxShadow: theme.glass.shadow,
               '&:hover': {
@@ -312,12 +433,10 @@ export const BudgetPage: React.FC = () => {
                   fontVariantNumeric: 'tabular-nums',
                   color: 'text.primary',
                   background: theme.glass.controlBg,
-                  backdropFilter: theme.glass.backdrop,
-                  WebkitBackdropFilter: theme.glass.backdrop,
+                  backdropFilter: theme.glass.menuBackdrop,
+                  WebkitBackdropFilter: theme.glass.menuBackdrop,
                   border: theme.glass.border,
-                  boxShadow: isLight
-                    ? '0 4px 14px rgba(15, 23, 42, 0.05)'
-                    : '0 4px 16px rgba(0, 0, 0, 0.35)',
+                  boxShadow: theme.glass.subtleShadow,
                 }}
               />
             ))}
@@ -493,16 +612,66 @@ export const BudgetPage: React.FC = () => {
           />
         </Stack>
 
-        <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 0.5 }}>
+        <Stack spacing={1.25} sx={{ minWidth: 0 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 1,
+              px: 0.5,
+            }}
+          >
             <Typography
               variant="caption"
               color="text.secondary"
               fontWeight={700}
               sx={{ letterSpacing: '0.07em', fontSize: '0.72rem' }}
             >
-              RECENT EXPENSES ({expenses.length})
+              RECENT EXPENSES ({filteredExpenses.length})
             </Typography>
+
+            <Button
+              size="small"
+              startIcon={<FilterListRoundedIcon sx={{ fontSize: 16 }} />}
+              onClick={(e) => setFilterAnchorEl(e.currentTarget)}
+              sx={{
+                minHeight: 34,
+                px: 1.5,
+                py: 0.4,
+                borderRadius: 999,
+                fontSize: '0.76rem',
+                fontWeight: 600,
+                textTransform: 'none',
+                color: selectedCategory === 'all' ? 'text.primary' : 'primary.main',
+                background:
+                  selectedCategory === 'all'
+                    ? theme.glass.controlBg
+                    : theme.glass.pillActiveBg,
+                backdropFilter: theme.glass.menuBackdrop,
+                WebkitBackdropFilter: theme.glass.menuBackdrop,
+                border:
+                  selectedCategory === 'all'
+                    ? theme.glass.border
+                    : `1px solid ${alpha(theme.palette.primary.main, 0.35)}`,
+                boxShadow:
+                  selectedCategory === 'all'
+                    ? theme.glass.subtleShadow
+                    : theme.glass.pillActiveShadow,
+                '&:hover': {
+                  background:
+                    selectedCategory === 'all'
+                      ? isLight
+                        ? 'rgba(255, 255, 255, 0.92)'
+                        : 'rgba(38, 48, 62, 0.8)'
+                      : theme.glass.pillActiveBg,
+                },
+              }}
+            >
+              {selectedCategory === 'all'
+                ? 'Filter'
+                : getExpenseCategoryMeta(selectedCategory).label}
+            </Button>
           </Box>
 
           {expensesLoading ? (
@@ -536,9 +705,33 @@ export const BudgetPage: React.FC = () => {
                 </Button>
               </CardContent>
             </Card>
+          ) : filteredExpenses.length === 0 ? (
+            <Card
+              sx={{
+                borderStyle: 'dashed',
+                borderWidth: 1.5,
+                borderColor: alpha(theme.palette.primary.main, 0.28),
+              }}
+            >
+              <CardContent sx={{ p: 2.75, textAlign: 'center' }}>
+                <Typography variant="subtitle2" fontWeight={700} gutterBottom>
+                  No {getExpenseCategoryMeta(selectedCategory as ExpenseCategory).label} expenses
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                  Try selecting another category or view all trip expenses.
+                </Typography>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => setSelectedCategory('all')}
+                >
+                  Show All Expenses
+                </Button>
+              </CardContent>
+            </Card>
           ) : (
-            <Stack spacing={1.25} sx={{ minWidth: 0 }}>
-              {expenses.map((expense) => {
+            <Stack spacing={0.85} sx={{ minWidth: 0 }}>
+              {filteredExpenses.map((expense) => {
                 const meta = getExpenseCategoryMeta(expense.category);
                 const isForeign = expense.currency !== activeTrip.currency;
                 const converted = convertToTripCurrency(
@@ -550,35 +743,34 @@ export const BudgetPage: React.FC = () => {
                 return (
                   <Card
                     key={expense.id}
-                    onClick={() => {
-                      setEditingExpense(expense);
-                      setExpenseSheetOpen(true);
-                    }}
+                    onClick={() => handleOpenEditExpense(expense)}
                     sx={{
                       minWidth: 0,
                       overflow: 'hidden',
-                      borderRadius: '22px',
+                      borderRadius: '18px',
                       cursor: 'pointer',
                       '&:hover': {
                         transform: 'translateY(-1px)',
+                        borderColor: alpha(theme.palette.primary.main, 0.34),
                       },
                       '&:active': { transform: 'scale(0.99)' },
                     }}
                   >
                     <CardContent
                       sx={{
-                        p: { xs: 1.65, sm: 2 },
-                        '&:last-child': { pb: { xs: 1.65, sm: 2 } },
+                        px: { xs: 1.35, sm: 1.65 },
+                        py: { xs: 0.95, sm: 1.1 },
+                        '&:last-child': { pb: { xs: 0.95, sm: 1.1 } },
                         display: 'flex',
                         alignItems: 'center',
-                        gap: { xs: 1.15, sm: 1.5 },
+                        gap: { xs: 1, sm: 1.25 },
                       }}
                     >
                       <Box
                         sx={{
-                          width: { xs: 38, sm: 42 },
-                          height: { xs: 38, sm: 42 },
-                          borderRadius: '14px',
+                          width: 34,
+                          height: 34,
+                          borderRadius: '11px',
                           bgcolor: alpha(meta.color, isLight ? 0.14 : 0.22),
                           border: `1px solid ${alpha(meta.color, 0.24)}`,
                           color: meta.color,
@@ -586,30 +778,36 @@ export const BudgetPage: React.FC = () => {
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0,
+                          '& svg': { fontSize: 18 },
                         }}
                       >
                         {meta.icon}
                       </Box>
 
                       <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography variant="subtitle2" fontWeight={700} noWrap>
+                        <Typography
+                          variant="body2"
+                          fontWeight={700}
+                          noWrap
+                          sx={{ lineHeight: 1.25 }}
+                        >
                           {expense.note || meta.label}
                         </Typography>
                         <Stack
                           direction="row"
-                          spacing={0.75}
+                          spacing={0.65}
                           alignItems="center"
-                          sx={{ mt: 0.3 }}
-                          flexWrap="wrap"
-                          useFlexGap
+                          sx={{ mt: 0.2, minWidth: 0 }}
                         >
                           <Chip
                             size="small"
                             label={meta.label}
                             sx={{
-                              height: 20,
-                              fontSize: '0.68rem',
+                              height: 18,
+                              fontSize: '0.64rem',
                               fontWeight: 600,
+                              flexShrink: 0,
+                              '& .MuiChip-label': { px: 0.85 },
                               bgcolor: alpha(meta.color, isLight ? 0.12 : 0.2),
                               color: meta.color,
                             }}
@@ -618,7 +816,11 @@ export const BudgetPage: React.FC = () => {
                             variant="caption"
                             color="text.secondary"
                             noWrap
-                            sx={{ fontVariantNumeric: 'tabular-nums' }}
+                            sx={{
+                              fontSize: '0.72rem',
+                              lineHeight: 1.2,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
                           >
                             {expense.date}
                           </Typography>
@@ -629,14 +831,18 @@ export const BudgetPage: React.FC = () => {
                         sx={{
                           textAlign: 'right',
                           flexShrink: 0,
-                          maxWidth: { xs: '36%', sm: 'none' },
+                          maxWidth: { xs: '34%', sm: 'none' },
                         }}
                       >
                         <Typography
-                          variant="subtitle2"
+                          variant="body2"
                           fontWeight={700}
                           noWrap
-                          sx={{ fontVariantNumeric: 'tabular-nums' }}
+                          sx={{
+                            fontSize: '0.86rem',
+                            lineHeight: 1.25,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
                         >
                           {formatCurrency(expense.amount, expense.currency)}
                         </Typography>
@@ -646,7 +852,11 @@ export const BudgetPage: React.FC = () => {
                             color="text.secondary"
                             display="block"
                             noWrap
-                            sx={{ fontVariantNumeric: 'tabular-nums' }}
+                            sx={{
+                              fontSize: '0.68rem',
+                              lineHeight: 1.2,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
                           >
                             ≈ {formatCurrency(converted, activeTrip.currency)}
                           </Typography>
@@ -655,17 +865,20 @@ export const BudgetPage: React.FC = () => {
 
                       <IconButton
                         size="small"
-                        aria-label="Delete expense"
-                        onClick={async (e) => {
+                        aria-label="Expense options"
+                        onClick={(e) => {
                           e.stopPropagation();
-                          if (expense.id !== undefined) {
-                            await deleteExpense(expense.id);
-                            setToastMessage('Expense deleted');
-                          }
+                          setActionAnchorEl(e.currentTarget);
+                          setActionExpense(expense);
                         }}
-                        sx={{ color: 'text.secondary', flexShrink: 0, ml: { xs: -0.5, sm: 0 } }}
+                        sx={{
+                          color: 'text.secondary',
+                          flexShrink: 0,
+                          p: 0.5,
+                          mr: -0.5,
+                        }}
                       >
-                        <DeleteOutlineIcon fontSize="small" />
+                        <MoreVertIcon fontSize="small" />
                       </IconButton>
                     </CardContent>
                   </Card>
@@ -702,6 +915,131 @@ export const BudgetPage: React.FC = () => {
         </Fab>
       </Tooltip>
 
+      {/* Category Filter Menu */}
+      <Menu
+        anchorEl={filterAnchorEl}
+        open={Boolean(filterAnchorEl)}
+        onClose={() => setFilterAnchorEl(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{
+          paper: {
+            sx: { minWidth: 196, mt: 0.5 },
+          },
+        }}
+      >
+        <MenuItem
+          selected={selectedCategory === 'all'}
+          onClick={() => {
+            setSelectedCategory('all');
+            setFilterAnchorEl(null);
+          }}
+        >
+          <ListItemText
+            primary="All Categories"
+            primaryTypographyProps={{ fontWeight: 600 }}
+          />
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ ml: 1.25, fontVariantNumeric: 'tabular-nums', fontWeight: 600, fontSize: '0.72rem' }}
+          >
+            {expenses.length}
+          </Typography>
+          {selectedCategory === 'all' && (
+            <CheckIcon sx={{ fontSize: 15, ml: 0.75 }} color="primary" />
+          )}
+        </MenuItem>
+
+        {EXPENSE_CATEGORIES.map((cat) => {
+          const count = categoryCounts[cat.value] ?? 0;
+          const isSelected = selectedCategory === cat.value;
+          return (
+            <MenuItem
+              key={cat.value}
+              selected={isSelected}
+              onClick={() => {
+                setSelectedCategory(cat.value);
+                setFilterAnchorEl(null);
+              }}
+            >
+              <ListItemIcon sx={{ color: cat.color }}>
+                {cat.icon}
+              </ListItemIcon>
+              <ListItemText
+                primary={cat.label}
+                primaryTypographyProps={{ fontWeight: 600 }}
+              />
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ ml: 1.25, fontVariantNumeric: 'tabular-nums', fontWeight: 600, fontSize: '0.72rem' }}
+              >
+                {count}
+              </Typography>
+              {isSelected && (
+                <CheckIcon sx={{ fontSize: 15, ml: 0.75 }} color="primary" />
+              )}
+            </MenuItem>
+          );
+        })}
+      </Menu>
+
+      {/* Expense Card 3-Dots Action Menu */}
+      <Menu
+        anchorEl={actionAnchorEl}
+        open={Boolean(actionAnchorEl)}
+        onClose={() => {
+          setActionAnchorEl(null);
+          setActionExpense(null);
+        }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{
+          paper: {
+            sx: { minWidth: 138, mt: 0.5 },
+          },
+        }}
+      >
+        <MenuItem
+          onClick={() => {
+            const target = actionExpense;
+            setActionAnchorEl(null);
+            setActionExpense(null);
+            if (target) {
+              handleOpenEditExpense(target);
+            }
+          }}
+        >
+          <ListItemIcon>
+            <EditIcon />
+          </ListItemIcon>
+          <ListItemText
+            primary="Edit"
+            primaryTypographyProps={{ fontWeight: 600 }}
+          />
+        </MenuItem>
+        <MenuItem
+          onClick={async () => {
+            const target = actionExpense;
+            setActionAnchorEl(null);
+            setActionExpense(null);
+            if (target) {
+              await handleDeleteExpense(target);
+            }
+          }}
+          sx={{ color: 'error.main' }}
+        >
+          <ListItemIcon sx={{ color: 'error.main' }}>
+            <DeleteOutlineIcon />
+          </ListItemIcon>
+          <ListItemText
+            primary="Delete"
+            primaryTypographyProps={{ fontWeight: 600 }}
+          />
+        </MenuItem>
+      </Menu>
+
       <QuickExpenseSheet
         open={expenseSheetOpen}
         trip={activeTrip}
@@ -709,6 +1047,28 @@ export const BudgetPage: React.FC = () => {
         onClose={() => setExpenseSheetOpen(false)}
         onSave={handleSaveExpense}
       />
+
+      {activeTrip.id !== undefined && (
+        <PlaceFormDialog
+          open={placeDialogOpen}
+          tripId={activeTrip.id}
+          tripStartDate={activeTrip.startDate}
+          tripCurrency={activeTrip.currency}
+          tripExchangeRates={activeTrip.exchangeRates}
+          totalDays={getTripDurationDays(activeTrip.startDate, activeTrip.endDate)}
+          defaultDay={editingLinkedPlace?.day ?? 1}
+          nextOrder={editingLinkedPlace?.order ?? 0}
+          initialPlace={editingLinkedPlace}
+          initialExpense={editingLinkedExpense}
+          destinationHint={activeTrip.destination}
+          onClose={() => {
+            setPlaceDialogOpen(false);
+            setEditingLinkedPlace(null);
+            setEditingLinkedExpense(null);
+          }}
+          onSave={handleSaveLinkedPlace}
+        />
+      )}
 
       <ExchangeRatesDialog
         open={ratesDialogOpen}

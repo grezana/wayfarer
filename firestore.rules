@@ -133,6 +133,7 @@ service cloud.firestore {
           'notes',
           'time',
           'category',
+          'status',
           'flightDetails',
           'lodgingDetails',
           'transitDetails',
@@ -162,6 +163,7 @@ service cloud.firestore {
         data.lng >= -180 &&
         data.lng <= 180 &&
         data.category in ['sightseeing', 'food', 'lodging', 'flights', 'transit', 'activity', 'shopping', 'other'] &&
+        (!('status' in data) || data.status in ['plan', 'completed', 'cancelled']) &&
         (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
         (!('time' in data) || (data.time is string && data.time.size() <= 20)) &&
         (!('flightDetails' in data) || (data.flightDetails is map && data.flightDetails.keys().size() <= 15)) &&
@@ -358,6 +360,7 @@ service cloud.firestore {
           isTripOwner(userId, tripId) &&
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['day', 'order', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly([
               'day',
               'order',
@@ -367,6 +370,7 @@ service cloud.firestore {
               'notes',
               'time',
               'category',
+              'status',
               'flightDetails',
               'lodgingDetails',
               'transitDetails',

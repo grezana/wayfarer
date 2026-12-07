@@ -7,7 +7,10 @@ import DirectionsTransitIcon from '@mui/icons-material/DirectionsTransit';
 import LocalActivityIcon from '@mui/icons-material/LocalActivity';
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
 import PushPinIcon from '@mui/icons-material/PushPin';
-import type { ExpenseCategory, PlaceCategory } from '../../db';
+import RadioButtonUncheckedRoundedIcon from '@mui/icons-material/RadioButtonUncheckedRounded';
+import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
+import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
+import type { ExpenseCategory, PlaceCategory, PlaceStatus } from '../../db';
 
 export interface CategoryMeta {
   value: PlaceCategory;
@@ -71,6 +74,52 @@ export function getCategoryMeta(category: PlaceCategory): CategoryMeta {
   return (
     PLACE_CATEGORIES.find((c) => c.value === category) ??
     PLACE_CATEGORIES[PLACE_CATEGORIES.length - 1]
+  );
+}
+
+export const STATUS_ELIGIBLE_CATEGORIES: PlaceCategory[] = [
+  'sightseeing',
+  'food',
+  'activity',
+  'shopping',
+  'other',
+];
+
+export function supportsPlaceStatus(category: PlaceCategory): boolean {
+  return STATUS_ELIGIBLE_CATEGORIES.includes(category);
+}
+
+export interface PlaceStatusMeta {
+  value: PlaceStatus;
+  label: string;
+  color: string;
+  icon: React.ReactElement;
+}
+
+export const PLACE_STATUS_OPTIONS: PlaceStatusMeta[] = [
+  {
+    value: 'plan',
+    label: 'Plan',
+    color: '#0284C7',
+    icon: <RadioButtonUncheckedRoundedIcon fontSize="small" />,
+  },
+  {
+    value: 'completed',
+    label: 'Completed',
+    color: '#15803D',
+    icon: <CheckCircleOutlineRoundedIcon fontSize="small" />,
+  },
+  {
+    value: 'cancelled',
+    label: 'Cancelled',
+    color: '#DC2626',
+    icon: <CancelOutlinedIcon fontSize="small" />,
+  },
+];
+
+export function getPlaceStatusMeta(status?: PlaceStatus): PlaceStatusMeta {
+  return (
+    PLACE_STATUS_OPTIONS.find((s) => s.value === status) ?? PLACE_STATUS_OPTIONS[0]
   );
 }
 

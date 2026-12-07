@@ -84,10 +84,11 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                   contentStyle={{
                     borderRadius: 16,
                     border: theme.glass.border,
-                    backgroundColor: theme.glass.elevatedBg,
-                    backdropFilter: 'blur(20px)',
+                    background: theme.glass.elevatedBg,
+                    backdropFilter: theme.glass.menuBackdrop,
+                    WebkitBackdropFilter: theme.glass.menuBackdrop,
                     color: theme.palette.text.primary,
-                    boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+                    boxShadow: theme.glass.shadow,
                     fontSize: '0.82rem',
                     fontWeight: 600,
                   }}
@@ -219,10 +220,11 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                     contentStyle={{
                       borderRadius: 16,
                       border: theme.glass.border,
-                      backgroundColor: theme.glass.elevatedBg,
-                      backdropFilter: 'blur(20px)',
+                      background: theme.glass.elevatedBg,
+                      backdropFilter: theme.glass.menuBackdrop,
+                      WebkitBackdropFilter: theme.glass.menuBackdrop,
                       color: theme.palette.text.primary,
-                      boxShadow: '0 8px 24px rgba(0,0,0,0.2)',
+                      boxShadow: theme.glass.shadow,
                       fontSize: '0.82rem',
                       fontWeight: 600,
                     }}
