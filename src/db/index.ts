@@ -1,11 +1,12 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Trip, Place, Expense, ChecklistItem } from './types';
+import type { Trip, Place, Expense, ChecklistItem, AppSettingRecord } from './types';
 
 export class WayfarerDatabase extends Dexie {
   trips!: EntityTable<Trip, 'id'>;
   places!: EntityTable<Place, 'id'>;
   expenses!: EntityTable<Expense, 'id'>;
   checklistItems!: EntityTable<ChecklistItem, 'id'>;
+  appSettings!: EntityTable<AppSettingRecord, 'key'>;
 
   constructor() {
     super('WayfarerDB');
@@ -29,6 +30,14 @@ export class WayfarerDatabase extends Dexie {
       places: '++id, tripId, day, order, category, [tripId+day]',
       expenses: '++id, tripId, category, date, placeId, [tripId+category], [tripId+date]',
       checklistItems: '++id, tripId, completed, order, [tripId+completed]',
+    });
+
+    this.version(4).stores({
+      trips: '++id, name, destination, startDate, endDate, updatedAt',
+      places: '++id, tripId, day, order, category, [tripId+day]',
+      expenses: '++id, tripId, category, date, placeId, [tripId+category], [tripId+date]',
+      checklistItems: '++id, tripId, completed, order, [tripId+completed]',
+      appSettings: 'key',
     });
   }
 

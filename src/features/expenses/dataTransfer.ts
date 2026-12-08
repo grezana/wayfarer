@@ -71,6 +71,12 @@ export async function exportWayfarerBackupJSON(
     type: 'application/json',
   });
   triggerFileDownload(blob, `tripmate-backup-${dateStamp}.json`);
+  try {
+    const { recordLastBackupTimestamp } = await import('../../db/settingsStorage');
+    await recordLastBackupTimestamp();
+  } catch {
+    // non-fatal
+  }
   return payload;
 }
 

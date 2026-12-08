@@ -15,16 +15,19 @@
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@mui/icons-material": "^6.4.3",
     "@mui/material": "^6.4.3",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/google.maps": "^3.67.0",
     "@vis.gl/react-google-maps": "^1.10.2",
     "dexie": "^4.0.11",
     "dexie-react-hooks": "^1.1.7",
     "eslint": "^10.16.0",
     "firebase": "^13.4.0",
+    "lucide-react": "^1.89.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.1.5",
-    "recharts": "^2.15.1"
+    "recharts": "^2.15.1",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",

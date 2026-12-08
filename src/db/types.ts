@@ -115,3 +115,10 @@ export type NewTrip = Omit<Trip, 'id' | 'createdAt' | 'updatedAt'>;
 export type NewPlace = Omit<Place, 'id'>;
 export type NewExpense = Omit<Expense, 'id'>;
 export type NewChecklistItem = Omit<ChecklistItem, 'id'>;
+
+export interface AppSettingRecord<T = unknown> {
+  key: string;
+  value: T;
+  updatedAt: number;
+}
+

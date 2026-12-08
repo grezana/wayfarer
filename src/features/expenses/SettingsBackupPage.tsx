@@ -1,25 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Snackbar } from '@mui/material';
 import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  MenuItem,
-  Snackbar,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
-import DownloadIcon from '@mui/icons-material/Download';
-import UploadFileIcon from '@mui/icons-material/UploadFile';
-import TableChartIcon from '@mui/icons-material/TableChart';
-import SettingsBackupRestoreIcon from '@mui/icons-material/SettingsBackupRestore';
+  ChevronDown,
+  Download,
+  History,
+  Table2,
+  Upload,
+} from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, useTrips } from '../../db';
 import { useAuth } from '../../firebase/AuthContext';
@@ -29,8 +16,10 @@ import {
   exportWayfarerBackupJSON,
   importWayfarerBackupJSON,
 } from './dataTransfer';
+import { GlassButton, GlassCard, GlassDialog } from '../../components/glass';
+import { SettingsSplitLayout } from './SettingsMasterColumn';
 
-export const SettingsBackupPage: React.FC = () => {
+export const SettingsBackupContent: React.FC = () => {
   const { trips } = useTrips();
   const { user } = useAuth();
 
@@ -130,160 +119,181 @@ export const SettingsBackupPage: React.FC = () => {
   };
 
   return (
-    <Stack spacing={2}>
+    <div className="flex flex-col gap-4 min-w-0">
       {errorMessage && (
-        <Alert severity="error" onClose={() => setErrorMessage(null)} sx={{ borderRadius: '18px' }}>
+        <Alert
+          severity="error"
+          onClose={() => setErrorMessage(null)}
+          sx={{ borderRadius: '20px' }}
+        >
           {errorMessage}
         </Alert>
       )}
 
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
-          gap: 2,
-          alignItems: 'start',
-        }}
-      >
+      <div className="grid grid-cols-1 min-[1101px]:grid-cols-2 gap-4 items-start min-w-0">
         {/* JSON Full Backup Card */}
-        <Card sx={{ borderRadius: '26px' }}>
-          <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.1, mb: 0.75 }}>
-              <SettingsBackupRestoreIcon color="primary" fontSize="small" />
-              <Typography variant="subtitle1" fontWeight={700} sx={{ fontSize: '1.05rem' }}>
-                JSON Full Backup
-              </Typography>
-            </Box>
+        <GlassCard padding="lg" className="flex flex-col gap-4 min-w-0">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--tm-accent-tint)',
+                color: 'var(--tm-accent)',
+              }}
+            >
+              <History size={18} strokeWidth={2} />
+            </span>
+            <h2
+              className="text-[17px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)]"
+              style={{ fontFamily: 'var(--tm-font-heading)' }}
+            >
+              JSON Full Backup
+            </h2>
+          </div>
 
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.25, lineHeight: 1.5 }}>
-              Download a complete snapshot of your trips, places, notes, documents, checklists, and expenses, or restore from a previous backup.
-            </Typography>
+          <p className="text-[13px] text-[var(--tm-text-secondary)] leading-relaxed">
+            Download a complete snapshot of your trips, places, notes, documents, checklists, and expenses, or restore from a previous backup.
+          </p>
 
-            {counts && (
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{
-                  display: 'block',
-                  mb: 2,
-                  fontWeight: 600,
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {counts.tripCount} {counts.tripCount === 1 ? 'trip' : 'trips'} ·{' '}
-                {counts.placeCount} {counts.placeCount === 1 ? 'stop' : 'stops'} ·{' '}
-                {counts.expenseCount} {counts.expenseCount === 1 ? 'expense' : 'expenses'}
-              </Typography>
-            )}
+          {counts && (
+            <div className="tm-glass-surface rounded-[16px] px-3.5 py-2.5 text-[12px] font-bold text-[var(--tm-text)] tabular-nums">
+              {counts.tripCount} {counts.tripCount === 1 ? 'trip' : 'trips'} ·{' '}
+              {counts.placeCount} {counts.placeCount === 1 ? 'stop' : 'stops'} ·{' '}
+              {counts.expenseCount} {counts.expenseCount === 1 ? 'expense' : 'expenses'}
+            </div>
+          )}
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-              <Button
-                variant="contained"
-                fullWidth
-                startIcon={<DownloadIcon />}
-                onClick={handleExportJSON}
-              >
-                Export JSON
-              </Button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <GlassButton
+              variant="primary"
+              fullWidth
+              startIcon={<Download size={16} strokeWidth={2} />}
+              onClick={handleExportJSON}
+            >
+              Export JSON
+            </GlassButton>
 
-              <Button
-                variant="outlined"
-                fullWidth
-                startIcon={<UploadFileIcon />}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                Import JSON
-              </Button>
-            </Stack>
+            <GlassButton
+              variant="glass"
+              fullWidth
+              startIcon={<Upload size={16} strokeWidth={2} />}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Import JSON
+            </GlassButton>
+          </div>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleFileChosen}
-              style={{ display: 'none' }}
-            />
-          </CardContent>
-        </Card>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleFileChosen}
+            className="hidden"
+          />
+        </GlassCard>
 
         {/* CSV Expense Export Card */}
-        <Card sx={{ borderRadius: '26px' }}>
-          <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.1, mb: 0.75 }}>
-              <TableChartIcon color="primary" fontSize="small" />
-              <Typography variant="subtitle1" fontWeight={700} sx={{ fontSize: '1.05rem' }}>
-                CSV Expense Export
-              </Typography>
-            </Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2, lineHeight: 1.5 }}>
-              Export expenses with original and converted currencies for Excel or Google Sheets.
-            </Typography>
+        <GlassCard padding="lg" className="flex flex-col gap-4 min-w-0">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--tm-accent-tint)',
+                color: 'var(--tm-accent)',
+              }}
+            >
+              <Table2 size={18} strokeWidth={2} />
+            </span>
+            <h2
+              className="text-[17px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)]"
+              style={{ fontFamily: 'var(--tm-font-heading)' }}
+            >
+              CSV Expense Export
+            </h2>
+          </div>
 
-            <Stack spacing={1.5}>
-              <TextField
-                select
-                size="small"
-                label="Trip Scope"
+          <p className="text-[13px] text-[var(--tm-text-secondary)] leading-relaxed">
+            Export expenses with original and converted currencies for Excel or Google Sheets.
+          </p>
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="csv-trip-scope-select"
+              className="tm-label text-[var(--tm-text-secondary)] px-1"
+            >
+              Trip Scope
+            </label>
+            <div className="tm-glass-surface rounded-[18px] px-3.5 min-h-[48px] flex items-center relative">
+              <select
+                id="csv-trip-scope-select"
                 value={selectedCsvTripId}
                 onChange={(e) => setSelectedCsvTripId(e.target.value)}
-                fullWidth
+                className="w-full appearance-none bg-transparent text-[14px] font-semibold text-[var(--tm-text)] pr-7 outline-none cursor-pointer truncate"
               >
-                <MenuItem value="all">All Trips</MenuItem>
+                <option value="all" className="bg-[var(--tm-surface)] text-[var(--tm-text)]">
+                  All Trips
+                </option>
                 {trips.map((trip) => (
-                  <MenuItem key={trip.id} value={String(trip.id)}>
+                  <option
+                    key={trip.id}
+                    value={String(trip.id)}
+                    className="bg-[var(--tm-surface)] text-[var(--tm-text)]"
+                  >
                     {trip.name} ({trip.currency})
-                  </MenuItem>
+                  </option>
                 ))}
-              </TextField>
+              </select>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                className="pointer-events-none absolute right-3.5 text-[var(--tm-text-secondary)]"
+              />
+            </div>
+          </div>
 
-              <Button
-                variant="outlined"
-                fullWidth
-                startIcon={<DownloadIcon />}
-                onClick={handleExportCSV}
-                disabled={(counts?.expenseCount ?? 0) === 0}
-              >
-                Download Expenses CSV
-              </Button>
-            </Stack>
-          </CardContent>
-        </Card>
-      </Box>
+          <GlassButton
+            variant="glass"
+            fullWidth
+            startIcon={<Download size={16} strokeWidth={2} />}
+            onClick={handleExportCSV}
+            disabled={(counts?.expenseCount ?? 0) === 0}
+          >
+            Download Expenses CSV
+          </GlassButton>
+        </GlassCard>
+      </div>
 
-      <Dialog
+      {/* Restore JSON Backup GlassDialog */}
+      <GlassDialog
         open={Boolean(pendingFile)}
         onClose={() => setPendingFile(null)}
-        fullWidth
-        maxWidth="xs"
-        PaperProps={{ sx: { borderRadius: '26px' } }}
+        title="Restore JSON Backup"
+        subtitle={pendingFile ? `Selected file: ${pendingFile.name}` : undefined}
+        footer={
+          <div className="flex flex-wrap items-center justify-end gap-2 w-full">
+            <GlassButton variant="glass" onClick={() => setPendingFile(null)}>
+              Cancel
+            </GlassButton>
+            <GlassButton
+              variant="danger"
+              onClick={() => handleConfirmImport('replace')}
+            >
+              Replace All
+            </GlassButton>
+            <GlassButton
+              variant="primary"
+              onClick={() => handleConfirmImport('merge')}
+            >
+              Merge Data
+            </GlassButton>
+          </div>
+        }
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>Restore JSON Backup</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            Selected file: <strong>{pendingFile?.name}</strong>
-          </Typography>
-          <Divider sx={{ my: 1.5 }} />
-          <Typography variant="body2" color="text.secondary">
-            Choose whether to <strong>Merge</strong> matching records into your existing trips or{' '}
-            <strong>Replace All</strong> data with this backup.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5, flexWrap: 'wrap', gap: 1 }}>
-          <Button onClick={() => setPendingFile(null)} color="inherit">
-            Cancel
-          </Button>
-          <Button
-            variant="outlined"
-            color="error"
-            onClick={() => handleConfirmImport('replace')}
-          >
-            Replace All
-          </Button>
-          <Button variant="contained" onClick={() => handleConfirmImport('merge')}>
-            Merge Data
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <p className="text-[14px] text-[var(--tm-text-secondary)] leading-relaxed py-2">
+          Choose whether to <strong className="text-[var(--tm-text)]">Merge</strong> matching records into your existing trips or{' '}
+          <strong className="text-[var(--tm-text)]">Replace All</strong> data with this backup.
+        </p>
+      </GlassDialog>
 
       <Snackbar
         open={Boolean(toastMessage)}
@@ -292,6 +302,12 @@ export const SettingsBackupPage: React.FC = () => {
         message={toastMessage ?? ''}
         sx={{ bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 } }}
       />
-    </Stack>
+    </div>
   );
 };
+
+export const SettingsBackupPage: React.FC = () => (
+  <SettingsSplitLayout activeSection="backup">
+    <SettingsBackupContent />
+  </SettingsSplitLayout>
+);

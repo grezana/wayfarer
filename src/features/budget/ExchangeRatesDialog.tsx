@@ -1,26 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Box,
-  Button,
-  Dialog,
-  DialogContent,
-  IconButton,
-  Popover,
-  Stack,
-  TextField,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
-import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
-import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
-import AutoFixHighRoundedIcon from '@mui/icons-material/AutoFixHighRounded';
+import { Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import type { Trip } from '../../db';
 import { formatCurrency } from '../trips/tripCovers';
 import { DEFAULT_SGD_RATES } from '../expenses/expenseCategories';
-import { CurrencyField } from '../../components/CurrencyField';
+import { GlassCurrencyField } from '../../components/GlassCurrencyField';
+import { GlassButton, GlassDialog, GlassInput } from '../../components/glass';
 
 interface ExchangeRatesDialogProps {
   open: boolean;
@@ -43,16 +27,11 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   onClose,
   onSaveRates,
 }) => {
-  const theme = useTheme();
-  const isLight = theme.palette.mode === 'light';
-
   const [rows, setRows] = useState<RateRow[]>([]);
   const [addPanelOpen, setAddPanelOpen] = useState(false);
   const [newCurrency, setNewCurrency] = useState('');
   const [newRate, setNewRate] = useState('');
   const [saving, setSaving] = useState(false);
-
-  const [codePopoverAnchor, setCodePopoverAnchor] = useState<HTMLElement | null>(null);
   const [editingCodeRowId, setEditingCodeRowId] = useState<string | null>(null);
 
   const nextRowId = useRef(1);
@@ -94,7 +73,6 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     setAddPanelOpen(initialRows.length === 0);
     setNewCurrency('');
     setNewRate('');
-    setCodePopoverAnchor(null);
     setEditingCodeRowId(null);
   }, [open, trip, usedCurrencies, baseCurrency]);
 
@@ -161,7 +139,6 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   const handleRemoveRow = (id: string) => {
     setRows((prev) => prev.filter((r) => r.id !== id));
     if (editingCodeRowId === id) {
-      setCodePopoverAnchor(null);
       setEditingCodeRowId(null);
     }
   };
@@ -203,460 +180,179 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     pendingCode !== baseCurrency &&
     !existingCodes.includes(pendingCode);
 
-  const editingRow = rows.find((r) => r.id === editingCodeRowId) ?? null;
-  const editingRowCode = editingRow?.code.trim().toUpperCase() ?? '';
-  const editingRowRateNum = Number(editingRow?.rate);
+  const formId = 'fx-rates-form';
 
   return (
-    <Dialog
+    <GlassDialog
       open={open}
       onClose={onClose}
-      fullWidth
-      maxWidth="xs"
-      slotProps={{
-        backdrop: {
-          sx: {
-            backgroundColor: isLight
-              ? 'rgba(241, 245, 249, 0.22)'
-              : 'rgba(0, 0, 0, 0.34)',
-            backdropFilter: 'blur(7px) saturate(145%)',
-            WebkitBackdropFilter: 'blur(7px) saturate(145%)',
-          },
-        },
-      }}
-      PaperProps={{
-        sx: {
-          borderRadius: '30px',
-          maxWidth: 400,
-          mx: 2,
-          overflow: 'hidden',
-          background: isLight
-            ? 'linear-gradient(155deg, rgba(255, 255, 255, 0.72) 0%, rgba(246, 248, 252, 0.50) 100%)'
-            : theme.palette.background.default === '#000000'
-              ? 'linear-gradient(155deg, rgba(16, 16, 22, 0.62) 0%, rgba(6, 6, 10, 0.48) 100%)'
-              : 'linear-gradient(155deg, rgba(28, 34, 46, 0.60) 0%, rgba(18, 22, 32, 0.46) 100%)',
-          backdropFilter: 'blur(34px) saturate(210%)',
-          WebkitBackdropFilter: 'blur(34px) saturate(210%)',
-          border: isLight
-            ? '1px solid rgba(255, 255, 255, 0.90)'
-            : '1px solid rgba(255, 255, 255, 0.20)',
-          boxShadow: isLight
-            ? '0 24px 60px rgba(15, 23, 42, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(15, 23, 42, 0.04)'
-            : '0 26px 64px rgba(0, 0, 0, 0.64), inset 0 1.5px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.06)',
-        },
-      }}
+      maxWidth={460}
+      title={
+        <span className="inline-flex items-center gap-2">
+          <RefreshCw size={19} strokeWidth={2} className="text-[var(--tm-accent)]" />
+          <span>FX Rates</span>
+        </span>
+      }
+      subtitle={`Set manual exchange rates for ${trip.name}. Expenses convert to ${baseCurrency}, the trip currency.`}
+      footer={
+        <div className="grid grid-cols-2 gap-3 w-full">
+          <GlassButton variant="glass" fullWidth onClick={onClose}>
+            Cancel
+          </GlassButton>
+          <GlassButton
+            variant="primary"
+            type="submit"
+            form={formId}
+            fullWidth
+            loading={saving}
+          >
+            Save
+          </GlassButton>
+        </div>
+      }
     >
-      <form onSubmit={handleSave}>
-        <DialogContent sx={{ p: { xs: 2.5, sm: 3 } }}>
-          {/* Header */}
-          <Stack
-            direction="row"
-            alignItems="center"
-            justifyContent="space-between"
-            spacing={1}
-            sx={{ mb: 1 }}
-          >
-            <Stack direction="row" alignItems="center" spacing={1.25}>
-              <RefreshRoundedIcon sx={{ color: 'primary.main', fontSize: 22 }} />
-              <Typography
-                variant="h6"
-                component="h2"
-                fontWeight={700}
-                sx={{ fontSize: '1.22rem', letterSpacing: '-0.02em' }}
-              >
-                FX Rates
-              </Typography>
-            </Stack>
+      <form id={formId} onSubmit={handleSave} className="flex flex-col gap-3 py-1">
+        {rows.map((row) => {
+          const code = row.code.trim().toUpperCase();
+          const isDuplicate =
+            Boolean(code) &&
+            rows.filter((r) => r.code.trim().toUpperCase() === code).length > 1;
+          const placeholder =
+            baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
+              ? String(DEFAULT_SGD_RATES[code])
+              : 'Rate';
+          const rateNum = Number(row.rate);
+          const isEditingCode = editingCodeRowId === row.id;
 
-            <IconButton
-              size="small"
-              onClick={onClose}
-              aria-label="Close"
-              sx={{
-                color: 'text.secondary',
-                width: 32,
-                height: 32,
-                minWidth: 32,
-                minHeight: 32,
-              }}
-            >
-              <CloseRoundedIcon fontSize="small" />
-            </IconButton>
-          </Stack>
+          return (
+            <div key={row.id} className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2.5">
+                <span className="min-w-[66px] shrink-0 text-[13px] font-bold text-[var(--tm-text-secondary)] tabular-nums">
+                  1 {baseCurrency} =
+                </span>
 
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ fontSize: '0.84rem', lineHeight: 1.45, mb: 2.5 }}
-          >
-            Set manual exchange rates for {trip.name}. Expenses convert to {baseCurrency}, the trip
-            currency.
-          </Typography>
-
-          {/* Existing currency rows */}
-          <Stack spacing={1.5}>
-            {rows.map((row) => {
-              const code = row.code.trim().toUpperCase();
-              const isDuplicate =
-                Boolean(code) &&
-                rows.filter((r) => r.code.trim().toUpperCase() === code).length > 1;
-              const placeholder =
-                baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
-                  ? String(DEFAULT_SGD_RATES[code])
-                  : 'Rate';
-
-              return (
-                <Box key={row.id}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1.25,
-                    }}
-                  >
-                    <Typography
-                      sx={{
-                        minWidth: 68,
-                        flexShrink: 0,
-                        fontSize: '0.9rem',
-                        fontWeight: 600,
-                        color: 'text.secondary',
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      1 {baseCurrency} =
-                    </Typography>
-
-                    <TextField
-                      type="number"
-                      placeholder={placeholder}
-                      value={row.rate}
-                      onChange={(e) =>
-                        handleUpdateRow(row.id, { rate: e.target.value })
-                      }
-                      fullWidth
-                      size="small"
-                      error={isDuplicate}
-                      inputProps={{
-                        min: 0.000001,
-                        step: 'any',
-                        inputMode: 'decimal',
-                        'aria-label': `Exchange rate for 1 ${baseCurrency} in ${code || 'currency'}`,
-                      }}
-                      sx={{
-                        minWidth: 0,
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: '18px',
-                          height: 44,
-                          backgroundColor: isLight
-                            ? 'rgba(255, 255, 255, 0.56)'
-                            : 'rgba(255, 255, 255, 0.06)',
-                          backdropFilter: 'blur(14px)',
-                          WebkitBackdropFilter: 'blur(14px)',
-                          '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: isLight
-                              ? 'rgba(15, 23, 42, 0.10)'
-                              : 'rgba(255, 255, 255, 0.16)',
-                          },
-                        },
-                        '& input': {
-                          fontWeight: 600,
-                          fontSize: '0.95rem',
-                          fontVariantNumeric: 'tabular-nums',
-                          px: 1.75,
-                        },
-                        '& input::-webkit-outer-spin-button, & input::-webkit-inner-spin-button': {
-                          WebkitAppearance: 'none',
-                          margin: 0,
-                        },
-                        '& input[type=number]': {
-                          MozAppearance: 'textfield',
-                        },
-                      }}
-                    />
-
-                    <Button
-                      type="button"
-                      onClick={(e) => {
-                        setCodePopoverAnchor(e.currentTarget);
-                        setEditingCodeRowId(row.id);
-                      }}
-                      aria-label={`Edit or remove ${code || 'currency'}`}
-                      sx={{
-                        flexShrink: 0,
-                        minWidth: 68,
-                        height: 36,
-                        px: 1.5,
-                        borderRadius: 999,
-                        border: `1.5px solid ${theme.palette.primary.main}`,
-                        color: 'primary.main',
-                        fontWeight: 700,
-                        fontSize: '0.8rem',
-                        letterSpacing: '0.02em',
-                        backgroundColor: alpha(
-                          theme.palette.primary.main,
-                          isLight ? 0.06 : 0.10
-                        ),
-                        '&:hover': {
-                          backgroundColor: alpha(
-                            theme.palette.primary.main,
-                            isLight ? 0.14 : 0.18
-                          ),
-                        },
-                      }}
-                    >
-                      {code || 'CODE'}
-                    </Button>
-                  </Box>
-
-                  {isDuplicate && (
-                    <Typography
-                      variant="caption"
-                      color="error.main"
-                      sx={{ display: 'block', mt: 0.4, pl: '80px' }}
-                    >
-                      Duplicate currency code ({code})
-                    </Typography>
-                  )}
-                </Box>
-              );
-            })}
-
-            {/* Add currency button / inline panel */}
-            {!addPanelOpen ? (
-              <Button
-                type="button"
-                fullWidth
-                startIcon={<AddRoundedIcon sx={{ fontSize: 18 }} />}
-                onClick={() => setAddPanelOpen(true)}
-                sx={{
-                  mt: 0.5,
-                  height: 46,
-                  borderRadius: '18px',
-                  border: `1px dashed ${
-                    isLight
-                      ? 'rgba(15, 23, 42, 0.18)'
-                      : 'rgba(255, 255, 255, 0.22)'
-                  }`,
-                  backgroundColor: isLight
-                    ? 'rgba(255, 255, 255, 0.54)'
-                    : 'rgba(255, 255, 255, 0.055)',
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
-                  color: 'primary.main',
-                  fontWeight: 700,
-                  fontSize: '0.88rem',
-                  '&:hover': {
-                    backgroundColor: isLight
-                      ? 'rgba(255, 255, 255, 0.78)'
-                      : 'rgba(255, 255, 255, 0.10)',
-                  },
-                }}
-              >
-                Add currency
-              </Button>
-            ) : (
-              <Box
-                sx={{
-                  p: 1.5,
-                  borderRadius: '20px',
-                  backgroundColor: isLight
-                    ? 'rgba(255, 255, 255, 0.52)'
-                    : 'rgba(255, 255, 255, 0.06)',
-                  border: theme.glass.subtleBorder,
-                  boxShadow: theme.glass.subtleShadow,
-                }}
-              >
-                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.25 }}>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    fontWeight={700}
-                    sx={{ letterSpacing: '0.05em', fontSize: '0.68rem' }}
-                  >
-                    NEW CURRENCY
-                  </Typography>
-                  {baseCurrency === 'SGD' && (
-                    <Button
-                      type="button"
-                      size="small"
-                      startIcon={<AutoFixHighRoundedIcon sx={{ fontSize: 14 }} />}
-                      onClick={handleAutoFillSgdDefaults}
-                      sx={{
-                        py: 0.25,
-                        px: 1,
-                        minHeight: 26,
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                      }}
-                    >
-                      Fill 1 SGD defaults
-                    </Button>
-                  )}
-                </Stack>
-
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <CurrencyField
-                    size="small"
-                    label="Code"
-                    placeholder="e.g. VND"
-                    value={newCurrency}
-                    onChange={handleNewCurrencyChange}
-                    excludeCodes={[baseCurrency, ...existingCodes]}
-                    sx={{ width: 108, flexShrink: 0 }}
-                  />
-
-                  <TextField
-                    size="small"
+                <div className="flex-1 min-w-0">
+                  <GlassInput
                     type="number"
-                    label={`1 ${baseCurrency} =`}
-                    placeholder="Rate"
-                    value={newRate}
-                    onChange={(e) => setNewRate(e.target.value)}
-                    fullWidth
-                    inputProps={{ min: 0.000001, step: 'any', inputMode: 'decimal' }}
+                    placeholder={placeholder}
+                    value={row.rate}
+                    onChange={(e) => handleUpdateRow(row.id, { rate: e.target.value })}
+                    min={0.000001}
+                    step="any"
+                    inputMode="decimal"
+                    aria-label={`Exchange rate for 1 ${baseCurrency} in ${code || 'currency'}`}
                   />
+                </div>
 
-                  <Button
-                    type="button"
-                    variant="contained"
-                    disabled={!canAddCurrency}
-                    onClick={handleAddCurrency}
-                    sx={{
-                      flexShrink: 0,
-                      minWidth: 56,
-                      height: 40,
-                      px: 1.75,
-                      fontSize: '0.82rem',
-                    }}
-                  >
-                    Add
-                  </Button>
-                </Stack>
-              </Box>
-            )}
-          </Stack>
-
-          {/* Equal-width Cancel & Save pill buttons */}
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: 1.25,
-              mt: 2.5,
-            }}
-          >
-            <Button
-              type="button"
-              onClick={onClose}
-              sx={{
-                height: 46,
-                borderRadius: 999,
-                fontWeight: 700,
-                fontSize: '0.92rem',
-                color: 'text.primary',
-                background: isLight
-                  ? 'rgba(255, 255, 255, 0.72)'
-                  : 'rgba(255, 255, 255, 0.10)',
-                backdropFilter: 'blur(14px)',
-                WebkitBackdropFilter: 'blur(14px)',
-                border: isLight
-                  ? '1px solid rgba(15, 23, 42, 0.10)'
-                  : '1px solid rgba(255, 255, 255, 0.14)',
-                '&:hover': {
-                  background: isLight
-                    ? 'rgba(255, 255, 255, 0.90)'
-                    : 'rgba(255, 255, 255, 0.16)',
-                },
-              }}
-            >
-              Cancel
-            </Button>
-
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={saving}
-              sx={{
-                height: 46,
-                borderRadius: 999,
-                fontWeight: 700,
-                fontSize: '0.92rem',
-              }}
-            >
-              Save
-            </Button>
-          </Box>
-        </DialogContent>
-      </form>
-
-      {/* Currency code edit / remove popover */}
-      <Popover
-        open={Boolean(codePopoverAnchor && editingRow)}
-        anchorEl={codePopoverAnchor}
-        onClose={() => {
-          setCodePopoverAnchor(null);
-          setEditingCodeRowId(null);
-        }}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{
-          paper: {
-            sx: {
-              mt: 0.75,
-              p: 1.5,
-              width: 224,
-              borderRadius: '20px',
-              background: theme.glass.dropdownBg,
-              backdropFilter: 'blur(24px) saturate(195%)',
-              WebkitBackdropFilter: 'blur(24px) saturate(195%)',
-              border: theme.glass.border,
-              boxShadow: theme.glass.shadow,
-            },
-          },
-        }}
-      >
-        {editingRow && (
-          <Stack spacing={1.25}>
-            <CurrencyField
-              size="small"
-              label="Currency code"
-              placeholder="Code"
-              value={editingRow.code}
-              onChange={(nextCode) => handleUpdateRow(editingRow.id, { code: nextCode })}
-              excludeCodes={[baseCurrency]}
-              fullWidth
-            />
-            {editingRowCode &&
-              Number.isFinite(editingRowRateNum) &&
-              editingRowRateNum > 0 && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums' }}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditingCodeRowId((prev) => (prev === row.id ? null : row.id))
+                  }
+                  aria-expanded={isEditingCode}
+                  aria-label={`Edit or remove ${code || 'currency'}`}
+                  className="shrink-0 min-w-[68px] h-11 px-3.5 rounded-full border border-[var(--tm-accent)] bg-[var(--tm-accent-tint)] text-[var(--tm-accent)] text-[13px] font-bold tracking-wide hover:opacity-90 transition-opacity cursor-pointer"
                 >
-                  100 {editingRowCode} ≈{' '}
-                  {formatCurrency(100 / editingRowRateNum, baseCurrency)}
-                </Typography>
+                  {code || 'CODE'}
+                </button>
+              </div>
+
+              {isDuplicate && (
+                <p className="text-[12px] font-semibold text-rose-700 dark:text-rose-300 pl-[76px]">
+                  Duplicate currency code ({code})
+                </p>
               )}
-            <Button
-              type="button"
-              size="small"
-              color="error"
-              variant="outlined"
-              startIcon={<DeleteOutlineRoundedIcon fontSize="small" />}
-              onClick={() => handleRemoveRow(editingRow.id)}
-              sx={{
-                height: 34,
-                borderRadius: 999,
-                fontSize: '0.78rem',
-              }}
-            >
-              Remove currency
-            </Button>
-          </Stack>
+
+              {isEditingCode && (
+                <div className="tm-glass-surface rounded-[20px] p-3 flex flex-col gap-2.5">
+                  <div className="flex items-end gap-2">
+                    <GlassCurrencyField
+                      label="Currency code"
+                      placeholder="Code"
+                      value={row.code}
+                      onChange={(nextCode) => handleUpdateRow(row.id, { code: nextCode })}
+                      excludeCodes={[baseCurrency]}
+                      compact
+                      className="flex-1 min-w-0"
+                    />
+                    <GlassButton
+                      variant="danger"
+                      size="sm"
+                      startIcon={<Trash2 size={15} strokeWidth={2} />}
+                      onClick={() => handleRemoveRow(row.id)}
+                    >
+                      Remove
+                    </GlassButton>
+                  </div>
+                  {code && Number.isFinite(rateNum) && rateNum > 0 && (
+                    <span className="text-[12px] font-medium text-[var(--tm-text-secondary)] tabular-nums">
+                      100 {code} ≈ {formatCurrency(100 / rateNum, baseCurrency)}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {!addPanelOpen ? (
+          <button
+            type="button"
+            onClick={() => setAddPanelOpen(true)}
+            className="mt-1 min-h-[46px] w-full rounded-[18px] border border-dashed border-[var(--tm-accent-tint-border)] bg-[var(--tm-glass-fill)] text-[var(--tm-accent)] text-[14px] font-bold flex items-center justify-center gap-2 hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+          >
+            <Plus size={17} strokeWidth={2} />
+            <span>Add currency</span>
+          </button>
+        ) : (
+          <div className="tm-glass-surface rounded-[22px] p-3.5 flex flex-col gap-3 mt-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="tm-label text-[var(--tm-text-secondary)]">
+                New Currency
+              </span>
+              {baseCurrency === 'SGD' && (
+                <button
+                  type="button"
+                  onClick={handleAutoFillSgdDefaults}
+                  className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--tm-accent)] hover:underline cursor-pointer"
+                >
+                  <Sparkles size={13} strokeWidth={2} />
+                  <span>Fill 1 SGD defaults</span>
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-[104px_minmax(0,1fr)_auto] items-end gap-2">
+              <GlassCurrencyField
+                label="Code"
+                placeholder="VND"
+                value={newCurrency}
+                onChange={handleNewCurrencyChange}
+                excludeCodes={[baseCurrency, ...existingCodes]}
+                compact
+              />
+              <GlassInput
+                label={`1 ${baseCurrency} =`}
+                type="number"
+                placeholder="Rate"
+                value={newRate}
+                onChange={(e) => setNewRate(e.target.value)}
+                min={0.000001}
+                step="any"
+                inputMode="decimal"
+              />
+              <GlassButton
+                variant="primary"
+                size="sm"
+                disabled={!canAddCurrency}
+                onClick={handleAddCurrency}
+              >
+                Add
+              </GlassButton>
+            </div>
+          </div>
         )}
-      </Popover>
-    </Dialog>
+      </form>
+    </GlassDialog>
   );
 };

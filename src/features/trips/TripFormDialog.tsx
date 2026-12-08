@@ -1,20 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Box,
-  Button,
-  IconButton,
-  Stack,
-  SwipeableDrawer,
-  TextField,
-  Typography,
-  useMediaQuery,
-  useTheme,
-} from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import CheckIcon from '@mui/icons-material/Check';
+import { Check } from 'lucide-react';
 import type { NewTrip, Trip } from '../../db';
 import { COVER_PRESETS } from './tripCovers';
-import { CurrencyField } from '../../components/CurrencyField';
+import { GlassCurrencyField } from '../../components/GlassCurrencyField';
+import { GlassButton, GlassDialog, GlassInput } from '../../components/glass';
 
 interface TripFormDialogProps {
   open: boolean;
@@ -37,9 +26,6 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   onClose,
   onSave,
 }) => {
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-
   const [name, setName] = useState('');
   const [destination, setDestination] = useState('');
   const [startDate, setStartDate] = useState(getTodayISO());
@@ -106,199 +92,117 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
     }
   };
 
+  const formId = 'trip-form-dialog';
+
   return (
-    <SwipeableDrawer
-      anchor="bottom"
+    <GlassDialog
       open={open}
       onClose={onClose}
-      onOpen={() => {}}
-      disableSwipeToOpen
-      PaperProps={{
-        sx: {
-          borderTopLeftRadius: 26,
-          borderTopRightRadius: 26,
-          maxWidth: 'sm',
-          mx: 'auto',
-          maxHeight: '92dvh',
-          display: 'flex',
-          flexDirection: 'column',
-          px: 2.5,
-          pt: 1.25,
-          pb: 'calc(24px + env(safe-area-inset-bottom))',
-        },
-      }}
-    >
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          flex: 1,
-        }}
-      >
-        <Box
-          sx={{
-            width: 36,
-            height: 4,
-            borderRadius: 999,
-            bgcolor: 'text.disabled',
-            mx: 'auto',
-            mb: 1.75,
-            opacity: 0.45,
-            flexShrink: 0,
-          }}
-        />
-
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            mb: 2,
-            flexShrink: 0,
-          }}
-        >
-          <Typography variant="h6" component="h2" fontWeight={700}>
-            {initialTrip ? 'Edit Trip' : 'Plan a New Trip'}
-          </Typography>
-          <IconButton size="small" onClick={onClose} aria-label="Close">
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Box>
-
-        <Box
-          sx={{
-            overflowY: 'auto',
-            flex: 1,
-            minHeight: 0,
-            pt: 0.75,
-            pb: 0.5,
-          }}
-        >
-          <Stack spacing={2.25}>
-            <Box>
-              <Typography variant="caption" color="text.secondary" fontWeight={600} sx={{ display: 'block', mb: 1 }}>
-                CARD THEME
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>
-                {COVER_PRESETS.map((preset) => {
-                  const selected = cover === preset.id;
-                  return (
-                    <Box
-                      key={preset.id}
-                      onClick={() => setCover(preset.id)}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={preset.label}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setCover(preset.id);
-                        }
-                      }}
-                      sx={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: '12px',
-                        background: preset.gradient,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        border: selected ? '2px solid' : '2px solid transparent',
-                        borderColor: selected ? 'primary.main' : 'transparent',
-                        transform: selected ? 'scale(1.06)' : 'scale(1)',
-                        transition: 'transform 0.15s ease',
-                      }}
-                    >
-                      {selected && <CheckIcon sx={{ color: '#FFFFFF', fontSize: 20 }} />}
-                    </Box>
-                  );
-                })}
-              </Box>
-            </Box>
-
-            <TextField
-              label="Trip Name"
-              placeholder="e.g., Kyoto Autumn Escape"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              fullWidth
-              required
-              autoFocus={!isMobile}
-            />
-
-            <TextField
-              label="Destination"
-              placeholder="e.g., Kyoto & Osaka, Japan"
-              value={destination}
-              onChange={(e) => setDestination(e.target.value)}
-              fullWidth
-              required
-            />
-
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-              <TextField
-                label="Start Date"
-                type="date"
-                value={startDate}
-                onChange={(e) => {
-                  const nextStart = e.target.value;
-                  setStartDate(nextStart);
-                  if (endDate && nextStart > endDate) {
-                    setEndDate(nextStart);
-                  }
-                }}
-                fullWidth
-                required
-                InputLabelProps={{ shrink: true }}
-              />
-              <TextField
-                label="End Date"
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                fullWidth
-                required
-                error={dateInvalid}
-                helperText={dateInvalid ? 'Must be on or after start date' : undefined}
-                inputProps={{ min: startDate }}
-                InputLabelProps={{ shrink: true }}
-              />
-            </Stack>
-
-            <Stack direction="row" spacing={1.25}>
-              <CurrencyField
-                value={currency}
-                onChange={setCurrency}
-                extraCodes={initialTrip ? Object.keys(initialTrip.exchangeRates ?? {}) : []}
-                sx={{ width: { xs: 120, sm: 136 }, flexShrink: 0 }}
-              />
-
-              <TextField
-                label="Total Budget"
-                type="number"
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                fullWidth
-                inputProps={{ min: 0, step: 'any' }}
-              />
-            </Stack>
-          </Stack>
-        </Box>
-
-        <Button
+      title={initialTrip ? 'Edit Trip' : 'Plan a New Trip'}
+      footer={
+        <GlassButton
+          variant="primary"
           type="submit"
-          variant="contained"
-          size="large"
+          form={formId}
           fullWidth
-          disabled={!isFormValid || submitting}
-          sx={{ mt: 2, py: 1.4, flexShrink: 0 }}
+          disabled={!isFormValid}
+          loading={submitting}
         >
           {initialTrip ? 'Save Changes' : 'Create Trip'}
-        </Button>
+        </GlassButton>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 py-1">
+        {/* 6 Card Theme Swatches */}
+        <div className="flex flex-col gap-2">
+          <span className="tm-label text-[var(--tm-text-secondary)] px-1">
+            Card Theme
+          </span>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {COVER_PRESETS.map((preset) => {
+              const selected = cover === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => setCover(preset.id)}
+                  aria-label={preset.label}
+                  aria-pressed={selected}
+                  style={{ background: preset.gradient }}
+                  className={[
+                    'w-11 h-11 rounded-[14px] flex items-center justify-center transition-transform duration-150 cursor-pointer',
+                    selected
+                      ? 'ring-2 ring-[var(--tm-accent)] ring-offset-2 ring-offset-transparent scale-105'
+                      : 'opacity-85 hover:opacity-100',
+                  ].join(' ')}
+                >
+                  {selected && <Check size={19} strokeWidth={2.5} className="text-white" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <GlassInput
+          label="Trip Name"
+          placeholder="e.g., Kyoto Autumn Escape"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+
+        <GlassInput
+          label="Destination"
+          placeholder="e.g., Kyoto & Osaka, Japan"
+          value={destination}
+          onChange={(e) => setDestination(e.target.value)}
+          required
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <GlassInput
+            label="Start Date"
+            type="date"
+            value={startDate}
+            onChange={(e) => {
+              const nextStart = e.target.value;
+              setStartDate(nextStart);
+              if (endDate && nextStart > endDate) {
+                setEndDate(nextStart);
+              }
+            }}
+            required
+          />
+          <GlassInput
+            label="End Date"
+            type="date"
+            value={endDate}
+            min={startDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            error={dateInvalid}
+            helperText={dateInvalid ? 'Must be on or after start date' : undefined}
+            required
+          />
+        </div>
+
+        <div className="grid grid-cols-[118px_minmax(0,1fr)] gap-3 items-start">
+          <GlassCurrencyField
+            value={currency}
+            onChange={setCurrency}
+            extraCodes={initialTrip ? Object.keys(initialTrip.exchangeRates ?? {}) : []}
+          />
+
+          <GlassInput
+            label="Total Budget"
+            type="number"
+            min={0}
+            step="any"
+            value={budget}
+            onChange={(e) => setBudget(e.target.value)}
+            className="tabular-nums font-bold"
+          />
+        </div>
       </form>
-    </SwipeableDrawer>
+    </GlassDialog>
   );
 };

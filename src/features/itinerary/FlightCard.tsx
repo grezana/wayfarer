@@ -1,34 +1,23 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import FlightIcon from '@mui/icons-material/Flight';
-import FlightTakeoffIcon from '@mui/icons-material/FlightTakeoff';
-import FlightLandIcon from '@mui/icons-material/FlightLand';
-import AccessTimeIcon from '@mui/icons-material/AccessTime';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
-import EditIcon from '@mui/icons-material/Edit';
-import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import CloseIcon from '@mui/icons-material/Close';
+  Clock,
+  FolderInput,
+  MoreVertical,
+  Pencil,
+  Plane,
+  PlaneLanding,
+  PlaneTakeoff,
+  Trash2,
+} from 'lucide-react';
 import type { Expense, Place } from '../../db';
+import {
+  GlassButton,
+  GlassCard,
+  GlassChip,
+  GlassDialog,
+  GlassIconButton,
+  GlassMenuPortal,
+} from '../../components/glass';
 import { formatCurrency } from '../trips/tripCovers';
 import { ExpenseBadge } from './ExpenseBadge';
 import {
@@ -65,9 +54,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
   onMoveToDay,
   onDelete,
 }) => {
-  const theme = useTheme();
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const flight = place.flightDetails;
   const airline = flight?.airline || place.name;
@@ -97,526 +86,289 @@ export const FlightCard: React.FC<FlightCardProps> = ({
     flight?.pnr ? `PNR ${flight.pnr}` : null,
   ].filter(Boolean);
 
+
   return (
     <>
-      <Card
-        sx={{
-          borderRadius: '24px',
-        }}
-      >
-        <CardContent sx={{ p: 2.25, '&:last-child': { pb: 2.25 } }}>
-          {/* Top row: Airline badge + name + date chip + menu */}
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 1,
-              mb: 2,
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
-              <Box
-                sx={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: '50%',
-                  bgcolor: '#0277BD',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 800,
-                  fontSize: '0.88rem',
-                  letterSpacing: '0.02em',
-                  flexShrink: 0,
-                }}
-              >
-                {monogram}
-              </Box>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle1" fontWeight={700} noWrap sx={{ lineHeight: 1.2 }}>
-                  {airline}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" noWrap display="block">
-                  {flight?.direction ? DIRECTION_LABEL[flight.direction] : 'Flight'}
-                  {flight?.bookingCode ? ` · ${flight.bookingCode}` : ''}
-                </Typography>
-              </Box>
-            </Box>
-
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
-              <Chip
-                size="small"
-                label={dateLabel}
-                sx={{
-                  height: 26,
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  fontVariantNumeric: 'tabular-nums',
-                  background: theme.glass.wellBg,
-                  border: theme.glass.subtleBorder,
-                  boxShadow: theme.glass.subtleShadow,
-                  color: 'text.secondary',
-                }}
-              />
-              <IconButton
-                size="small"
-                aria-label="Flight options"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setAnchorEl(e.currentTarget);
-                }}
-              >
-                <MoreVertIcon fontSize="small" />
-              </IconButton>
-            </Box>
-          </Box>
-
-          {/* Middle route row: FROM -> flight track -> TO */}
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
-              alignItems: 'center',
-              gap: { xs: 1, sm: 1.5 },
-              mb: 2,
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography
-                variant="h5"
-                fontWeight={800}
-                noWrap
-                sx={{
-                  fontSize: { xs: '1.25rem', sm: '1.5rem' },
-                  letterSpacing: '-0.02em',
-                  lineHeight: 1.15,
-                }}
-              >
-                {from}
-              </Typography>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 0.5,
-                  mt: 0.5,
-                  color: 'text.secondary',
-                }}
-              >
-                <FlightTakeoffIcon sx={{ fontSize: 15 }} />
-                <Typography variant="caption" fontWeight={600} noWrap>
-                  {depTime || '--:--'}
-                </Typography>
-              </Box>
-            </Box>
-
-            <Box
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                minWidth: { xs: 74, sm: 92 },
-                px: 0.5,
-              }}
-            >
-              <Typography variant="caption" fontWeight={700} color="text.secondary">
-                {flightNumber || 'FLIGHT'}
-              </Typography>
-              <Box
-                sx={{
-                  position: 'relative',
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  my: 0.35,
-                }}
-              >
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    borderTop: '1.5px dashed',
-                    borderColor: 'divider',
-                  }}
-                />
-                <Box
-                  sx={{
-                    position: 'relative',
-                    px: 0.75,
-                    py: 0.25,
-                    borderRadius: 999,
-                    background: theme.glass.wellBg,
-                    backdropFilter: 'blur(12px)',
-                    WebkitBackdropFilter: 'blur(12px)',
-                    border: theme.glass.subtleBorder,
-                    boxShadow: theme.glass.subtleShadow,
-                    display: 'flex',
-                    alignItems: 'center',
-                  }}
-                >
-                  <FlightIcon
-                    sx={{
-                      fontSize: 18,
-                      color: 'text.secondary',
-                      transform: 'rotate(90deg)',
-                    }}
-                  />
-                </Box>
-              </Box>
-              {duration && (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, color: 'text.secondary' }}>
-                  <AccessTimeIcon sx={{ fontSize: 13 }} />
-                  <Typography variant="caption" fontWeight={600}>
-                    {duration}
-                  </Typography>
-                </Box>
-              )}
-            </Box>
-
-            <Box sx={{ minWidth: 0, textAlign: 'right' }}>
-              <Typography
-                variant="h5"
-                fontWeight={800}
-                noWrap
-                sx={{
-                  fontSize: { xs: '1.25rem', sm: '1.5rem' },
-                  letterSpacing: '-0.02em',
-                  lineHeight: 1.15,
-                }}
-              >
-                {to}
-              </Typography>
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end',
-                  gap: 0.5,
-                  mt: 0.5,
-                  color: 'text.secondary',
-                }}
-              >
-                <FlightLandIcon sx={{ fontSize: 15 }} />
-                <Typography variant="caption" fontWeight={600} noWrap>
-                  {arrTime || '--:--'}
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
-
-          {/* Dashed divider */}
-          <Divider sx={{ borderStyle: 'dashed', mb: 1.75 }} />
-
-          {/* Bottom row: Expense + metadata left, View details pill right */}
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: 1.5,
-            }}
-          >
-            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 0.65, minWidth: 0 }}>
-              <ExpenseBadge expense={linkedExpense} />
-              <Typography variant="caption" color="text.secondary" noWrap display="block">
-                {quickTags.length > 0
-                  ? quickTags.join(' · ')
-                  : flightNumber
-                    ? `${airline} · ${flightNumber}`
-                    : airline}
-              </Typography>
-            </Box>
-
-            <Button
-              variant="contained"
-              size="small"
-              onClick={() => setDetailsOpen(true)}
-              sx={{
-                borderRadius: 999,
-                px: 2.25,
-                py: 0.85,
-                flexShrink: 0,
-                bgcolor:
-                  theme.palette.mode === 'light' ? '#161D1D' : theme.palette.primary.main,
-                color:
-                  theme.palette.mode === 'light' ? '#FFFFFF' : theme.palette.primary.contrastText,
-                '&:hover': {
-                  bgcolor:
-                    theme.palette.mode === 'light'
-                      ? '#2C3535'
-                      : theme.palette.primary.dark,
-                },
-              }}
-            >
-              View details
-            </Button>
-          </Box>
-        </CardContent>
-      </Card>
-
-      {/* Overflow Menu */}
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={() => setAnchorEl(null)}
-        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        slotProps={{
-          paper: {
-            sx: { borderRadius: '16px', minWidth: 190, maxHeight: 320 },
-          },
-        }}
-      >
-        <MenuItem
-          onClick={() => {
-            setAnchorEl(null);
-            onEdit(place);
-          }}
-        >
-          <ListItemIcon>
-            <EditIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Edit flight</ListItemText>
-        </MenuItem>
-
-        <Divider sx={{ my: 0.5 }} />
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          fontWeight={700}
-          sx={{ px: 1.5, py: 0.4, display: 'block', letterSpacing: '0.06em' }}
-        >
-          MOVE TO DAY
-        </Typography>
-
-        {dayOptions.map((targetDay) => (
-          <MenuItem
-            key={targetDay}
-            onClick={() => {
-              setAnchorEl(null);
-              onMoveToDay(place, targetDay);
-            }}
-          >
-            <ListItemIcon>
-              <DriveFileMoveIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary={targetDay === 0 ? 'Saved Ideas' : `Day ${targetDay}`}
-              secondary={
-                targetDay === 0
-                  ? 'Unscheduled'
-                  : getDateForTripDay(tripStartDate, targetDay)
-              }
-            />
-          </MenuItem>
-        ))}
-
-        <Divider />
-        <MenuItem
-          onClick={() => {
-            setAnchorEl(null);
-            onDelete(place);
-          }}
-          sx={{ color: 'error.main' }}
-        >
-          <ListItemIcon sx={{ color: 'error.main' }}>
-            <DeleteOutlineIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Remove flight</ListItemText>
-        </MenuItem>
-      </Menu>
-
-      {/* Flight Details Modal */}
-      <Dialog
-        open={detailsOpen}
-        onClose={() => setDetailsOpen(false)}
-        fullWidth
-        maxWidth="xs"
-        PaperProps={{
-          sx: { borderRadius: '26px' },
-        }}
-      >
-        <DialogTitle
-          component="div"
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            pb: 1,
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-            <Box
-              sx={{
-                width: 36,
-                height: 36,
-                borderRadius: '50%',
-                bgcolor: '#0277BD',
-                color: '#FFFFFF',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 800,
-                fontSize: '0.8rem',
+      <GlassCard padding="md" className="relative">
+        {/* Top Row: Airline monogram + airline + date chip + menu */}
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className="inline-flex items-center justify-center w-11 h-11 rounded-full text-[14px] font-extrabold tracking-wide shrink-0"
+              style={{
+                backgroundColor: 'var(--tm-accent)',
+                color: 'var(--tm-on-accent)',
               }}
             >
               {monogram}
-            </Box>
-            <Box>
-              <Typography variant="h6" component="h2" fontWeight={700} sx={{ lineHeight: 1.2 }}>
+            </span>
+            <div className="min-w-0">
+              <div className="text-[16px] font-bold text-[var(--tm-text)] truncate leading-tight">
                 {airline}
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {flightNumber} · {dateLabel}
-              </Typography>
-            </Box>
-          </Box>
-          <IconButton size="small" onClick={() => setDetailsOpen(false)} aria-label="Close">
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </DialogTitle>
+              </div>
+              <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] truncate">
+                {flight?.direction ? DIRECTION_LABEL[flight.direction] : 'Flight'}
+                {flight?.bookingCode ? ` · ${flight.bookingCode}` : ''}
+              </div>
+            </div>
+          </div>
 
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 0.5 }}>
-            <Box
-              sx={{
-                p: 1.75,
-                borderRadius: '18px',
-                background: theme.glass.wellBg,
-                border: theme.glass.subtleBorder,
-                boxShadow: theme.glass.subtleShadow,
-                display: 'grid',
-                gridTemplateColumns: '1fr auto 1fr',
-                alignItems: 'center',
-                gap: 1,
-              }}
-            >
-              <Box>
-                <Typography variant="h6" fontWeight={800}>
-                  {from}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Departs {depTime || '--:--'}
-                </Typography>
-              </Box>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <GlassChip
+              tone="neutral"
+              label={<span className="tabular-nums">{dateLabel}</span>}
+            />
 
-              <Box sx={{ textAlign: 'center', px: 1 }}>
-                <FlightIcon
-                  sx={{ color: 'primary.main', transform: 'rotate(90deg)', fontSize: 20 }}
-                />
-                {duration && (
-                  <Typography variant="caption" color="text.secondary" display="block">
-                    {duration}
-                  </Typography>
-                )}
-              </Box>
-
-              <Box sx={{ textAlign: 'right' }}>
-                <Typography variant="h6" fontWeight={800}>
-                  {to}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Arrives {arrTime || '--:--'}
-                </Typography>
-              </Box>
-            </Box>
-
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, 1fr)',
-                gap: 1.25,
-              }}
-            >
-              {[
-                {
-                  label: 'EXPENSE',
-                  value:
-                    linkedExpense && linkedExpense.amount > 0
-                      ? formatCurrency(linkedExpense.amount, linkedExpense.currency)
-                      : 'Not set',
-                },
-                {
-                  label: 'DIRECTION',
-                  value: flight?.direction ? DIRECTION_LABEL[flight.direction] : 'Flight',
-                },
-                { label: 'PNR NUMBER', value: flight?.pnr || '—' },
-                { label: 'BOOKING CODE', value: flight?.bookingCode || '—' },
-                { label: 'TERMINAL', value: flight?.terminal || '—' },
-                { label: 'GATE', value: flight?.gate || '—' },
-              ].map((item) => (
-                <Box
-                  key={item.label}
-                  sx={{
-                    p: 1.5,
-                    borderRadius: '16px',
-                    background: theme.glass.wellBg,
-                    border: theme.glass.subtleBorder,
-                    boxShadow: theme.glass.subtleShadow,
-                  }}
-                >
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    fontWeight={700}
-                    display="block"
-                  >
-                    {item.label}
-                  </Typography>
-                  <Typography variant="body2" fontWeight={700} noWrap>
-                    {item.value}
-                  </Typography>
-                </Box>
-              ))}
-            </Box>
-
-            {place.notes && (
-              <Box
-                sx={{
-                  p: 1.5,
-                  borderRadius: '16px',
-                  background: theme.glass.wellBg,
-                  border: theme.glass.subtleBorder,
-                  boxShadow: theme.glass.subtleShadow,
+            <div ref={menuContainerRef} className="relative">
+              <GlassIconButton
+                variant="ghost"
+                aria-label="Flight options"
+                aria-expanded={menuOpen}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen((prev) => !prev);
                 }}
               >
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  fontWeight={700}
-                  display="block"
-                  gutterBottom
-                >
-                  NOTES
-                </Typography>
-                <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>
-                  {place.notes}
-                </Typography>
-              </Box>
-            )}
-          </Stack>
-        </DialogContent>
+                <MoreVertical size={18} strokeWidth={2} />
+              </GlassIconButton>
 
-        <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-          <Button
-            variant="outlined"
-            onClick={() => {
-              setDetailsOpen(false);
-              onEdit(place);
-            }}
+              <GlassMenuPortal
+                open={menuOpen}
+                anchorRef={menuContainerRef}
+                onClose={() => setMenuOpen(false)}
+                width={168}
+                maxHeight={260}
+                ariaLabel="Flight options"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onEdit(place);
+                  }}
+                  className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--tm-text)] hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+                >
+                  <Pencil size={14} strokeWidth={2} className="text-[var(--tm-text-secondary)] shrink-0" />
+                  <span>Edit flight</span>
+                </button>
+
+                <div className="my-0.5 h-px bg-[var(--tm-glass-border)] opacity-50" />
+                <span className="tm-label px-2.5 py-1 text-[10px] text-[var(--tm-text-secondary)]">
+                  Move to day
+                </span>
+
+                {dayOptions.map((targetDay) => (
+                  <button
+                    key={targetDay}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onMoveToDay(place, targetDay);
+                    }}
+                    className="flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <FolderInput
+                        size={13}
+                        strokeWidth={2}
+                        className="text-[var(--tm-text-secondary)] shrink-0"
+                      />
+                      <span className="text-[12.5px] font-semibold text-[var(--tm-text)] truncate">
+                        {targetDay === 0 ? 'Ideas' : `Day ${targetDay}`}
+                      </span>
+                    </span>
+                    <span className="text-[10.5px] font-medium text-[var(--tm-text-secondary)] shrink-0 tabular-nums">
+                      {targetDay === 0 ? '' : getDateForTripDay(tripStartDate, targetDay)}
+                    </span>
+                  </button>
+                ))}
+
+                <div className="my-0.5 h-px bg-[var(--tm-glass-border)] opacity-50" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onDelete(place);
+                  }}
+                  className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/12 transition-colors cursor-pointer"
+                >
+                  <Trash2 size={14} strokeWidth={2} className="shrink-0" />
+                  <span>Remove flight</span>
+                </button>
+              </GlassMenuPortal>
+            </div>
+          </div>
+        </div>
+
+        {/* Route Row: FROM -> Flight Track -> TO */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-4 mb-4">
+          <div className="min-w-0">
+            <div className="tm-numeral text-[22px] sm:text-[26px] font-bold text-[var(--tm-text)] truncate leading-tight">
+              {from}
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 text-[var(--tm-text-secondary)]">
+              <PlaneTakeoff size={14} strokeWidth={2} className="shrink-0" />
+              <span className="text-[12px] font-semibold tabular-nums truncate">
+                {depTime || '--:--'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-center min-w-[78px] sm:min-w-[96px] px-1">
+            <span className="tm-label text-[var(--tm-text-secondary)]">
+              {flightNumber || 'FLIGHT'}
+            </span>
+            <div className="relative w-full flex items-center justify-center my-1.5">
+              <div className="absolute inset-x-0 border-t border-dashed border-[var(--tm-text-secondary)]/45" />
+              <span
+                className="relative inline-flex items-center justify-center px-2 py-1 rounded-full border border-[var(--tm-glass-border)] bg-[var(--tm-glass-fill)]"
+                style={{
+                  backdropFilter: 'blur(12px)',
+                  WebkitBackdropFilter: 'blur(12px)',
+                }}
+              >
+                <Plane size={15} strokeWidth={2} className="text-[var(--tm-accent)]" />
+              </span>
+            </div>
+            {duration && (
+              <div className="flex items-center gap-1 text-[var(--tm-text-secondary)]">
+                <Clock size={12} strokeWidth={2} />
+                <span className="text-[11px] font-semibold tabular-nums">{duration}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="min-w-0 text-right">
+            <div className="tm-numeral text-[22px] sm:text-[26px] font-bold text-[var(--tm-text)] truncate leading-tight">
+              {to}
+            </div>
+            <div className="mt-1 flex items-center justify-end gap-1.5 text-[var(--tm-text-secondary)]">
+              <PlaneLanding size={14} strokeWidth={2} className="shrink-0" />
+              <span className="text-[12px] font-semibold tabular-nums truncate">
+                {arrTime || '--:--'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Hairline: Expense + metadata left, View details pill right */}
+        <div className="pt-3.5 border-t border-dashed border-[var(--tm-glass-border)] flex items-center justify-between flex-wrap gap-3">
+          <div className="flex flex-col items-start gap-1.5 min-w-0">
+            <ExpenseBadge expense={linkedExpense} />
+            <span className="text-[12px] font-medium text-[var(--tm-text-secondary)] truncate">
+              {quickTags.length > 0
+                ? quickTags.join(' · ')
+                : flightNumber
+                  ? `${airline} · ${flightNumber}`
+                  : airline}
+            </span>
+          </div>
+
+          <GlassButton
+            variant="primary"
+            size="sm"
+            onClick={() => setDetailsOpen(true)}
           >
-            Edit Flight
-          </Button>
-          <Button variant="contained" onClick={() => setDetailsOpen(false)}>
-            Done
-          </Button>
-        </DialogActions>
-      </Dialog>
+            View details
+          </GlassButton>
+        </div>
+      </GlassCard>
+
+      {/* Flight Details GlassDialog */}
+      <GlassDialog
+        open={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        phoneCentered
+        title={airline}
+        subtitle={`${flightNumber ? `${flightNumber} · ` : ''}${dateLabel}`}
+        footer={
+          <>
+            <GlassButton
+              variant="glass"
+              onClick={() => {
+                setDetailsOpen(false);
+                onEdit(place);
+              }}
+            >
+              Edit Flight
+            </GlassButton>
+            <GlassButton variant="primary" onClick={() => setDetailsOpen(false)}>
+              Done
+            </GlassButton>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3.5 pt-1">
+          <div className="tm-glass-surface rounded-[22px] p-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <div>
+              <div className="text-[20px] font-extrabold text-[var(--tm-text)]">{from}</div>
+              <div className="text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                Departs {depTime || '--:--'}
+              </div>
+            </div>
+
+            <div className="text-center px-2">
+              <Plane size={18} strokeWidth={2} className="text-[var(--tm-accent)] mx-auto" />
+              {duration && (
+                <div className="text-[11px] font-semibold text-[var(--tm-text-secondary)] mt-1">
+                  {duration}
+                </div>
+              )}
+            </div>
+
+            <div className="text-right">
+              <div className="text-[20px] font-extrabold text-[var(--tm-text)]">{to}</div>
+              <div className="text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                Arrives {arrTime || '--:--'}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {[
+              {
+                label: 'EXPENSE',
+                value:
+                  linkedExpense && linkedExpense.amount > 0
+                    ? formatCurrency(linkedExpense.amount, linkedExpense.currency)
+                    : 'Not set',
+              },
+              {
+                label: 'DIRECTION',
+                value: flight?.direction ? DIRECTION_LABEL[flight.direction] : 'Flight',
+              },
+              { label: 'PNR NUMBER', value: flight?.pnr || '—' },
+              { label: 'BOOKING CODE', value: flight?.bookingCode || '—' },
+              { label: 'TERMINAL', value: flight?.terminal || '—' },
+              { label: 'GATE', value: flight?.gate || '—' },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="tm-glass-surface rounded-[18px] p-3 min-w-0"
+              >
+                <div className="tm-label text-[var(--tm-text-secondary)] mb-1">
+                  {item.label}
+                </div>
+                <div className="text-[14px] font-bold text-[var(--tm-text)] truncate tabular-nums">
+                  {item.value}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {place.notes && (
+            <div className="tm-glass-surface rounded-[18px] p-3.5">
+              <div className="tm-label text-[var(--tm-text-secondary)] mb-1">NOTES</div>
+              <p className="text-[13px] font-medium text-[var(--tm-text)] whitespace-pre-line">
+                {place.notes}
+              </p>
+            </div>
+          )}
+        </div>
+      </GlassDialog>
     </>
   );
 };

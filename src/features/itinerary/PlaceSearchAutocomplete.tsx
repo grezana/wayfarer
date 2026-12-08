@@ -1,14 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Autocomplete,
-  Box,
-  CircularProgress,
-  TextField,
-  Typography,
-} from '@mui/material';
-import SearchIcon from '@mui/icons-material/Search';
-import PlaceIcon from '@mui/icons-material/Place';
+import { Loader2, MapPin, Search } from 'lucide-react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
+import { GlassInput, GlassMenuPortal } from '../../components/glass';
 import {
   isQuotaError,
   notifyGoogleMapsQuotaExceeded,
@@ -58,9 +51,11 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
     useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const lastSelectedTextRef = useRef<string>('');
   const requestSeqRef = useRef(0);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const [options, setOptions] = useState<PlaceSuggestionOption[]>([]);
   const [searching, setSearching] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const resetSession = () => {
     sessionTokenRef.current = null;
@@ -72,8 +67,10 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
       resetSession();
       lastSelectedTextRef.current = '';
       setSearching(false);
+      setDropdownOpen(false);
     }
   }, [open]);
+
 
   useEffect(() => {
     const trimmed = value.trim();
@@ -129,7 +126,11 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
             prediction: pred,
           });
         }
-        setOptions(mapped.slice(0, 6));
+        const sliced = mapped.slice(0, 6);
+        setOptions(sliced);
+        if (sliced.length > 0) {
+          setDropdownOpen(true);
+        }
       } catch (err) {
         if (seq !== requestSeqRef.current) return;
         if (isQuotaError(err)) {
@@ -148,18 +149,10 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
     };
   }, [value, open, placesLib, initialName, destinationHint]);
 
-  const handleOptionChange = async (
-    option: string | PlaceSuggestionOption | null
-  ) => {
-    if (!option) return;
-
-    if (typeof option === 'string') {
-      onInputChange(option);
-      return;
-    }
-
+  const handleOptionSelect = async (option: PlaceSuggestionOption) => {
     lastSelectedTextRef.current = option.mainText;
     onInputChange(option.mainText);
+    setDropdownOpen(false);
     onResolvingChange?.(true);
 
     try {
@@ -200,84 +193,71 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
   };
 
   return (
-    <Autocomplete
-      freeSolo
-      options={options}
-      loading={searching}
-      filterOptions={(x) => x}
-      getOptionLabel={(opt) =>
-        typeof opt === 'string' ? opt : opt.mainText
-      }
-      isOptionEqualToValue={(opt, val) =>
-        typeof val !== 'string' && opt.placeId === val.placeId
-      }
-      inputValue={value}
-      onInputChange={(_, newValue, reason) => {
-        if (reason === 'input') {
+    <div ref={containerRef} className="relative">
+      <GlassInput
+        label={label}
+        placeholder={placeholder}
+        value={value}
+        required
+        onFocus={() => {
+          if (options.length > 0) setDropdownOpen(true);
+        }}
+        onChange={(e) => {
           lastSelectedTextRef.current = '';
-        }
-        onInputChange(newValue);
-      }}
-      onChange={(_, selected) => {
-        void handleOptionChange(selected);
-      }}
-      renderOption={(props, option) => {
-        const { key: _key, ...rest } = props;
-        return (
-          <Box
-            component="li"
-            key={option.placeId}
-            {...rest}
-            sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, py: 0.65 }}
-          >
-            <PlaceIcon
-              sx={{ color: 'primary.main', fontSize: 17, mt: 0.2, flexShrink: 0 }}
+          onInputChange(e.target.value);
+        }}
+        leadingIcon={<Search size={17} strokeWidth={2} />}
+        trailingElement={
+          searching ? (
+            <Loader2
+              size={17}
+              strokeWidth={2}
+              className="animate-spin text-[var(--tm-accent)]"
             />
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" fontWeight={600} noWrap sx={{ fontSize: '0.80rem', lineHeight: 1.25 }}>
+          ) : undefined
+        }
+      />
+
+      <GlassMenuPortal
+        open={dropdownOpen && options.length > 0}
+        anchorRef={containerRef}
+        onClose={() => setDropdownOpen(false)}
+        align="stretch"
+        maxHeight={210}
+        role="listbox"
+        ariaLabel="Place suggestions"
+      >
+        {options.map((option) => (
+          <button
+            key={option.placeId}
+            type="button"
+            role="option"
+            aria-selected={false}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              void handleOptionSelect(option);
+            }}
+            className="flex items-start gap-2 w-full min-h-[38px] px-2.5 py-1.5 rounded-[12px] text-left hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+          >
+            <MapPin
+              size={14}
+              strokeWidth={2}
+              className="text-[var(--tm-accent)] shrink-0 mt-0.5"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-[12.5px] font-bold text-[var(--tm-text)] truncate">
                 {option.mainText}
-              </Typography>
+              </div>
               {option.secondaryText && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                    fontSize: '0.69rem',
-                    lineHeight: 1.25,
-                  }}
-                >
+                <div className="text-[11px] font-medium text-[var(--tm-text-secondary)] line-clamp-2 leading-snug">
                   {option.secondaryText}
-                </Typography>
+                </div>
               )}
-            </Box>
-          </Box>
-        );
-      }}
-      renderInput={(params) => (
-        <TextField
-          {...params}
-          label={label}
-          placeholder={placeholder}
-          required
-          InputProps={{
-            ...params.InputProps,
-            startAdornment: (
-              <SearchIcon sx={{ color: 'text.secondary', mr: 1, fontSize: 20 }} />
-            ),
-            endAdornment: (
-              <>
-                {searching ? <CircularProgress color="primary" size={18} /> : null}
-                {params.InputProps.endAdornment}
-              </>
-            ),
-          }}
-        />
-      )}
-    />
+            </div>
+          </button>
+        ))}
+      </GlassMenuPortal>
+    </div>
   );
 };
 
@@ -288,13 +268,13 @@ export const PlaceSearchAutocomplete: React.FC<PlaceSearchAutocompleteProps> = (
 
   if (!isMapsConfigured) {
     return (
-      <TextField
+      <GlassInput
         label={props.label}
         placeholder={props.placeholder}
         value={props.value}
         onChange={(e) => props.onInputChange(e.target.value)}
         required
-        fullWidth
+        leadingIcon={<Search size={17} strokeWidth={2} />}
       />
     );
   }

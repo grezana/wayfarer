@@ -1,26 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert } from '@mui/material';
 import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  IconButton,
-  MenuItem,
-  Select,
-  Stack,
-  Tooltip,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import ExploreIcon from '@mui/icons-material/Explore';
-import FormatListBulletedRoundedIcon from '@mui/icons-material/FormatListBulletedRounded';
-import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
-import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import GpsFixedRoundedIcon from '@mui/icons-material/GpsFixedRounded';
+  ChevronDown,
+  Compass,
+  List,
+  LocateFixed,
+  Plus,
+} from 'lucide-react';
 import {
   APILoadingStatus,
   AdvancedMarker,
@@ -33,6 +20,14 @@ import {
 } from '@vis.gl/react-google-maps';
 import { useExpenses, usePlaces, useTrips, type Place } from '../../db';
 import { useGoogleMapsStatus } from '../../maps/mapsConfig';
+import { useThemePreference } from '../../theme/ThemePreferenceContext';
+import { resolveAccentTokens } from '../../theme/tokens';
+import {
+  GlassButton,
+  GlassCard,
+  GlassChip,
+  GlassIconButton,
+} from '../../components/glass';
 import { getTripDurationDays } from '../trips/tripCovers';
 import { getCategoryMeta, getDateForTripDay } from './placeCategories';
 import { hasValidCoordinates } from './mapMarkers';
@@ -110,7 +105,7 @@ const MapCameraController: React.FC<MapCameraControllerProps> = ({
     for (const place of places) {
       bounds.extend({ lat: place.lat, lng: place.lng });
     }
-    map.fitBounds(bounds, 52);
+    map.fitBounds(bounds, 56);
   }, [map, coreLib, places, selectedPlace, recenterNonce]);
 
   return null;
@@ -133,8 +128,13 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
   selectedPlace,
   onSelectPlace,
 }) => {
-  const theme = useTheme();
-  const isLight = theme.palette.mode === 'light';
+  const { resolvedMode, materialYouEnabled, systemAccentHex } = useThemePreference();
+  const isLight = resolvedMode === 'light';
+  const accentTokens = useMemo(
+    () => resolveAccentTokens(resolvedMode, materialYouEnabled, systemAccentHex),
+    [resolvedMode, materialYouEnabled, systemAccentHex]
+  );
+
   const status = useApiLoadingStatus();
   const mapRef = useRef<google.maps.Map | null>(null);
   const [recenterNonce, setRecenterNonce] = useState(0);
@@ -164,7 +164,7 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
           fillOpacity: 1,
-          fillColor: theme.palette.primary.main,
+          fillColor: accentTokens.primaryMain,
           strokeOpacity: 0,
           scale: 3.3,
         },
@@ -172,49 +172,31 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
         repeat: '14px',
       },
     ];
-  }, [theme.palette.primary.main]);
+  }, [accentTokens.primaryMain]);
 
   if (
     status === APILoadingStatus.FAILED ||
     status === APILoadingStatus.AUTH_FAILURE
   ) {
     return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          height: '100%',
-          minHeight: 340,
-          p: 3,
-        }}
-      >
+      <div className="flex h-full min-h-[340px] items-center justify-center p-6">
         <Alert severity="warning" sx={{ maxWidth: 420, borderRadius: '18px' }}>
           Unable to load Google Maps. Please check your network connection or API key quota.
         </Alert>
-      </Box>
+      </div>
     );
   }
 
   const showFloatingNamePills = filteredPlaces.length <= 7;
 
   return (
-    <Box
-      sx={{
-        width: '100%',
-        height: '100%',
-        minHeight: 340,
-        position: 'relative',
-      }}
-    >
+    <div className="relative h-full w-full min-h-[340px]">
       <GoogleMap
-        key={theme.palette.mode}
+        key={resolvedMode}
         mapId="DEMO_MAP_ID"
         defaultCenter={DEFAULT_CENTER}
         defaultZoom={12}
-        colorScheme={
-          theme.palette.mode === 'dark' ? ColorScheme.DARK : ColorScheme.LIGHT
-        }
+        colorScheme={resolvedMode === 'dark' ? ColorScheme.DARK : ColorScheme.LIGHT}
         gestureHandling="greedy"
         disableDefaultUI
         mapTypeControl={false}
@@ -234,7 +216,7 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
         {polylinePath.length > 1 && selectedDay !== 0 && (
           <Polyline
             path={polylinePath}
-            strokeColor={theme.palette.primary.main}
+            strokeColor={accentTokens.primaryMain}
             strokeOpacity={dottedIcons ? 0 : 0.85}
             strokeWeight={dottedIcons ? 0 : 4}
             icons={dottedIcons}
@@ -262,169 +244,91 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
                 }
               }}
             >
-              <Box
-                sx={{
-                  position: 'relative',
-                  width: pinSize,
-                  height: pinSize,
-                  cursor: 'pointer',
-                }}
+              <div
+                className="relative cursor-pointer"
+                style={{ width: pinSize, height: pinSize }}
               >
-                <Box
-                  sx={{
+                <div
+                  className="flex items-center justify-center rounded-full font-extrabold tabular-nums transition-transform duration-150"
+                  style={{
                     width: pinSize,
                     height: pinSize,
-                    borderRadius: '50%',
-                    bgcolor: theme.palette.primary.main,
-                    color: theme.palette.primary.contrastText,
+                    backgroundColor: accentTokens.primaryMain,
+                    color: accentTokens.primaryContrastText,
                     border: isSelected
-                      ? `2.5px solid ${isLight ? '#FFFFFF' : '#F8FAFC'}`
-                      : `2px solid ${alpha('#FFFFFF', isLight ? 0.96 : 0.85)}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontFamily: theme.typography.fontFamily,
-                    fontWeight: 800,
-                    fontSize: isSelected ? '14px' : '12.5px',
-                    transition: 'transform 0.16s ease, box-shadow 0.16s ease',
+                      ? '2.5px solid #FFFFFF'
+                      : '2px solid rgba(255, 255, 255, 0.9)',
+                    fontFamily: 'var(--tm-font-numeral)',
+                    fontSize: isSelected ? '14px' : '12px',
                     boxShadow: isSelected
-                      ? `0 0 0 4px ${alpha(theme.palette.primary.main, 0.34)}, 0 6px 16px rgba(0,0,0,0.34)`
-                      : '0 4px 12px rgba(0,0,0,0.28)',
+                      ? `0 0 0 4px ${accentTokens.primaryTint}, 0 6px 16px rgba(0, 0, 0, 0.34)`
+                      : '0 4px 12px rgba(0, 0, 0, 0.28)',
                   }}
                 >
                   {index + 1}
-                </Box>
+                </div>
 
                 {showLabel && (
-                  <Box
-                    sx={{
-                      position: 'absolute',
+                  <div
+                    className="pointer-events-auto absolute top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 max-w-[148px]"
+                    style={{
                       left: 'calc(100% + 7px)',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      px: 1.15,
-                      py: 0.38,
-                      maxWidth: 146,
-                      borderRadius: 999,
-                      pointerEvents: 'auto',
                       background: isLight
                         ? 'rgba(255, 255, 255, 0.88)'
-                        : 'rgba(15, 19, 28, 0.84)',
-                      backdropFilter: 'blur(16px) saturate(185%)',
-                      WebkitBackdropFilter: 'blur(16px) saturate(185%)',
+                        : 'rgba(14, 15, 18, 0.86)',
+                      backdropFilter: 'blur(18px) saturate(185%)',
+                      WebkitBackdropFilter: 'blur(18px) saturate(185%)',
                       border: isSelected
-                        ? `1.5px solid ${theme.palette.primary.main}`
+                        ? `1.5px solid ${accentTokens.primaryMain}`
                         : isLight
-                          ? '1px solid rgba(255, 255, 255, 0.94)'
-                          : '1px solid rgba(255, 255, 255, 0.18)',
-                      boxShadow: isLight
-                        ? '0 6px 18px rgba(15, 23, 42, 0.12)'
-                        : '0 6px 18px rgba(0, 0, 0, 0.45)',
+                          ? '1px solid #FFFFFF'
+                          : '1px solid rgba(255, 255, 255, 0.16)',
+                      boxShadow: '0 6px 18px rgba(10, 15, 30, 0.22)',
                     }}
                   >
-                    <Typography
-                      noWrap
-                      sx={{
-                        fontFamily: theme.typography.fontFamily,
-                        fontSize: '0.70rem',
+                    <div
+                      className="truncate text-[11px] leading-tight"
+                      style={{
+                        fontFamily: 'var(--tm-font-body)',
                         fontWeight: isSelected ? 700 : 600,
-                        lineHeight: 1.25,
-                        color: isLight ? '#111318' : '#F8FAFC',
+                        color: isLight ? '#12151F' : '#F4F6FB',
                       }}
                     >
                       {place.name}
-                    </Typography>
-                  </Box>
+                    </div>
+                  </div>
                 )}
-              </Box>
+              </div>
             </AdvancedMarker>
           );
         })}
       </GoogleMap>
 
-      {/* Bottom-right floating liquid-glass Zoom In & Recenter controls */}
-      <Stack
-        spacing={1}
-        sx={{
-          position: 'absolute',
-          bottom: 14,
-          right: 14,
-          zIndex: 5,
-        }}
-      >
-        <Tooltip title="Zoom in" placement="left">
-          <IconButton
-            onClick={handleZoomIn}
-            aria-label="Zoom in"
-            sx={{
-              width: 42,
-              height: 42,
-              minWidth: 42,
-              minHeight: 42,
-              borderRadius: '50%',
-              color: 'text.primary',
-              background: isLight
-                ? 'rgba(255, 255, 255, 0.84)'
-                : 'rgba(22, 27, 38, 0.72)',
-              backdropFilter: 'blur(22px) saturate(190%)',
-              WebkitBackdropFilter: 'blur(22px) saturate(190%)',
-              border: isLight
-                ? '1px solid rgba(255, 255, 255, 0.94)'
-                : '1px solid rgba(255, 255, 255, 0.20)',
-              boxShadow: isLight
-                ? '0 8px 22px rgba(15, 23, 42, 0.12), inset 0 1.5px 0 rgba(255, 255, 255, 0.95)'
-                : '0 8px 24px rgba(0, 0, 0, 0.48), inset 0 1.5px 0 rgba(255, 255, 255, 0.22)',
-              '&:hover': {
-                background: isLight
-                  ? 'rgba(255, 255, 255, 0.95)'
-                  : 'rgba(32, 39, 54, 0.84)',
-              },
-            }}
-          >
-            <AddRoundedIcon sx={{ fontSize: 20 }} />
-          </IconButton>
-        </Tooltip>
+      {/* Bottom-right floating liquid-glass Zoom In & Locate controls */}
+      <div className="absolute bottom-3.5 right-3.5 z-10 flex flex-col gap-2">
+        <GlassIconButton
+          variant="glass"
+          aria-label="Zoom in"
+          title="Zoom in"
+          onClick={handleZoomIn}
+        >
+          <Plus size={20} strokeWidth={2} />
+        </GlassIconButton>
 
-        <Tooltip title="Recenter route" placement="left">
-          <IconButton
-            onClick={handleRecenter}
-            aria-label="Recenter route"
-            sx={{
-              width: 42,
-              height: 42,
-              minWidth: 42,
-              minHeight: 42,
-              borderRadius: '50%',
-              color: 'text.primary',
-              background: isLight
-                ? 'rgba(255, 255, 255, 0.84)'
-                : 'rgba(22, 27, 38, 0.72)',
-              backdropFilter: 'blur(22px) saturate(190%)',
-              WebkitBackdropFilter: 'blur(22px) saturate(190%)',
-              border: isLight
-                ? '1px solid rgba(255, 255, 255, 0.94)'
-                : '1px solid rgba(255, 255, 255, 0.20)',
-              boxShadow: isLight
-                ? '0 8px 22px rgba(15, 23, 42, 0.12), inset 0 1.5px 0 rgba(255, 255, 255, 0.95)'
-                : '0 8px 24px rgba(0, 0, 0, 0.48), inset 0 1.5px 0 rgba(255, 255, 255, 0.22)',
-              '&:hover': {
-                background: isLight
-                  ? 'rgba(255, 255, 255, 0.95)'
-                  : 'rgba(32, 39, 54, 0.84)',
-              },
-            }}
-          >
-            <GpsFixedRoundedIcon sx={{ fontSize: 19 }} />
-          </IconButton>
-        </Tooltip>
-      </Stack>
-    </Box>
+        <GlassIconButton
+          variant="glass"
+          aria-label="Recenter route"
+          title="Recenter route"
+          onClick={handleRecenter}
+        >
+          <LocateFixed size={19} strokeWidth={2} />
+        </GlassIconButton>
+      </div>
+    </div>
   );
 };
 
 export const MapPage: React.FC = () => {
-  const theme = useTheme();
-  const isLight = theme.palette.mode === 'light';
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { isConfigured: isMapsConfigured, isChecking: isMapsChecking } =
@@ -496,416 +400,247 @@ export const MapPage: React.FC = () => {
 
   if (tripsLoading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1, py: 8 }}>
-        <CircularProgress />
-      </Box>
+      <div className="flex flex-1 items-center justify-center py-16">
+        <div
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--tm-accent)] border-t-transparent"
+          role="status"
+          aria-label="Loading map"
+        />
+      </div>
     );
   }
 
   if (trips.length === 0 || !activeTrip) {
     return (
-      <Card
-        sx={{
-          mt: 2,
-          borderStyle: 'dashed',
-          borderWidth: 1.5,
-          borderColor: alpha(theme.palette.primary.main, 0.28),
-        }}
-      >
-        <CardContent
-          sx={{
-            p: 4,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center',
-            gap: 1.5,
+      <GlassCard className="mt-2 border-dashed border-2 border-[var(--tm-accent-tint-border)] p-8 text-center flex flex-col items-center gap-3">
+        <span
+          className="w-12 h-12 rounded-[16px] inline-flex items-center justify-center"
+          style={{
+            backgroundColor: 'var(--tm-accent-tint)',
+            color: 'var(--tm-accent)',
           }}
         >
-          <ExploreIcon sx={{ fontSize: 36, color: 'primary.main' }} />
-          <Typography variant="h6" fontWeight={700}>
-            No trips to map yet
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 270 }}>
-            Create a trip and add stops to visualize your daily walking and transit routes.
-          </Typography>
-          <Button variant="contained" onClick={() => navigate('/trips')} sx={{ mt: 1 }}>
-            Go to Trips
-          </Button>
-        </CardContent>
-      </Card>
+          <Compass size={24} strokeWidth={2} />
+        </span>
+        <h2 className="text-[19px] font-bold text-[var(--tm-text)]">
+          No trips to map yet
+        </h2>
+        <p className="max-w-[280px] text-[14px] font-medium text-[var(--tm-text-secondary)]">
+          Create a trip and add stops to visualize your daily walking and transit routes.
+        </p>
+        <GlassButton variant="primary" onClick={() => navigate('/trips')}>
+          Go to Trips
+        </GlassButton>
+      </GlassCard>
     );
   }
 
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1.5,
-        flex: 1,
-        minWidth: 0,
-        width: '100%',
-      }}
-    >
-      {/* Top Unboxed Active Trip Pill & Stops Button */}
-      <Stack direction="row" spacing={1.25} alignItems="stretch" sx={{ minWidth: 0 }}>
-        <Box
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            borderRadius: 999,
-            px: 2.25,
-            py: 0.75,
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            background: theme.glass.controlBg,
-            backdropFilter: theme.glass.menuBackdrop,
-            WebkitBackdropFilter: theme.glass.menuBackdrop,
-            border: theme.glass.border,
-            boxShadow: theme.glass.shadow,
-          }}
-        >
-          <Typography
-            component="label"
-            htmlFor="map-active-trip-select"
-            variant="caption"
-            color="text.secondary"
-            fontWeight={500}
-            sx={{ fontSize: '0.68rem', lineHeight: 1.15 }}
-          >
-            Active Trip
-          </Typography>
-          <Select
-            id="map-active-trip-select"
-            variant="standard"
-            disableUnderline
+  const tripSelectorAndStops = (
+    <div className="flex items-stretch gap-2.5 min-w-0">
+      <div className="tm-glass-surface relative flex-1 min-w-0 rounded-full px-4 py-1.5 flex flex-col justify-center">
+        <span className="tm-label text-[var(--tm-text-secondary)] text-[9px] leading-tight">
+          Active Trip
+        </span>
+        <div className="relative flex items-center">
+          <select
+            aria-label="Active Trip"
             value={activeTripId ?? ''}
             onChange={(e) => {
-              const nextId = e.target.value;
-              setSearchParams({ tripId: String(nextId) });
+              setSearchParams({ tripId: String(e.target.value) });
               setSelectedPlaceId(null);
             }}
-            IconComponent={KeyboardArrowDownRoundedIcon}
-            sx={{
-              fontSize: '0.92rem',
-              fontWeight: 700,
-              lineHeight: 1.25,
-              '& .MuiSelect-select': {
-                py: 0.15,
-                pr: '26px !important',
-              },
-              '& .MuiSelect-icon': {
-                color: 'text.secondary',
-                right: 0,
-              },
-            }}
+            className="w-full appearance-none bg-transparent pr-6 text-[14px] font-bold text-[var(--tm-text)] truncate focus:outline-none cursor-pointer"
           >
             {trips.map((trip) => (
-              <MenuItem key={trip.id} value={trip.id}>
+              <option key={trip.id} value={trip.id}>
                 {trip.name}
-              </MenuItem>
+              </option>
             ))}
-          </Select>
-        </Box>
+          </select>
+          <ChevronDown
+            size={16}
+            strokeWidth={2}
+            className="pointer-events-none absolute right-0 text-[var(--tm-text-secondary)]"
+          />
+        </div>
+      </div>
 
-        <Button
-          startIcon={<FormatListBulletedRoundedIcon sx={{ fontSize: 18 }} />}
-          onClick={() => navigate(`/trips/${activeTrip.id}`)}
-          sx={{
-            flexShrink: 0,
-            px: { xs: 2, sm: 2.5 },
-            borderRadius: 999,
-            color: 'text.primary',
-            fontWeight: 600,
-            fontSize: '0.86rem',
-            whiteSpace: 'nowrap',
-            background: theme.glass.controlBg,
-            backdropFilter: theme.glass.menuBackdrop,
-            WebkitBackdropFilter: theme.glass.menuBackdrop,
-            border: theme.glass.border,
-            boxShadow: theme.glass.shadow,
-            '&:hover': {
-              background: isLight
-                ? 'rgba(255, 255, 255, 0.94)'
-                : 'rgba(255, 255, 255, 0.10)',
-            },
-          }}
-        >
-          Stops
-        </Button>
-      </Stack>
-
-      {/* Unified Liquid-Glass Day Selector Pill Strip */}
-      <Box
-        sx={{
-          borderRadius: '22px',
-          p: 0.55,
-          background: theme.glass.cardBg,
-          backdropFilter: theme.glass.backdrop,
-          WebkitBackdropFilter: theme.glass.backdrop,
-          border: theme.glass.border,
-          boxShadow: theme.glass.shadow,
-        }}
+      <GlassButton
+        variant="glass"
+        startIcon={<List size={17} strokeWidth={2} />}
+        onClick={() => navigate(`/trips/${activeTrip.id}`)}
       >
-        <Box
-          role="tablist"
-          aria-label="Select itinerary day"
-          sx={{
-            display: 'flex',
-            alignItems: 'stretch',
-            gap: 0.5,
-            overflowX: 'auto',
-            scrollbarWidth: 'none',
-            '&::-webkit-scrollbar': { display: 'none' },
-          }}
-        >
-          {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((dayNum) => {
-            const isSelected = selectedDay === dayNum;
-            const dateLabel = getDateForTripDay(activeTrip.startDate, dayNum);
-            return (
-              <Box
-                key={dayNum}
-                component="button"
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => {
-                  setSelectedDay(dayNum);
-                  setSelectedPlaceId(null);
-                }}
-                sx={{
-                  flex: '1 0 auto',
-                  minWidth: 74,
-                  px: 1.1,
-                  py: 0.7,
-                  borderRadius: '17px',
-                  border: '1.5px solid',
-                  borderColor: isSelected
-                    ? theme.palette.primary.main
-                    : 'transparent',
-                  background: isSelected ? theme.glass.pillActiveBg : 'transparent',
-                  boxShadow: isSelected ? theme.glass.pillActiveShadow : 'none',
-                  cursor: 'pointer',
-                  outline: 'none',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  textAlign: 'center',
-                  transition: 'all 0.16s ease',
-                  WebkitTapHighlightColor: 'transparent',
-                  '&:hover': {
-                    background: isSelected
-                      ? theme.glass.pillActiveBg
-                      : theme.glass.wellBg,
-                  },
-                  '&:focus-visible': {
-                    boxShadow: `0 0 0 2px ${alpha(theme.palette.primary.main, 0.55)}`,
-                  },
-                }}
+        Stops
+      </GlassButton>
+    </div>
+  );
+
+  const dayTabsContent = (
+    <div className="tm-glass-surface rounded-[24px] p-1.5 max-w-full">
+      <div
+        role="tablist"
+        aria-label="Select itinerary day"
+        className="flex items-stretch gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((dayNum) => {
+          const isSelected = selectedDay === dayNum;
+          const dateLabel = getDateForTripDay(activeTrip.startDate, dayNum);
+          return (
+            <button
+              key={dayNum}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => {
+                setSelectedDay(dayNum);
+                setSelectedPlaceId(null);
+              }}
+              style={
+                isSelected
+                  ? {
+                      backgroundColor: 'var(--tm-accent-tint)',
+                      borderColor: 'var(--tm-accent-tint-border)',
+                      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+                    }
+                  : undefined
+              }
+              className={[
+                'flex flex-col items-center justify-center min-w-[74px] min-h-[44px] px-3 py-1.5 rounded-[18px] border shrink-0 cursor-pointer transition-colors',
+                isSelected
+                  ? 'text-[var(--tm-accent)]'
+                  : 'border-transparent text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+              ].join(' ')}
+            >
+              <span className="text-[12px] font-bold leading-tight whitespace-nowrap">
+                Day {dayNum}
+              </span>
+              <span
+                className={[
+                  'text-[10px] font-medium tabular-nums whitespace-nowrap mt-0.5',
+                  isSelected
+                    ? 'text-[var(--tm-accent)]'
+                    : 'text-[var(--tm-text-secondary)]',
+                ].join(' ')}
               >
-                <Typography
-                  sx={{
-                    fontSize: '0.78rem',
-                    fontWeight: 700,
-                    lineHeight: 1.25,
-                    color: isSelected ? 'primary.main' : 'text.primary',
-                  }}
-                >
-                  Day {dayNum}
-                </Typography>
-                <Typography
-                  sx={{
-                    fontSize: '0.66rem',
-                    fontWeight: isSelected ? 600 : 500,
-                    lineHeight: 1.2,
-                    color: isSelected ? 'primary.main' : 'text.secondary',
-                    fontVariantNumeric: 'tabular-nums',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {dateLabel}
-                </Typography>
-              </Box>
-            );
-          })}
+                {dateLabel}
+              </span>
+            </button>
+          );
+        })}
 
-          <Box
-            component="button"
-            type="button"
-            role="tab"
-            aria-selected={selectedDay === 'all'}
-            onClick={() => {
-              setSelectedDay('all');
-              setSelectedPlaceId(null);
-            }}
-            sx={{
-              flex: '0 0 auto',
-              minWidth: 68,
-              px: 1.1,
-              py: 0.7,
-              borderRadius: '17px',
-              border: '1.5px solid',
-              borderColor:
-                selectedDay === 'all' ? theme.palette.primary.main : 'transparent',
-              background:
-                selectedDay === 'all' ? theme.glass.pillActiveBg : 'transparent',
-              boxShadow:
-                selectedDay === 'all' ? theme.glass.pillActiveShadow : 'none',
-              cursor: 'pointer',
-              outline: 'none',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              textAlign: 'center',
-              transition: 'all 0.16s ease',
-              WebkitTapHighlightColor: 'transparent',
-              '&:hover': {
-                background:
-                  selectedDay === 'all'
-                    ? theme.glass.pillActiveBg
-                    : theme.glass.wellBg,
-              },
-            }}
-          >
-            <Typography
-              sx={{
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                lineHeight: 1.25,
-                color: selectedDay === 'all' ? 'primary.main' : 'text.primary',
-              }}
-            >
-              All
-            </Typography>
-            <Typography
-              sx={{
-                fontSize: '0.66rem',
-                fontWeight: selectedDay === 'all' ? 600 : 500,
-                lineHeight: 1.2,
-                color: selectedDay === 'all' ? 'primary.main' : 'text.secondary',
-              }}
-            >
-              Full trip
-            </Typography>
-          </Box>
-
-          <Box
-            component="button"
-            type="button"
-            role="tab"
-            aria-selected={selectedDay === 0}
-            onClick={() => {
-              setSelectedDay(0);
-              setSelectedPlaceId(null);
-            }}
-            sx={{
-              flex: '0 0 auto',
-              minWidth: 66,
-              px: 1.1,
-              py: 0.7,
-              borderRadius: '17px',
-              border: '1.5px solid',
-              borderColor:
-                selectedDay === 0 ? theme.palette.primary.main : 'transparent',
-              background:
-                selectedDay === 0 ? theme.glass.pillActiveBg : 'transparent',
-              boxShadow:
-                selectedDay === 0 ? theme.glass.pillActiveShadow : 'none',
-              cursor: 'pointer',
-              outline: 'none',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              textAlign: 'center',
-              transition: 'all 0.16s ease',
-              WebkitTapHighlightColor: 'transparent',
-              '&:hover': {
-                background:
-                  selectedDay === 0
-                    ? theme.glass.pillActiveBg
-                    : theme.glass.wellBg,
-              },
-            }}
-          >
-            <Typography
-              sx={{
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                lineHeight: 1.25,
-                color: selectedDay === 0 ? 'primary.main' : 'text.primary',
-              }}
-            >
-              Ideas
-            </Typography>
-            <Typography
-              sx={{
-                fontSize: '0.66rem',
-                fontWeight: selectedDay === 0 ? 600 : 500,
-                lineHeight: 1.2,
-                color: selectedDay === 0 ? 'primary.main' : 'text.secondary',
-              }}
-            >
-              Saved
-            </Typography>
-          </Box>
-        </Box>
-      </Box>
-
-      {/* Responsive Map + Route Summary Card Layout */}
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 360px' },
-          gap: 1.75,
-          flex: 1,
-          alignItems: 'stretch',
-          minWidth: 0,
-        }}
-      >
-        {/* Interactive Hero Map Card */}
-        <Card
-          sx={{
-            position: 'relative',
-            overflow: 'hidden',
-            borderRadius: '28px',
-            height: { xs: 350, sm: 410, md: 'calc(100dvh - 290px)' },
-            minHeight: 340,
+        <button
+          type="button"
+          role="tab"
+          aria-selected={selectedDay === 'all'}
+          onClick={() => {
+            setSelectedDay('all');
+            setSelectedPlaceId(null);
           }}
+          style={
+            selectedDay === 'all'
+              ? {
+                  backgroundColor: 'var(--tm-accent-tint)',
+                  borderColor: 'var(--tm-accent-tint-border)',
+                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+                }
+              : undefined
+          }
+          className={[
+            'flex flex-col items-center justify-center min-w-[68px] min-h-[44px] px-3 py-1.5 rounded-[18px] border shrink-0 cursor-pointer transition-colors',
+            selectedDay === 'all'
+              ? 'text-[var(--tm-accent)]'
+              : 'border-transparent text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+          ].join(' ')}
         >
+          <span className="text-[12px] font-bold leading-tight">All</span>
+          <span
+            className={[
+              'text-[10px] font-medium whitespace-nowrap mt-0.5',
+              selectedDay === 'all'
+                ? 'text-[var(--tm-accent)]'
+                : 'text-[var(--tm-text-secondary)]',
+            ].join(' ')}
+          >
+            Full trip
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={selectedDay === 0}
+          onClick={() => {
+            setSelectedDay(0);
+            setSelectedPlaceId(null);
+          }}
+          style={
+            selectedDay === 0
+              ? {
+                  backgroundColor: 'var(--tm-accent-tint)',
+                  borderColor: 'var(--tm-accent-tint-border)',
+                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+                }
+              : undefined
+          }
+          className={[
+            'flex flex-col items-center justify-center min-w-[66px] min-h-[44px] px-3 py-1.5 rounded-[18px] border shrink-0 cursor-pointer transition-colors',
+            selectedDay === 0
+              ? 'text-[var(--tm-accent)]'
+              : 'border-transparent text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+          ].join(' ')}
+        >
+          <span className="text-[12px] font-bold leading-tight">Ideas</span>
+          <span
+            className={[
+              'text-[10px] font-medium whitespace-nowrap mt-0.5',
+              selectedDay === 0
+                ? 'text-[var(--tm-accent)]'
+                : 'text-[var(--tm-text-secondary)]',
+            ].join(' ')}
+          >
+            Saved
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-1 flex-col gap-3.5 min-w-0 w-full">
+      {/* Phone (< 700px): Top trip selector + Stops button + Day tabs */}
+      <div className="flex flex-col gap-3 min-[700px]:hidden">
+        {tripSelectorAndStops}
+        {dayTabsContent}
+      </div>
+
+      {/* Responsive Main Map Pane + Side Route Pane */}
+      <div className="flex flex-col gap-4 min-[700px]:grid min-[700px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[700px]:gap-5 min-[1101px]:gap-7 min-[700px]:h-[calc(100dvh-124px)] min-[700px]:min-h-[540px] flex-1 min-w-0">
+        {/* Main Pane: Rounded Glass Google Map Card */}
+        <GlassCard
+          padding="none"
+          className="relative overflow-hidden h-[360px] sm:h-[410px] min-[700px]:h-full min-h-[340px]"
+        >
+          {/* Tablet & Desktop Floating Day Tabs inside Map */}
+          <div className="hidden min-[700px]:flex pointer-events-none absolute top-3.5 inset-x-3.5 z-10 justify-center">
+            <div className="pointer-events-auto max-w-full">{dayTabsContent}</div>
+          </div>
+
           {placesLoading || isMapsChecking ? (
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                height: '100%',
-                minHeight: 340,
-              }}
-            >
-              <CircularProgress />
-            </Box>
+            <div className="flex h-full min-h-[340px] items-center justify-center">
+              <div
+                className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--tm-accent)] border-t-transparent"
+                role="status"
+                aria-label="Loading map"
+              />
+            </div>
           ) : !isMapsConfigured ? (
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                height: '100%',
-                minHeight: 340,
-                p: 3,
-              }}
-            >
+            <div className="flex h-full min-h-[340px] items-center justify-center p-6">
               <Alert severity="info" sx={{ maxWidth: 440, borderRadius: '18px' }}>
                 Google Maps API key is not configured. Set <code>GOOGLE_MAPS_API_KEY</code>{' '}
                 (server runtime secret) or <code>VITE_GOOGLE_MAPS_API_KEY</code> to display
                 the interactive map.
               </Alert>
-            </Box>
+            </div>
           ) : (
             <GoogleMapView
               filteredPlaces={filteredPlaces}
@@ -916,183 +651,105 @@ export const MapPage: React.FC = () => {
               onSelectPlace={setSelectedPlaceId}
             />
           )}
-        </Card>
+        </GlassCard>
 
-        {/* Bottom / Side Day Route Summary Card */}
-        <Card
-          sx={{
-            borderRadius: '26px',
-            display: 'flex',
-            flexDirection: 'column',
-            maxHeight: { md: 'calc(100dvh - 290px)' },
-            overflow: 'hidden',
-          }}
-        >
-          <Box
-            sx={{
-              px: 2.25,
-              pt: 2,
-              pb: 1.25,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 1,
-            }}
+        {/* Side Pane (Tablet 310px / Desktop 380px) & Phone Bottom List */}
+        <div className="flex flex-col gap-3.5 min-h-0">
+          <div className="hidden min-[700px]:block shrink-0">
+            {tripSelectorAndStops}
+          </div>
+
+          <GlassCard
+            padding="none"
+            className="flex flex-col overflow-hidden flex-1 min-h-0"
           >
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              fontWeight={700}
-              sx={{ fontSize: '0.72rem', letterSpacing: '0.07em' }}
-            >
-              {routeHeaderTitle}
-            </Typography>
+            <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-2 shrink-0">
+              <span className="tm-label text-[var(--tm-text-secondary)]">
+                {routeHeaderTitle}
+              </span>
+              <GlassChip
+                tone="accent"
+                label={
+                  <span className="tabular-nums">
+                    {filteredPlaces.length}{' '}
+                    {filteredPlaces.length === 1 ? 'stop' : 'stops'}
+                  </span>
+                }
+              />
+            </div>
 
-            <Box
-              sx={{
-                px: 1.35,
-                py: 0.3,
-                borderRadius: 999,
-                border: `1.5px solid ${theme.palette.primary.main}`,
-                backgroundColor: alpha(
-                  theme.palette.primary.main,
-                  isLight ? 0.06 : 0.12
-                ),
-                color: 'primary.main',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                lineHeight: 1.3,
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {filteredPlaces.length} {filteredPlaces.length === 1 ? 'stop' : 'stops'}
-            </Box>
-          </Box>
+            {filteredPlaces.length === 0 ? (
+              <div className="px-5 pb-6 pt-2 text-center">
+                <p className="text-[13px] font-medium text-[var(--tm-text-secondary)]">
+                  {selectedDay === 'all'
+                    ? 'No mapped stops in this trip yet.'
+                    : selectedDay === 0
+                      ? 'No mapped places in Saved Ideas yet.'
+                      : `No mapped stops on Day ${selectedDay} yet.`}
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1 px-3 pb-4 overflow-y-auto flex-1">
+                {filteredPlaces.map((place, index) => {
+                  const isSelected =
+                    place.id !== undefined && place.id === selectedPlaceId;
+                  const subtitle = getPlaceSubtitle(place);
+                  const rightMeta = place.time || getCategoryMeta(place.category).label;
 
-          {filteredPlaces.length === 0 ? (
-            <Box sx={{ px: 2.25, pb: 2.5, pt: 0.5, textAlign: 'center' }}>
-              <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.82rem' }}>
-                {selectedDay === 'all'
-                  ? 'No mapped stops in this trip yet.'
-                  : selectedDay === 0
-                    ? 'No mapped places in Saved Ideas yet.'
-                    : `No mapped stops on Day ${selectedDay} yet.`}
-              </Typography>
-            </Box>
-          ) : (
-            <Stack
-              spacing={0.5}
-              sx={{
-                px: 1.25,
-                pb: 1.75,
-                overflowY: 'auto',
-                flex: 1,
-              }}
-            >
-              {filteredPlaces.map((place, index) => {
-                const isSelected =
-                  place.id !== undefined && place.id === selectedPlaceId;
-                const subtitle = getPlaceSubtitle(place);
-                const rightMeta = place.time || getCategoryMeta(place.category).label;
-
-                return (
-                  <Box
-                    key={place.id ?? `${place.name}-${index}`}
-                    component="button"
-                    type="button"
-                    onClick={() => {
-                      if (place.id !== undefined) {
-                        setSelectedPlaceId(place.id);
+                  return (
+                    <button
+                      key={place.id ?? `${place.name}-${index}`}
+                      type="button"
+                      onClick={() => {
+                        if (place.id !== undefined) {
+                          setSelectedPlaceId(place.id);
+                        }
+                      }}
+                      style={
+                        isSelected
+                          ? {
+                              backgroundColor: 'var(--tm-accent-tint)',
+                              borderColor: 'var(--tm-accent-tint-border)',
+                            }
+                          : undefined
                       }
-                    }}
-                    sx={{
-                      width: '100%',
-                      textAlign: 'left',
-                      px: 1,
-                      py: 0.9,
-                      borderRadius: '16px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1.5,
-                      border: '1px solid',
-                      borderColor: isSelected
-                        ? alpha(theme.palette.primary.main, 0.38)
-                        : 'transparent',
-                      background: isSelected
-                        ? theme.glass.pillActiveBg
-                        : 'transparent',
-                      boxShadow: isSelected ? theme.glass.pillActiveShadow : 'none',
-                      transition: 'background 0.16s ease, border-color 0.16s ease',
-                      outline: 'none',
-                      '&:hover': {
-                        background: isSelected
-                          ? theme.glass.pillActiveBg
-                          : theme.glass.wellBg,
-                      },
-                      '&:focus-visible': {
-                        boxShadow: `0 0 0 2px ${alpha(theme.palette.primary.main, 0.5)}`,
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: '50%',
-                        bgcolor: 'primary.main',
-                        color: 'primary.contrastText',
-                        fontSize: '0.82rem',
-                        fontWeight: 800,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
+                      className={[
+                        'w-full text-left px-3 py-2.5 min-h-[52px] rounded-[20px] border flex items-center gap-3 cursor-pointer transition-colors',
+                        isSelected
+                          ? ''
+                          : 'border-transparent hover:bg-[var(--tm-glass-fill-hover)]',
+                      ].join(' ')}
                     >
-                      {index + 1}
-                    </Box>
-
-                    <Box sx={{ minWidth: 0, flex: 1 }}>
-                      <Typography
-                        variant="body2"
-                        fontWeight={700}
-                        color="text.primary"
-                        noWrap
-                        sx={{ fontSize: '0.90rem', lineHeight: 1.3 }}
+                      <span
+                        className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[13px] font-bold tabular-nums shrink-0"
+                        style={{
+                          backgroundColor: 'var(--tm-accent)',
+                          color: 'var(--tm-on-accent)',
+                        }}
                       >
-                        {place.name}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        color="text.secondary"
-                        noWrap
-                        display="block"
-                        sx={{ fontSize: '0.75rem', lineHeight: 1.25 }}
-                      >
-                        {subtitle}
-                      </Typography>
-                    </Box>
+                        {index + 1}
+                      </span>
 
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      fontWeight={600}
-                      sx={{
-                        flexShrink: 0,
-                        fontSize: '0.78rem',
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {rightMeta}
-                    </Typography>
-                  </Box>
-                );
-              })}
-            </Stack>
-          )}
-        </Card>
-      </Box>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[14px] font-bold text-[var(--tm-text)] truncate leading-snug">
+                          {place.name}
+                        </div>
+                        <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] truncate">
+                          {subtitle}
+                        </div>
+                      </div>
+
+                      <span className="text-[12px] font-semibold text-[var(--tm-text-secondary)] tabular-nums shrink-0">
+                        {rightMeta}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </GlassCard>
+        </div>
+      </div>
 
       <PlaceDetailSheet
         place={selectedPlace}
@@ -1106,6 +763,6 @@ export const MapPage: React.FC = () => {
         onClose={() => setSelectedPlaceId(null)}
         onOpenItinerary={(id) => navigate(`/trips/${id}`)}
       />
-    </Box>
+    </div>
   );
 };

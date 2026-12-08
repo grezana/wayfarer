@@ -1,29 +1,26 @@
 import React, { useState } from 'react';
 import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Checkbox,
-  Chip,
-  IconButton,
-  LinearProgress,
-  Stack,
-  TextField,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import CheckIcon from '@mui/icons-material/Check';
-import CloseIcon from '@mui/icons-material/Close';
-import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
+  Check,
+  ListChecks,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useChecklist } from '../../db';
+import {
+  GlassButton,
+  GlassCard,
+  GlassCheckbox,
+  GlassChip,
+  GlassIconButton,
+  GlassInput,
+  GlassProgressBar,
+} from '../../components/glass';
 
 interface TripChecklistSectionProps {
   tripId: number;
+  compact?: boolean;
 }
 
 const STARTER_PACKING_ITEMS: string[] = [
@@ -35,8 +32,10 @@ const STARTER_PACKING_ITEMS: string[] = [
   'Comfortable walking shoes',
 ];
 
-export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ tripId }) => {
-  const theme = useTheme();
+export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
+  tripId,
+  compact = false,
+}) => {
   const {
     items,
     addChecklistItem,
@@ -52,6 +51,7 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
 
   const completedCount = items.filter((i) => i.completed).length;
   const progress = items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
+  const allPacked = progress === 100 && items.length > 0;
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,212 +107,216 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({ trip
   };
 
   return (
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 5fr) minmax(0, 7fr)' },
-        gap: 2,
-        alignItems: 'start',
-      }}
+    <div
+      className={[
+        'grid gap-4 items-start',
+        compact ? 'grid-cols-1' : 'grid-cols-1 min-[700px]:grid-cols-1',
+      ].join(' ')}
     >
-      <Card>
-        <CardContent sx={{ p: 2 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-            <Typography variant="subtitle1" fontWeight={700}>
-              Packing Checklist
-            </Typography>
-            <Chip
-              size="small"
-              color={progress === 100 && items.length > 0 ? 'success' : 'primary'}
-              label={`${completedCount} / ${items.length} packed`}
-              sx={{ fontWeight: 600 }}
-            />
-          </Box>
-
-          <LinearProgress
-            variant="determinate"
-            value={progress}
-            sx={{
-              height: 8,
-              borderRadius: 999,
-              bgcolor: alpha(theme.palette.primary.main, 0.12),
-              '& .MuiLinearProgress-bar': { borderRadius: 999 },
-            }}
+      {/* Progress & Add Item Card */}
+      <GlassCard padding={compact ? 'sm' : 'md'}>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3
+            className="text-[17px] font-bold text-[var(--tm-text)]"
+            style={{ fontFamily: 'var(--tm-font-heading)' }}
+          >
+            Packing
+          </h3>
+          <GlassChip
+            tone={allPacked ? 'success' : 'accent'}
+            label={
+              <span className="tabular-nums">
+                {completedCount} / {items.length} packed
+              </span>
+            }
           />
+        </div>
 
-          <Box component="form" onSubmit={handleAdd} sx={{ mt: 1.75 }}>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <TextField
-                size="small"
-                placeholder="Add packing item..."
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                fullWidth
-              />
-              <Button
-                type="submit"
-                variant="contained"
-                startIcon={<AddIcon />}
-                disabled={!text.trim() || adding}
-                sx={{ flexShrink: 0, height: 40, px: 2 }}
-              >
-                Add
-              </Button>
-            </Stack>
-          </Box>
-        </CardContent>
-      </Card>
+        <GlassProgressBar
+          value={progress}
+          tone={allPacked ? 'success' : 'accent'}
+          height="sm"
+          label="Progress"
+          valueText={`${progress}%`}
+        />
 
+        <form onSubmit={handleAdd} className="mt-4 flex items-center gap-2">
+          <div className="flex-1 min-w-0">
+            <GlassInput
+              placeholder="Add packing item..."
+              aria-label="Add packing item"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </div>
+          <GlassButton
+            type="submit"
+            variant="primary"
+            size="sm"
+            startIcon={<Plus size={16} strokeWidth={2} />}
+            disabled={!text.trim() || adding}
+            loading={adding}
+          >
+            Add
+          </GlassButton>
+        </form>
+      </GlassCard>
+
+      {/* Checklist Rows or Empty State */}
       {items.length === 0 ? (
-        <Card
-          sx={{
-            borderStyle: 'dashed',
-            borderWidth: 1.5,
-            borderColor: alpha(theme.palette.primary.main, 0.28),
-          }}
+        <GlassCard
+          padding={compact ? 'sm' : 'md'}
+          className="border-dashed border-2 border-[var(--tm-accent-tint-border)] text-center flex flex-col items-center gap-2.5"
         >
-          <CardContent sx={{ p: 3, textAlign: 'center' }}>
-            <PlaylistAddCheckIcon sx={{ fontSize: 34, color: 'primary.main', mb: 0.5 }} />
-            <Typography variant="subtitle1" fontWeight={700} gutterBottom>
-              Empty packing list
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Add your own items or load a starter travel essentials list.
-            </Typography>
-            <Button variant="outlined" onClick={handleAddStarterPack}>
-              Load Travel Essentials
-            </Button>
-          </CardContent>
-        </Card>
+          <span
+            className="w-11 h-11 rounded-[14px] inline-flex items-center justify-center"
+            style={{
+              backgroundColor: 'var(--tm-accent-tint)',
+              color: 'var(--tm-accent)',
+            }}
+          >
+            <ListChecks size={22} strokeWidth={2} />
+          </span>
+          <div className="text-[15px] font-bold text-[var(--tm-text)]">
+            Empty packing list
+          </div>
+          <p className="text-[13px] font-medium text-[var(--tm-text-secondary)] max-w-[260px]">
+            Add your own items or load a starter travel essentials list.
+          </p>
+          <GlassButton variant="tinted" size="sm" onClick={handleAddStarterPack}>
+            Load Travel Essentials
+          </GlassButton>
+        </GlassCard>
       ) : (
-        <Card>
-          <Stack divider={<Box sx={{ borderBottom: 1, borderColor: 'divider' }} />}>
+        <GlassCard padding="none" className="overflow-hidden">
+          <div className="divide-y divide-[var(--tm-glass-border)]/70">
             {items.map((item) => {
               const isEditing = item.id !== undefined && editingId === item.id;
 
               return (
-                <Box
+                <div
                   key={item.id}
                   onClick={() => {
                     if (!isEditing && item.id !== undefined) {
-                      toggleChecklistItem(item.id);
+                      void toggleChecklistItem(item.id);
                     }
                   }}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 0.75,
-                    px: 1.25,
-                    py: 0.45,
-                    minHeight: 42,
-                    cursor: isEditing ? 'default' : 'pointer',
-                    '&:hover': { bgcolor: isEditing ? 'transparent' : 'action.hover' },
-                  }}
+                  className={[
+                    'flex items-center gap-2 px-3.5 py-1.5 min-h-[52px] transition-colors',
+                    isEditing
+                      ? 'cursor-default'
+                      : 'cursor-pointer hover:bg-[var(--tm-glass-fill-hover)]',
+                  ].join(' ')}
                 >
-                  <Checkbox
-                    size="small"
-                    checked={item.completed}
-                    disabled={isEditing}
-                    onChange={() => item.id !== undefined && toggleChecklistItem(item.id)}
+                  <div
                     onClick={(e) => e.stopPropagation()}
-                    color="primary"
-                    sx={{ p: 0.5 }}
-                  />
+                    className="shrink-0"
+                  >
+                    <GlassCheckbox
+                      checked={item.completed}
+                      disabled={isEditing}
+                      ariaLabel={`Mark "${item.text}" as ${item.completed ? 'unpacked' : 'packed'}`}
+                      onChange={() => {
+                        if (item.id !== undefined) {
+                          void toggleChecklistItem(item.id);
+                        }
+                      }}
+                    />
+                  </div>
 
                   {isEditing ? (
-                    <Box
-                      sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1, minWidth: 0 }}
+                    <div
+                      className="flex items-center gap-1.5 flex-1 min-w-0"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <TextField
-                        size="small"
-                        fullWidth
-                        autoFocus
-                        value={editingText}
-                        onChange={(e) => setEditingText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            saveEditing();
-                          } else if (e.key === 'Escape') {
-                            cancelEditing();
-                          }
-                        }}
-                        sx={{
-                          '& .MuiInputBase-input': {
-                            py: 0.55,
-                            fontSize: '0.875rem',
-                          },
-                        }}
-                      />
-                      <IconButton
-                        size="small"
-                        color="primary"
+                      <div className="flex-1 min-w-0">
+                        <GlassInput
+                          autoFocus
+                          value={editingText}
+                          onChange={(e) => setEditingText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void saveEditing();
+                            } else if (e.key === 'Escape') {
+                              cancelEditing();
+                            }
+                          }}
+                          aria-label="Edit checklist item"
+                        />
+                      </div>
+                      <GlassIconButton
+                        variant="tinted"
                         aria-label="Save item"
                         disabled={!editingText.trim()}
-                        onClick={saveEditing}
+                        onClick={() => void saveEditing()}
                       >
-                        <CheckIcon fontSize="small" />
-                      </IconButton>
-                      <IconButton
-                        size="small"
+                        <Check size={16} strokeWidth={2} />
+                      </GlassIconButton>
+                      <GlassIconButton
+                        variant="ghost"
                         aria-label="Cancel edit"
                         onClick={cancelEditing}
                       >
-                        <CloseIcon fontSize="small" />
-                      </IconButton>
-                    </Box>
+                        <X size={16} strokeWidth={2} />
+                      </GlassIconButton>
+                    </div>
                   ) : (
                     <>
-                      <Typography
-                        variant="body2"
-                        fontWeight={500}
-                        sx={{
-                          flex: 1,
-                          minWidth: 0,
-                          wordBreak: 'break-word',
-                          textDecoration: item.completed ? 'line-through' : 'none',
-                          color: item.completed ? 'text.secondary' : 'text.primary',
-                        }}
+                      <span
+                        className={[
+                          'flex-1 min-w-0 text-[14px] font-medium break-words py-2',
+                          item.completed
+                            ? 'line-through text-[var(--tm-text-secondary)]'
+                            : 'text-[var(--tm-text)]',
+                        ].join(' ')}
                       >
                         {item.text}
-                      </Typography>
+                      </span>
 
-                      <IconButton
-                        size="small"
-                        aria-label="Edit item"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (item.id !== undefined) {
-                            startEditing(item.id, item.text);
-                          }
-                        }}
-                        sx={{ color: 'text.secondary', p: 0.6 }}
-                      >
-                        <EditOutlinedIcon sx={{ fontSize: 18 }} />
-                      </IconButton>
+                      <div className="flex items-center shrink-0">
+                        <GlassIconButton
+                          variant="ghost"
+                          aria-label="Edit item"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (item.id !== undefined) {
+                              startEditing(item.id, item.text);
+                            }
+                          }}
+                        >
+                          <Pencil
+                            size={15}
+                            strokeWidth={2}
+                            className="text-[var(--tm-text-secondary)]"
+                          />
+                        </GlassIconButton>
 
-                      <IconButton
-                        size="small"
-                        aria-label="Delete item"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (item.id !== undefined) {
-                            deleteChecklistItem(item.id);
-                          }
-                        }}
-                        sx={{ color: 'text.secondary', p: 0.6 }}
-                      >
-                        <DeleteOutlineIcon sx={{ fontSize: 18 }} />
-                      </IconButton>
+                        <GlassIconButton
+                          variant="ghost"
+                          aria-label="Delete item"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (item.id !== undefined) {
+                              void deleteChecklistItem(item.id);
+                            }
+                          }}
+                        >
+                          <Trash2
+                            size={15}
+                            strokeWidth={2}
+                            className="text-[var(--tm-text-secondary)]"
+                          />
+                        </GlassIconButton>
+                      </div>
                     </>
                   )}
-                </Box>
+                </div>
               );
             })}
-          </Stack>
-        </Card>
+          </div>
+        </GlassCard>
       )}
-    </Box>
+    </div>
   );
 };

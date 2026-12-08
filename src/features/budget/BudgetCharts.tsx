@@ -1,13 +1,5 @@
 import React from 'react';
 import {
-  Box,
-  Card,
-  CardContent,
-  Stack,
-  Typography,
-  useTheme,
-} from '@mui/material';
-import {
   Bar,
   BarChart,
   CartesianGrid,
@@ -19,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { GlassCard } from '../../components/glass';
 import { formatCurrency } from '../trips/tripCovers';
 
 export interface CategoryChartDatum {
@@ -47,21 +40,39 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
   categoryData,
   dailyData,
 }) => {
-  const theme = useTheme();
-
   if (categoryData.length === 0) {
     return null;
   }
 
-  return (
-    <Stack spacing={2} sx={{ minWidth: 0, width: '100%' }}>
-      <Card sx={{ minWidth: 0, overflow: 'hidden', borderRadius: '26px' }}>
-        <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
-          <Typography variant="subtitle1" fontWeight={700} sx={{ fontSize: '1.08rem' }}>
-            Spending by Category
-          </Typography>
+  const tooltipStyle: React.CSSProperties = {
+    borderRadius: 18,
+    border: '1px solid var(--tm-dialog-border)',
+    background: 'var(--tm-dialog-fill)',
+    backdropFilter: 'var(--tm-dialog-blur)',
+    WebkitBackdropFilter: 'var(--tm-dialog-blur)',
+    color: 'var(--tm-text)',
+    boxShadow: 'var(--tm-glass-shadow)',
+    fontSize: '13px',
+    fontWeight: 600,
+    padding: '8px 12px',
+  };
 
-          <Box sx={{ position: 'relative', width: '100%', height: 224, minWidth: 0, mt: 0.5 }}>
+  return (
+    <div className="grid grid-cols-1 min-[700px]:grid-cols-2 gap-4 min-w-0 w-full">
+      {/* Category Donut Card */}
+      <GlassCard padding="lg" className="min-w-0 flex flex-col justify-between">
+        <div>
+          <span className="tm-label text-[var(--tm-text-secondary)] block mb-1">
+            Breakdown
+          </span>
+          <h3
+            className="text-[18px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)]"
+            style={{ fontFamily: 'var(--tm-font-heading)' }}
+          >
+            Spending by Category
+          </h3>
+
+          <div className="relative w-full h-[224px] min-w-0 mt-2">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -70,8 +81,8 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                   nameKey="label"
                   cx="50%"
                   cy="50%"
-                  innerRadius={62}
-                  outerRadius={88}
+                  innerRadius={64}
+                  outerRadius={90}
                   paddingAngle={3}
                   stroke="none"
                 >
@@ -81,166 +92,106 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                 </Pie>
                 <Tooltip
                   formatter={(val: number) => formatCurrency(val, currency)}
-                  contentStyle={{
-                    borderRadius: 16,
-                    border: theme.glass.border,
-                    background: theme.glass.elevatedBg,
-                    backdropFilter: theme.glass.menuBackdrop,
-                    WebkitBackdropFilter: theme.glass.menuBackdrop,
-                    color: theme.palette.text.primary,
-                    boxShadow: theme.glass.shadow,
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                  }}
+                  contentStyle={tooltipStyle}
+                  itemStyle={{ color: 'var(--tm-text)' }}
+                  labelStyle={{ color: 'var(--tm-text-secondary)' }}
                 />
               </PieChart>
             </ResponsiveContainer>
 
-            <Box
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                pointerEvents: 'none',
-                px: 4,
-                textAlign: 'center',
-              }}
-            >
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                fontWeight={700}
-                sx={{ fontSize: '0.68rem', letterSpacing: '0.07em' }}
-              >
-                TOTAL
-              </Typography>
-              <Typography
-                variant="subtitle2"
-                fontWeight={800}
-                noWrap
-                sx={{
-                  maxWidth: 114,
-                  fontSize: '0.94rem',
-                  fontVariantNumeric: 'tabular-nums',
-                  mt: 0.15,
-                }}
-              >
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-6 text-center">
+              <span className="tm-label text-[var(--tm-text-secondary)]">Total</span>
+              <span className="tm-numeral text-[17px] font-bold text-[var(--tm-text)] max-w-[116px] truncate mt-0.5">
                 {formatCurrency(totalSpent, currency)}
-              </Typography>
-            </Box>
-          </Box>
+              </span>
+            </div>
+          </div>
+        </div>
 
-          <Stack spacing={1.15} sx={{ mt: 1 }}>
-            {categoryData.map((item) => {
-              const pct = totalSpent > 0 ? Math.round((item.value / totalSpent) * 100) : 0;
-              return (
-                <Box
-                  key={item.category}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    minWidth: 0,
-                  }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.15, minWidth: 0, flex: 1 }}>
-                    <Box
-                      sx={{
-                        width: 10,
-                        height: 10,
-                        borderRadius: '50%',
-                        bgcolor: item.color,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <Typography variant="body2" fontWeight={500} noWrap>
-                      {item.label}
-                    </Typography>
-                  </Box>
-                  <Typography
-                    variant="body2"
-                    fontWeight={700}
-                    sx={{
-                      flexShrink: 0,
-                      whiteSpace: 'nowrap',
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {formatCurrency(item.value, currency)}{' '}
-                    <Typography
-                      component="span"
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ fontWeight: 500, fontSize: '0.82rem', fontVariantNumeric: 'tabular-nums' }}
-                    >
-                      ({pct}%)
-                    </Typography>
-                  </Typography>
-                </Box>
-              );
-            })}
-          </Stack>
-        </CardContent>
-      </Card>
+        <div className="flex flex-col gap-2.5 mt-3">
+          {categoryData.map((item) => {
+            const pct = totalSpent > 0 ? Math.round((item.value / totalSpent) * 100) : 0;
+            return (
+              <div
+                key={item.category}
+                className="flex items-center justify-between gap-2 min-w-0"
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span
+                    aria-hidden="true"
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  <span className="text-[13px] font-semibold text-[var(--tm-text)] truncate">
+                    {item.label}
+                  </span>
+                </div>
+                <span className="text-[13px] font-bold text-[var(--tm-text)] tabular-nums shrink-0 whitespace-nowrap">
+                  {formatCurrency(item.value, currency)}{' '}
+                  <span className="text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                    ({pct}%)
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </GlassCard>
 
+      {/* Daily Spending Bars Card */}
       {dailyData.length > 0 && (
-        <Card sx={{ minWidth: 0, overflow: 'hidden', borderRadius: '26px' }}>
-          <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
-            <Typography variant="subtitle1" fontWeight={700} gutterBottom sx={{ fontSize: '1.08rem' }}>
+        <GlassCard padding="lg" className="min-w-0 flex flex-col justify-between">
+          <div>
+            <span className="tm-label text-[var(--tm-text-secondary)] block mb-1">
+              Timeline
+            </span>
+            <h3
+              className="text-[18px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)]"
+              style={{ fontFamily: 'var(--tm-font-heading)' }}
+            >
               Daily Spending
-            </Typography>
+            </h3>
+          </div>
 
-            <Box sx={{ width: '100%', height: 210, mt: 1, minWidth: 0 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={dailyData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid
-                    strokeDasharray="3 3"
-                    vertical={false}
-                    stroke={theme.palette.divider}
-                  />
-                  <XAxis
-                    dataKey="label"
-                    tick={{ fill: theme.palette.text.secondary, fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    width={42}
-                    tick={{ fill: theme.palette.text.secondary, fontSize: 11 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: theme.palette.action.hover }}
-                    formatter={(val: number) => [formatCurrency(val, currency), 'Spent']}
-                    contentStyle={{
-                      borderRadius: 16,
-                      border: theme.glass.border,
-                      background: theme.glass.elevatedBg,
-                      backdropFilter: theme.glass.menuBackdrop,
-                      WebkitBackdropFilter: theme.glass.menuBackdrop,
-                      color: theme.palette.text.primary,
-                      boxShadow: theme.glass.shadow,
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
-                    }}
-                  />
-                  <Bar
-                    dataKey="amount"
-                    fill={theme.palette.primary.main}
-                    radius={[10, 10, 0, 0]}
-                    maxBarSize={36}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </Box>
-          </CardContent>
-        </Card>
+          <div className="w-full h-[240px] min-[700px]:h-[270px] mt-4 min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dailyData} margin={{ top: 8, right: 8, left: -6, bottom: 0 }}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke="var(--tm-glass-border)"
+                  strokeOpacity={0.6}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fill: 'var(--tm-text-secondary)', fontSize: 11, fontWeight: 600 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  width={46}
+                  tick={{ fill: 'var(--tm-text-secondary)', fontSize: 11, fontWeight: 600 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  cursor={{ fill: 'var(--tm-accent-tint)' }}
+                  formatter={(val: number) => [formatCurrency(val, currency), 'Spent']}
+                  contentStyle={tooltipStyle}
+                  itemStyle={{ color: 'var(--tm-text)' }}
+                  labelStyle={{ color: 'var(--tm-text-secondary)' }}
+                />
+                <Bar
+                  dataKey="amount"
+                  fill="var(--tm-accent)"
+                  radius={[10, 10, 0, 0]}
+                  maxBarSize={36}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </GlassCard>
       )}
-    </Stack>
+    </div>
   );
 };

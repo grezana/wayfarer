@@ -1,32 +1,28 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  Box,
-  Card,
-  CardContent,
-  Chip,
-  Divider,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
-import AccessTimeIcon from '@mui/icons-material/AccessTime';
-import EditIcon from '@mui/icons-material/Edit';
-import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import CheckIcon from '@mui/icons-material/Check';
+  Check,
+  Clock,
+  FolderInput,
+  GripVertical,
+  MoreVertical,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import type { Expense, Place, PlaceStatus } from '../../db';
+import {
+  GlassCard,
+  GlassChip,
+  GlassIconButton,
+  GlassMenuPortal,
+  type GlassChipTone,
+} from '../../components/glass';
 import { ExpenseBadge } from './ExpenseBadge';
 import {
   PLACE_STATUS_OPTIONS,
+  getCategoryLucideIcon,
   getCategoryMeta,
   getDateForTripDay,
+  getPlaceStatusLucideIcon,
   getPlaceStatusMeta,
   supportsPlaceStatus,
 } from './placeCategories';
@@ -49,6 +45,12 @@ interface ItineraryStopCardProps {
   onDelete: (place: Place) => void;
 }
 
+function getStatusChipTone(status: PlaceStatus): GlassChipTone {
+  if (status === 'completed') return 'success';
+  if (status === 'cancelled') return 'danger';
+  return 'accent';
+}
+
 export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
   place,
   linkedExpense,
@@ -66,9 +68,9 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
   onMoveToDay,
   onDelete,
 }) => {
-  const theme = useTheme();
-  const isLight = theme.palette.mode === 'light';
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
   const meta = getCategoryMeta(place.category);
   const showStatus = supportsPlaceStatus(place.category);
   const activeStatus: PlaceStatus = place.status ?? 'plan';
@@ -78,257 +80,199 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
     (d) => d !== place.day
   );
 
+
   return (
-    <Card
+    <GlassCard
+      padding="md"
       draggable
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
       onDragEnd={onDragEnd}
-      sx={{
-        borderRadius: '24px',
-        opacity: isDragging ? 0.45 : 1,
-        borderColor: isDropTarget ? 'primary.main' : undefined,
-        borderWidth: isDropTarget ? 2 : 1,
-        transition: 'opacity 0.15s ease, border-color 0.15s ease, transform 0.15s ease',
-        cursor: 'grab',
-        '&:active': {
-          cursor: 'grabbing',
-        },
-      }}
+      className={[
+        'relative cursor-grab active:cursor-grabbing transition-all duration-150',
+        isDragging ? 'opacity-45' : 'opacity-100',
+        isDropTarget ? 'ring-2 ring-[var(--tm-accent)]' : '',
+      ].join(' ')}
     >
-      <CardContent sx={{ p: 2.25, '&:last-child': { pb: 2.25 } }}>
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 0.5,
-              pt: 0.25,
-              color: 'text.secondary',
-            }}
+      <div className="flex items-start gap-3">
+        {/* Drag handle & numbered badge */}
+        <div className="flex flex-col items-center gap-1.5 pt-0.5 text-[var(--tm-text-secondary)] shrink-0">
+          <GripVertical size={17} strokeWidth={2} className="opacity-60" />
+          <span
+            className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[12px] font-bold text-white tabular-nums"
+            style={{ backgroundColor: meta.color }}
           >
-            <DragIndicatorIcon fontSize="small" sx={{ opacity: 0.65 }} />
-            <Box
-              sx={{
-                width: 24,
-                height: 24,
-                borderRadius: '50%',
-                bgcolor: meta.color,
-                color: '#FFFFFF',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {index + 1}
-            </Box>
-          </Box>
+            {index + 1}
+          </span>
+        </div>
 
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mb: 0.5, flexWrap: 'wrap' }}>
-              <Chip
-                size="small"
-                icon={meta.icon}
-                label={meta.label}
-                sx={{
-                  height: 24,
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  bgcolor: alpha(meta.color, 0.14),
-                  color: meta.color,
-                  '& .MuiChip-icon': {
-                    color: meta.color,
-                    fontSize: 15,
-                  },
-                }}
+        {/* Center content */}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+            <GlassChip
+              tone="neutral"
+              icon={getCategoryLucideIcon(place.category, 13)}
+              label={meta.label}
+            />
+            {showStatus && (
+              <GlassChip
+                tone={getStatusChipTone(activeStatus)}
+                icon={getPlaceStatusLucideIcon(activeStatus, 13)}
+                label={statusMeta.label}
               />
-              {showStatus && (
-                <Chip
-                  size="small"
-                  icon={statusMeta.icon}
-                  label={statusMeta.label}
-                  sx={{
-                    height: 24,
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    bgcolor: alpha(statusMeta.color, isLight ? 0.12 : 0.22),
-                    border: `1px solid ${alpha(statusMeta.color, 0.28)}`,
-                    color: statusMeta.color,
-                    '& .MuiChip-icon': {
-                      color: statusMeta.color,
-                      fontSize: 15,
-                    },
-                  }}
-                />
-              )}
-              {place.time && (
-                <Chip
-                  size="small"
-                  icon={<AccessTimeIcon sx={{ fontSize: 14 }} />}
-                  label={place.time}
-                  variant="outlined"
-                  sx={{ height: 24, fontSize: '0.72rem', fontWeight: 600 }}
-                />
-              )}
-              <ExpenseBadge expense={linkedExpense} />
-            </Box>
-
-            <Typography
-              variant="subtitle1"
-              fontWeight={700}
-              sx={{
-                lineHeight: 1.3,
-                wordBreak: 'break-word',
-                textDecoration: showStatus && activeStatus === 'cancelled' ? 'line-through' : 'none',
-                opacity: showStatus && activeStatus === 'cancelled' ? 0.68 : 1,
-              }}
-            >
-              {place.name}
-            </Typography>
-
-            {place.notes && (
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{
-                  mt: 0.5,
-                  display: '-webkit-box',
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                }}
-              >
-                {place.notes}
-              </Typography>
             )}
-          </Box>
+            {place.time && (
+              <GlassChip
+                tone="neutral"
+                icon={<Clock size={12} strokeWidth={2} />}
+                label={<span className="tabular-nums">{place.time}</span>}
+              />
+            )}
+            <ExpenseBadge expense={linkedExpense} />
+          </div>
 
-          <IconButton
-            size="small"
+          <h3
+            className={[
+              'text-[16px] font-bold text-[var(--tm-text)] leading-snug break-words',
+              showStatus && activeStatus === 'cancelled'
+                ? 'line-through opacity-65'
+                : '',
+            ].join(' ')}
+          >
+            {place.name}
+          </h3>
+
+          {place.notes && (
+            <p className="mt-1 text-[13px] font-medium text-[var(--tm-text-secondary)] line-clamp-2">
+              {place.notes}
+            </p>
+          )}
+        </div>
+
+        {/* Overflow menu button */}
+        <div ref={menuContainerRef} className="relative shrink-0">
+          <GlassIconButton
+            variant="ghost"
             aria-label="Stop options"
+            aria-expanded={menuOpen}
             onClick={(e) => {
               e.stopPropagation();
-              setAnchorEl(e.currentTarget);
+              setMenuOpen((prev) => !prev);
             }}
           >
-            <MoreVertIcon fontSize="small" />
-          </IconButton>
-        </Box>
-      </CardContent>
+            <MoreVertical size={18} strokeWidth={2} />
+          </GlassIconButton>
 
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={() => setAnchorEl(null)}
-        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        slotProps={{
-          paper: {
-            sx: { minWidth: 188, maxHeight: 360, mt: 0.5 },
-          },
-        }}
-      >
-        <MenuItem
-          onClick={() => {
-            setAnchorEl(null);
-            onEdit(place);
-          }}
-        >
-          <ListItemIcon>
-            <EditIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Edit stop</ListItemText>
-        </MenuItem>
-
-        {showStatus && (
-          <>
-            <Divider sx={{ my: 0.35 }} />
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              fontWeight={700}
-              sx={{ px: 1.25, py: 0.25, display: 'block', letterSpacing: '0.06em', fontSize: '0.64rem' }}
+          <GlassMenuPortal
+            open={menuOpen}
+            anchorRef={menuContainerRef}
+            onClose={() => setMenuOpen(false)}
+            width={172}
+            maxHeight={290}
+            ariaLabel="Stop options"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                onEdit(place);
+              }}
+              className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--tm-text)] hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
             >
-              STATUS
-            </Typography>
-            {PLACE_STATUS_OPTIONS.map((opt) => {
-              const isSelected = activeStatus === opt.value;
-              return (
-                <MenuItem
-                  key={opt.value}
-                  selected={isSelected}
-                  onClick={() => {
-                    setAnchorEl(null);
-                    if (opt.value !== activeStatus) {
-                      onChangeStatus(place, opt.value);
-                    }
-                  }}
-                >
-                  <ListItemIcon sx={{ color: opt.color }}>{opt.icon}</ListItemIcon>
-                  <ListItemText
-                    primary={opt.label}
-                    primaryTypographyProps={{
-                      fontWeight: isSelected ? 700 : 500,
-                    }}
+              <Pencil size={14} strokeWidth={2} className="text-[var(--tm-text-secondary)] shrink-0" />
+              <span>Edit stop</span>
+            </button>
+
+            {showStatus && (
+              <>
+                <div className="my-0.5 h-px bg-[var(--tm-glass-border)] opacity-50" />
+                <span className="tm-label px-2.5 py-1 text-[10px] text-[var(--tm-text-secondary)]">
+                  Status
+                </span>
+                {PLACE_STATUS_OPTIONS.map((opt) => {
+                  const isSelected = activeStatus === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isSelected}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        if (opt.value !== activeStatus) {
+                          onChangeStatus(place, opt.value);
+                        }
+                      }}
+                      className={[
+                        'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] transition-colors cursor-pointer',
+                        isSelected
+                          ? 'bg-[var(--tm-accent-tint)] text-[var(--tm-accent)] font-bold'
+                          : 'text-[var(--tm-text)] font-medium hover:bg-[var(--tm-accent-tint)]',
+                      ].join(' ')}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span style={{ color: opt.color }}>
+                          {getPlaceStatusLucideIcon(opt.value, 14)}
+                        </span>
+                        <span>{opt.label}</span>
+                      </span>
+                      {isSelected && <Check size={14} strokeWidth={2.5} />}
+                    </button>
+                  );
+                })}
+              </>
+            )}
+
+            <div className="my-0.5 h-px bg-[var(--tm-glass-border)] opacity-50" />
+            <span className="tm-label px-2.5 py-1 text-[10px] text-[var(--tm-text-secondary)]">
+              Move to day
+            </span>
+
+            {dayOptions.map((targetDay) => (
+              <button
+                key={targetDay}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onMoveToDay(place, targetDay);
+                }}
+                className="flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <FolderInput
+                    size={13}
+                    strokeWidth={2}
+                    className="text-[var(--tm-text-secondary)] shrink-0"
                   />
-                  {isSelected && <CheckIcon color="primary" sx={{ ml: 0.75, fontSize: 15 }} />}
-                </MenuItem>
-              );
-            })}
-          </>
-        )}
+                  <span className="text-[12.5px] font-semibold text-[var(--tm-text)] truncate">
+                    {targetDay === 0 ? 'Ideas' : `Day ${targetDay}`}
+                  </span>
+                </span>
+                <span className="text-[10.5px] font-medium text-[var(--tm-text-secondary)] shrink-0 tabular-nums">
+                  {targetDay === 0 ? '' : getDateForTripDay(tripStartDate, targetDay)}
+                </span>
+              </button>
+            ))}
 
-        <Divider sx={{ my: 0.5 }} />
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          fontWeight={700}
-          sx={{ px: 1.5, py: 0.35, display: 'block', letterSpacing: '0.06em' }}
-        >
-          MOVE TO DAY
-        </Typography>
-
-        {dayOptions.map((targetDay) => (
-          <MenuItem
-            key={targetDay}
-            onClick={() => {
-              setAnchorEl(null);
-              onMoveToDay(place, targetDay);
-            }}
-            sx={{ borderRadius: '12px' }}
-          >
-            <ListItemIcon>
-              <DriveFileMoveIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary={targetDay === 0 ? 'Saved Ideas' : `Day ${targetDay}`}
-              secondary={
-                targetDay === 0
-                  ? 'Unscheduled'
-                  : getDateForTripDay(tripStartDate, targetDay)
-              }
-            />
-          </MenuItem>
-        ))}
-
-        <Divider sx={{ my: 0.5 }} />
-        <MenuItem
-          onClick={() => {
-            setAnchorEl(null);
-            onDelete(place);
-          }}
-          sx={{ borderRadius: '12px', color: 'error.main' }}
-        >
-          <ListItemIcon sx={{ color: 'error.main' }}>
-            <DeleteOutlineIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Remove stop</ListItemText>
-        </MenuItem>
-      </Menu>
-    </Card>
+            <div className="my-0.5 h-px bg-[var(--tm-glass-border)] opacity-50" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                onDelete(place);
+              }}
+              className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/12 transition-colors cursor-pointer"
+            >
+              <Trash2 size={14} strokeWidth={2} className="shrink-0" />
+              <span>Remove stop</span>
+            </button>
+          </GlassMenuPortal>
+        </div>
+      </div>
+    </GlassCard>
   );
 };

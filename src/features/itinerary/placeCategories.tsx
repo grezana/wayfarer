@@ -1,4 +1,17 @@
 import React from 'react';
+import {
+  Camera,
+  CheckCircle2,
+  Circle,
+  Hotel,
+  MapPin,
+  Plane,
+  ShoppingBag,
+  Sparkles,
+  TrainFront,
+  Utensils,
+  XCircle,
+} from 'lucide-react';
 import CameraAltIcon from '@mui/icons-material/CameraAlt';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
 import HotelIcon from '@mui/icons-material/Hotel';
@@ -77,6 +90,31 @@ export function getCategoryMeta(category: PlaceCategory): CategoryMeta {
   );
 }
 
+export function getCategoryLucideIcon(
+  category: PlaceCategory,
+  size = 15
+): React.ReactElement {
+  switch (category) {
+    case 'sightseeing':
+      return <Camera size={size} strokeWidth={2} />;
+    case 'food':
+      return <Utensils size={size} strokeWidth={2} />;
+    case 'lodging':
+      return <Hotel size={size} strokeWidth={2} />;
+    case 'flights':
+      return <Plane size={size} strokeWidth={2} />;
+    case 'transit':
+      return <TrainFront size={size} strokeWidth={2} />;
+    case 'activity':
+      return <Sparkles size={size} strokeWidth={2} />;
+    case 'shopping':
+      return <ShoppingBag size={size} strokeWidth={2} />;
+    case 'other':
+    default:
+      return <MapPin size={size} strokeWidth={2} />;
+  }
+}
+
 export const STATUS_ELIGIBLE_CATEGORIES: PlaceCategory[] = [
   'sightseeing',
   'food',
@@ -121,6 +159,21 @@ export function getPlaceStatusMeta(status?: PlaceStatus): PlaceStatusMeta {
   return (
     PLACE_STATUS_OPTIONS.find((s) => s.value === status) ?? PLACE_STATUS_OPTIONS[0]
   );
+}
+
+export function getPlaceStatusLucideIcon(
+  status?: PlaceStatus,
+  size = 14
+): React.ReactElement {
+  switch (status) {
+    case 'completed':
+      return <CheckCircle2 size={size} strokeWidth={2} />;
+    case 'cancelled':
+      return <XCircle size={size} strokeWidth={2} />;
+    case 'plan':
+    default:
+      return <Circle size={size} strokeWidth={2} />;
+  }
 }
 
 export function mapPlaceCategoryToExpenseCategory(
@@ -228,4 +281,3 @@ export function getAirlineMonogram(airline: string, flightNumber: string): strin
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
   return airline.trim().slice(0, 2).toUpperCase() || 'FL';
 }
-

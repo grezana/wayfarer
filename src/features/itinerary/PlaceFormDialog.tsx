@@ -1,24 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Box,
-  Button,
-  Chip,
-  IconButton,
-  InputAdornment,
-  MenuItem,
-  Stack,
-  SwipeableDrawer,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import FlightTakeoffIcon from '@mui/icons-material/FlightTakeoff';
-import FlightLandIcon from '@mui/icons-material/FlightLand';
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import { ArrowLeftRight, ChevronDown, PlaneLanding, PlaneTakeoff } from 'lucide-react';
 import type {
   Expense,
   FlightDetails,
@@ -30,7 +11,13 @@ import type {
   TransitDetails,
 } from '../../db';
 import { formatCurrency } from '../trips/tripCovers';
-import { CurrencyField } from '../../components/CurrencyField';
+import { GlassCurrencyField } from '../../components/GlassCurrencyField';
+import {
+  GlassButton,
+  GlassDialog,
+  GlassInput,
+  GlassSegmentedControl,
+} from '../../components/glass';
 import {
   convertToTripCurrency,
   getExpenseCategoryMeta,
@@ -38,8 +25,10 @@ import {
 import {
   PLACE_CATEGORIES,
   PLACE_STATUS_OPTIONS,
+  getCategoryLucideIcon,
   getDateForTripDay,
   getISODateForTripDay,
+  getPlaceStatusLucideIcon,
   mapPlaceCategoryToExpenseCategory,
   supportsPlaceStatus,
 } from './placeCategories';
@@ -73,6 +62,28 @@ interface PlaceFormDialogProps {
   ) => Promise<void>;
 }
 
+const FLIGHT_LEG_OPTIONS: Array<{
+  value: 'departure' | 'arrival' | 'connecting';
+  label: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    value: 'departure',
+    label: 'Departure',
+    icon: <PlaneTakeoff size={14} strokeWidth={2} />,
+  },
+  {
+    value: 'arrival',
+    label: 'Arrival',
+    icon: <PlaneLanding size={14} strokeWidth={2} />,
+  },
+  {
+    value: 'connecting',
+    label: 'Connecting',
+    icon: <ArrowLeftRight size={14} strokeWidth={2} />,
+  },
+];
+
 export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
   open,
   tripId,
@@ -88,8 +99,6 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
   onClose,
   onSave,
 }) => {
-  const theme = useTheme();
-
   const [category, setCategory] = useState<PlaceCategory>('sightseeing');
   const [status, setStatus] = useState<PlaceStatus>('plan');
   const [day, setDay] = useState<number>(defaultDay);
@@ -399,632 +408,421 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
     }
   };
 
+  const formId = 'place-form-dialog';
+
+  const renderDaySelect = (labelText = 'Day') => (
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor="place-day-select"
+        className="tm-label text-[var(--tm-text-secondary)] px-1"
+      >
+        {labelText}
+      </label>
+      <div className="tm-glass-surface rounded-[18px] px-3.5 min-h-[48px] flex items-center relative">
+        <select
+          id="place-day-select"
+          value={day}
+          onChange={(e) => setDay(Number(e.target.value))}
+          className="w-full appearance-none bg-transparent text-[14px] font-semibold text-[var(--tm-text)] pr-7 outline-none cursor-pointer truncate"
+        >
+          <option value={0} className="bg-[var(--tm-surface)] text-[var(--tm-text)]">
+            Saved Ideas (Unscheduled)
+          </option>
+          {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
+            <option
+              key={d}
+              value={d}
+              className="bg-[var(--tm-surface)] text-[var(--tm-text)]"
+            >
+              Day {d} · {getDateForTripDay(tripStartDate, d)}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          size={16}
+          strokeWidth={2}
+          className="pointer-events-none absolute right-3.5 text-[var(--tm-text-secondary)]"
+        />
+      </div>
+    </div>
+  );
+
   return (
-    <SwipeableDrawer
-      anchor="bottom"
+    <GlassDialog
       open={open}
       onClose={onClose}
-      onOpen={() => {}}
-      disableSwipeToOpen
-      PaperProps={{
-        sx: {
-          borderTopLeftRadius: 26,
-          borderTopRightRadius: 26,
-          maxWidth: 'sm',
-          mx: 'auto',
-          maxHeight: '92dvh',
-          display: 'flex',
-          flexDirection: 'column',
-          px: 2.5,
-          pt: 1.25,
-          pb: 'calc(24px + env(safe-area-inset-bottom))',
-        },
-      }}
-    >
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          flex: 1,
-        }}
-      >
-        <Box
-          sx={{
-            width: 36,
-            height: 4,
-            borderRadius: 999,
-            bgcolor: 'text.disabled',
-            mx: 'auto',
-            mb: 1.75,
-            opacity: 0.45,
-            flexShrink: 0,
-          }}
-        />
-
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            mb: 2,
-            flexShrink: 0,
-          }}
-        >
-          <Typography variant="h6" component="h2" fontWeight={700}>
-            {initialPlace ? 'Edit Stop' : 'Add Place to Itinerary'}
-          </Typography>
-          <IconButton size="small" onClick={onClose} aria-label="Close">
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Box>
-
-        <Box
-          sx={{
-            overflowY: 'auto',
-            flex: 1,
-            minHeight: 0,
-            pt: 0.75,
-            pb: 0.5,
-          }}
-        >
-          <Stack spacing={2.25}>
-            {/* Category Selector */}
-            <Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                fontWeight={600}
-                sx={{ display: 'block', mb: 1 }}
-              >
-                CATEGORY
-              </Typography>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-                {PLACE_CATEGORIES.map((cat) => {
-                  const selected = category === cat.value;
-                  return (
-                    <Chip
-                      key={cat.value}
-                      icon={cat.icon}
-                      label={cat.label}
-                      onClick={() => setCategory(cat.value)}
-                      variant={selected ? 'filled' : 'outlined'}
-                      sx={{
-                        fontWeight: 600,
-                        bgcolor: selected ? cat.color : 'transparent',
-                        color: selected ? '#FFFFFF' : 'text.primary',
-                        borderColor: selected ? cat.color : 'divider',
-                        '& .MuiChip-icon': {
-                          color: selected ? '#FFFFFF' : cat.color,
-                        },
-                        '&:hover': {
-                          bgcolor: selected ? cat.color : undefined,
-                        },
-                      }}
-                    />
-                  );
-                })}
-              </Box>
-            </Box>
-
-            {/* Category-Specific Fields */}
-            {category === 'flights' && (
-              <>
-                <Box>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    fontWeight={600}
-                    sx={{ display: 'block', mb: 0.75 }}
-                  >
-                    FLIGHT LEG
-                  </Typography>
-                  <ToggleButtonGroup
-                    value={flightDirection}
-                    exclusive
-                    fullWidth
-                    size="small"
-                    onChange={(_, val: 'departure' | 'arrival' | 'connecting' | null) => {
-                      if (val) setFlightDirection(val);
-                    }}
-                    sx={{
-                      background: theme.glass.pillTrackBg,
-                      backdropFilter: theme.glass.menuBackdrop,
-                      WebkitBackdropFilter: theme.glass.menuBackdrop,
-                      p: 0.45,
-                      borderRadius: 999,
-                      border: theme.glass.border,
-                      boxShadow: theme.glass.subtleShadow,
-                      '& .MuiToggleButton-root': {
-                        border: '1px solid transparent',
-                        borderRadius: '999px !important',
-                        textTransform: 'none',
-                        fontWeight: 600,
-                        fontSize: '0.78rem',
-                        gap: 0.5,
-                        py: 0.65,
-                        '&.Mui-selected': {
-                          background: theme.glass.pillActiveBg,
-                          color: theme.glass.pillActiveColor,
-                          fontWeight: 700,
-                          borderColor: alpha(theme.palette.primary.main, 0.28),
-                          boxShadow: theme.glass.pillActiveShadow,
-                          '&:hover': { background: theme.glass.pillActiveBg },
-                        },
-                      },
-                    }}
-                  >
-                    <ToggleButton value="departure">
-                      <FlightTakeoffIcon sx={{ fontSize: 16 }} />
-                      Departure
-                    </ToggleButton>
-                    <ToggleButton value="arrival">
-                      <FlightLandIcon sx={{ fontSize: 16 }} />
-                      Arrival
-                    </ToggleButton>
-                    <ToggleButton value="connecting">
-                      <SwapHorizIcon sx={{ fontSize: 16 }} />
-                      Connecting
-                    </ToggleButton>
-                  </ToggleButtonGroup>
-                </Box>
-
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <TextField
-                    label="Airline"
-                    placeholder="e.g., Emirates, SQ"
-                    value={airline}
-                    onChange={(e) => setAirline(e.target.value)}
-                    required
-                    fullWidth
-                  />
-                  <TextField
-                    label="Flight Number"
-                    placeholder="e.g., EK 801"
-                    value={flightNumber}
-                    onChange={(e) => setFlightNumber(e.target.value)}
-                    required
-                    sx={{ minWidth: { sm: 150 } }}
-                  />
-                </Stack>
-
-                <Stack direction="row" spacing={1.5}>
-                  <TextField
-                    label="From"
-                    placeholder="e.g., DXB or SIN"
-                    value={flightFrom}
-                    onChange={(e) => setFlightFrom(e.target.value)}
-                    required
-                    fullWidth
-                  />
-                  <TextField
-                    label="To"
-                    placeholder="e.g., JED or DAD"
-                    value={flightTo}
-                    onChange={(e) => setFlightTo(e.target.value)}
-                    required
-                    fullWidth
-                  />
-                </Stack>
-
-                <Stack direction="row" spacing={1.5}>
-                  <TextField
-                    label="Departure Time"
-                    type="time"
-                    value={departureTime}
-                    onChange={(e) => setDepartureTime(e.target.value)}
-                    required
-                    fullWidth
-                    InputLabelProps={{ shrink: true }}
-                  />
-                  <TextField
-                    label="Arrival Time"
-                    type="time"
-                    value={arrivalTime}
-                    onChange={(e) => setArrivalTime(e.target.value)}
-                    required
-                    fullWidth
-                    InputLabelProps={{ shrink: true }}
-                  />
-                </Stack>
-
-                <TextField
-                  select
-                  label="Itinerary Day"
-                  value={day}
-                  onChange={(e) => setDay(Number(e.target.value))}
-                  fullWidth
-                >
-                  <MenuItem value={0}>Saved Ideas (Unscheduled)</MenuItem>
-                  {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
-                    <MenuItem key={d} value={d}>
-                      Day {d} · {getDateForTripDay(tripStartDate, d)}
-                    </MenuItem>
-                  ))}
-                </TextField>
-
-                <Box>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    fontWeight={600}
-                    sx={{ display: 'block', mb: 1 }}
-                  >
-                    OPTIONAL FLIGHT DETAILS
-                  </Typography>
-                  <Stack spacing={1.5}>
-                    <Stack direction="row" spacing={1.5}>
-                      <TextField
-                        label="PNR Number"
-                        placeholder="e.g., 6XYZ9A"
-                        value={pnr}
-                        onChange={(e) => setPnr(e.target.value)}
-                        fullWidth
-                      />
-                      <TextField
-                        label="Booking Code"
-                        placeholder="e.g., Business / Ref"
-                        value={bookingCode}
-                        onChange={(e) => setBookingCode(e.target.value)}
-                        fullWidth
-                      />
-                    </Stack>
-                    <Stack direction="row" spacing={1.5}>
-                      <TextField
-                        label="Terminal"
-                        placeholder="e.g., T3"
-                        value={terminal}
-                        onChange={(e) => setTerminal(e.target.value)}
-                        fullWidth
-                      />
-                      <TextField
-                        label="Gate"
-                        placeholder="e.g., B12"
-                        value={gate}
-                        onChange={(e) => setGate(e.target.value)}
-                        fullWidth
-                      />
-                    </Stack>
-                  </Stack>
-                </Box>
-              </>
-            )}
-
-            {category === 'lodging' && (
-              <>
-                <PlaceSearchAutocomplete
-                  open={open && category === 'lodging'}
-                  label="Hotel / Stay"
-                  placeholder="e.g., Hyatt Regency, Marriott, Airbnb..."
-                  value={searchQuery}
-                  initialName={initialPlace?.lodgingDetails?.hotelName ?? initialPlace?.name}
-                  destinationHint={destinationHint}
-                  onInputChange={(nextValue) => {
-                    setSearchQuery(nextValue);
-                    setHotelName(nextValue);
-                  }}
-                  onSelectPlace={handleSelectGooglePlace}
-                  onResolvingChange={setResolvingPlace}
-                />
-
-                <TextField
-                  select
-                  label="Itinerary Day"
-                  value={day}
-                  onChange={(e) => setDay(Number(e.target.value))}
-                  fullWidth
-                >
-                  <MenuItem value={0}>Saved Ideas (Unscheduled)</MenuItem>
-                  {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
-                    <MenuItem key={d} value={d}>
-                      Day {d} · {getDateForTripDay(tripStartDate, d)}
-                    </MenuItem>
-                  ))}
-                </TextField>
-
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <TextField
-                    label="Check-in Date"
-                    type="date"
-                    value={checkInDate}
-                    onChange={(e) => setCheckInDate(e.target.value)}
-                    required
-                    fullWidth
-                    InputLabelProps={{ shrink: true }}
-                  />
-                  <TextField
-                    label="Check-in Time"
-                    type="time"
-                    value={checkInTime}
-                    onChange={(e) => setCheckInTime(e.target.value)}
-                    sx={{ minWidth: { sm: 145 } }}
-                    InputLabelProps={{ shrink: true }}
-                  />
-                </Stack>
-
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <TextField
-                    label="Check-out Date"
-                    type="date"
-                    value={checkOutDate}
-                    onChange={(e) => setCheckOutDate(e.target.value)}
-                    required
-                    fullWidth
-                    InputLabelProps={{ shrink: true }}
-                  />
-                  <TextField
-                    label="Check-out Time"
-                    type="time"
-                    value={checkOutTime}
-                    onChange={(e) => setCheckOutTime(e.target.value)}
-                    sx={{ minWidth: { sm: 145 } }}
-                    InputLabelProps={{ shrink: true }}
-                  />
-                </Stack>
-              </>
-            )}
-
-            {category === 'transit' && (
-              <>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <TextField
-                    label="From"
-                    placeholder="e.g., Da Nang Airport"
-                    value={transitFrom}
-                    onChange={(e) => setTransitFrom(e.target.value)}
-                    required
-                    fullWidth
-                  />
-                  <TextField
-                    label="To"
-                    placeholder="e.g., Hoi An Old Town"
-                    value={transitTo}
-                    onChange={(e) => setTransitTo(e.target.value)}
-                    required
-                    fullWidth
-                  />
-                </Stack>
-
-                <TextField
-                  label="Transit Type / Line (Optional)"
-                  placeholder="e.g., Grab Car, Shinkansen, Metro, Ferry"
-                  value={transitMode}
-                  onChange={(e) => setTransitMode(e.target.value)}
-                  fullWidth
-                />
-
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <TextField
-                    select
-                    label="Day"
-                    value={day}
-                    onChange={(e) => setDay(Number(e.target.value))}
-                    fullWidth
-                  >
-                    <MenuItem value={0}>Saved Ideas (Unscheduled)</MenuItem>
-                    {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
-                      <MenuItem key={d} value={d}>
-                        Day {d} · {getDateForTripDay(tripStartDate, d)}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-
-                  <TextField
-                    label="Time (Optional)"
-                    type="time"
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                    sx={{ minWidth: { sm: 145 } }}
-                    InputLabelProps={{ shrink: true }}
-                  />
-                </Stack>
-              </>
-            )}
-
-            {category !== 'flights' && category !== 'lodging' && category !== 'transit' && (
-              <>
-                <PlaceSearchAutocomplete
-                  open={open}
-                  label="Search place (Google Maps)"
-                  placeholder="e.g., Fushimi Inari Taisha, Café, Museum..."
-                  value={searchQuery}
-                  initialName={initialPlace?.name}
-                  destinationHint={destinationHint}
-                  onInputChange={(nextValue) => {
-                    setSearchQuery(nextValue);
-                    setName(nextValue);
-                  }}
-                  onSelectPlace={handleSelectGooglePlace}
-                  onResolvingChange={setResolvingPlace}
-                />
-
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                  <TextField
-                    select
-                    label="Day"
-                    value={day}
-                    onChange={(e) => setDay(Number(e.target.value))}
-                    fullWidth
-                  >
-                    <MenuItem value={0}>Saved Ideas (Unscheduled)</MenuItem>
-                    {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
-                      <MenuItem key={d} value={d}>
-                        Day {d} · {getDateForTripDay(tripStartDate, d)}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-
-                  <TextField
-                    label="Time (Optional)"
-                    type="time"
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                    sx={{ minWidth: { sm: 145 } }}
-                    InputLabelProps={{ shrink: true }}
-                  />
-                </Stack>
-
-                {supportsPlaceStatus(category) && (
-                  <Box>
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      fontWeight={600}
-                      sx={{ display: 'block', mb: 0.75 }}
-                    >
-                      STATUS
-                    </Typography>
-                    <ToggleButtonGroup
-                      value={status}
-                      exclusive
-                      fullWidth
-                      size="small"
-                      onChange={(_, val: PlaceStatus | null) => {
-                        if (val) setStatus(val);
-                      }}
-                      aria-label="Place status"
-                      sx={{
-                        background: theme.glass.pillTrackBg,
-                        backdropFilter: theme.glass.menuBackdrop,
-                        WebkitBackdropFilter: theme.glass.menuBackdrop,
-                        p: 0.45,
-                        borderRadius: 999,
-                        border: theme.glass.border,
-                        boxShadow: theme.glass.subtleShadow,
-                        '& .MuiToggleButton-root': {
-                          border: '1px solid transparent',
-                          borderRadius: '999px !important',
-                          textTransform: 'none',
-                          fontWeight: 600,
-                          fontSize: '0.78rem',
-                          gap: 0.55,
-                          py: 0.65,
-                          '& svg': { fontSize: 16 },
-                        },
-                      }}
-                    >
-                      {PLACE_STATUS_OPTIONS.map((opt) => {
-                        const isSelected = status === opt.value;
-                        return (
-                          <ToggleButton
-                            key={opt.value}
-                            value={opt.value}
-                            sx={{
-                              color: isSelected ? `${opt.color} !important` : 'text.primary',
-                              background: isSelected
-                                ? `linear-gradient(180deg, ${alpha(opt.color, theme.palette.mode === 'light' ? 0.2 : 0.3)} 0%, ${alpha(opt.color, theme.palette.mode === 'light' ? 0.12 : 0.18)} 100%) !important`
-                                : 'transparent',
-                              borderColor: isSelected ? `${alpha(opt.color, 0.34)} !important` : 'transparent',
-                              boxShadow: isSelected ? theme.glass.subtleShadow : 'none',
-                              fontWeight: isSelected ? '700 !important' : 600,
-                              '&:hover': {
-                                background: isSelected
-                                  ? `${alpha(opt.color, theme.palette.mode === 'light' ? 0.24 : 0.34)} !important`
-                                  : undefined,
-                              },
-                            }}
-                          >
-                            {opt.icon}
-                            {opt.label}
-                          </ToggleButton>
-                        );
-                      })}
-                    </ToggleButtonGroup>
-                  </Box>
-                )}
-              </>
-            )}
-
-            {/* Expense Section */}
-            <Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                fontWeight={600}
-                sx={{ display: 'block', mb: 1 }}
-              >
-                {expenseRequired ? 'EXPENSE *' : 'EXPENSE (OPTIONAL)'}
-              </Typography>
-              <Stack direction="row" spacing={1.25}>
-                <CurrencyField
-                  value={expenseCurrency}
-                  onChange={setExpenseCurrency}
-                  extraCodes={Object.keys(tripExchangeRates ?? {})}
-                  sx={{ width: { xs: 120, sm: 136 }, flexShrink: 0 }}
-                />
-
-                <TextField
-                  label="Cost / Expense"
-                  type="number"
-                  placeholder="0.00"
-                  value={expenseAmount}
-                  onChange={(e) => setExpenseAmount(e.target.value)}
-                  required={expenseRequired}
-                  fullWidth
-                  error={!expenseValid && trimmedExpense !== ''}
-                  inputProps={{ min: 0, step: 'any', inputMode: 'decimal' }}
-                  InputProps={{
-                    endAdornment: isForeignExpense && parsedExpense > 0 && (
-                      <InputAdornment position="end">
-                        <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                          {hasConfiguredRate
-                            ? `≈ ${formatCurrency(convertedExpense, tripCurrency)}`
-                            : '1:1 (Set rate)'}
-                        </Typography>
-                      </InputAdornment>
-                    ),
-                  }}
-                />
-              </Stack>
-              {parsedExpense > 0 && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: 'block', mt: 0.75, px: 0.5 }}
-                >
-                  Syncs to Budget under <strong>{mergedExpenseMeta.label}</strong> expenses.
-                </Typography>
-              )}
-            </Box>
-
-            {/* Notes Field (always kept, Latitude & Longitude removed) */}
-            <TextField
-              label={
-                category === 'flights' || category === 'transit'
-                  ? 'Notes'
-                  : 'Notes & Address'
-              }
-              placeholder={
-                category === 'flights'
-                  ? 'Baggage allowance, seat number, lounge access...'
-                  : category === 'lodging'
-                    ? 'Booking confirmation, room type, early check-in request...'
-                    : category === 'transit'
-                      ? 'Platform number, ticket reference, pickup point...'
-                      : 'Booking confirmation, opening hours, must-try dishes...'
-              }
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              fullWidth
-              multiline
-              minRows={2}
-              maxRows={4}
-            />
-          </Stack>
-        </Box>
-
-        <Button
+      maxWidth={510}
+      title={initialPlace ? 'Edit Stop' : 'Add Place to Itinerary'}
+      footer={
+        <GlassButton
+          variant="primary"
           type="submit"
-          variant="contained"
-          size="large"
+          form={formId}
           fullWidth
-          disabled={!isFormValid || submitting || resolvingPlace}
-          sx={{ mt: 2, py: 1.4, flexShrink: 0 }}
+          disabled={!isFormValid || resolvingPlace}
+          loading={submitting}
         >
           {initialPlace ? 'Save Stop' : 'Add Stop'}
-        </Button>
+        </GlassButton>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 py-1">
+        {/* Category Selector */}
+        <div className="flex flex-col gap-2">
+          <span className="tm-label text-[var(--tm-text-secondary)] px-1">
+            Category
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {PLACE_CATEGORIES.map((cat) => {
+              const selected = category === cat.value;
+              return (
+                <button
+                  key={cat.value}
+                  type="button"
+                  onClick={() => setCategory(cat.value)}
+                  aria-pressed={selected}
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: cat.color,
+                          borderColor: cat.color,
+                          color: '#FFFFFF',
+                        }
+                      : undefined
+                  }
+                  className={[
+                    'inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full text-[13px] font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97]',
+                    selected
+                      ? 'shadow-sm'
+                      : 'tm-glass-surface text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+                  ].join(' ')}
+                >
+                  <span style={{ color: selected ? '#FFFFFF' : cat.color }}>
+                    {getCategoryLucideIcon(cat.value, 15)}
+                  </span>
+                  <span>{cat.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Category-Specific Fields */}
+        {category === 'flights' && (
+          <div className="flex flex-col gap-3.5">
+            <div className="flex flex-col gap-1.5">
+              <span className="tm-label text-[var(--tm-text-secondary)] px-1">
+                Flight Leg
+              </span>
+              <GlassSegmentedControl
+                options={FLIGHT_LEG_OPTIONS}
+                value={flightDirection}
+                onChange={setFlightDirection}
+                fullWidth
+                aria-label="Flight leg"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_160px] gap-3">
+              <GlassInput
+                label="Airline"
+                placeholder="e.g., Emirates, SQ"
+                value={airline}
+                onChange={(e) => setAirline(e.target.value)}
+                required
+              />
+              <GlassInput
+                label="Flight Number"
+                placeholder="e.g., EK 801"
+                value={flightNumber}
+                onChange={(e) => setFlightNumber(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <GlassInput
+                label="From"
+                placeholder="e.g., SIN"
+                value={flightFrom}
+                onChange={(e) => setFlightFrom(e.target.value)}
+                required
+              />
+              <GlassInput
+                label="To"
+                placeholder="e.g., KIX"
+                value={flightTo}
+                onChange={(e) => setFlightTo(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <GlassInput
+                label="Departure Time"
+                type="time"
+                value={departureTime}
+                onChange={(e) => setDepartureTime(e.target.value)}
+                required
+              />
+              <GlassInput
+                label="Arrival Time"
+                type="time"
+                value={arrivalTime}
+                onChange={(e) => setArrivalTime(e.target.value)}
+                required
+              />
+            </div>
+
+            {renderDaySelect('Itinerary Day')}
+
+            <div className="flex flex-col gap-2">
+              <span className="tm-label text-[var(--tm-text-secondary)] px-1">
+                Optional Flight Details
+              </span>
+              <div className="grid grid-cols-2 gap-3">
+                <GlassInput
+                  label="PNR Number"
+                  placeholder="e.g., 6XYZ9A"
+                  value={pnr}
+                  onChange={(e) => setPnr(e.target.value)}
+                />
+                <GlassInput
+                  label="Booking Code"
+                  placeholder="e.g., Business / Ref"
+                  value={bookingCode}
+                  onChange={(e) => setBookingCode(e.target.value)}
+                />
+                <GlassInput
+                  label="Terminal"
+                  placeholder="e.g., T3"
+                  value={terminal}
+                  onChange={(e) => setTerminal(e.target.value)}
+                />
+                <GlassInput
+                  label="Gate"
+                  placeholder="e.g., B12"
+                  value={gate}
+                  onChange={(e) => setGate(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {category === 'lodging' && (
+          <div className="flex flex-col gap-3.5">
+            <PlaceSearchAutocomplete
+              open={open && category === 'lodging'}
+              label="Hotel / Stay"
+              placeholder="e.g., Hyatt Regency, Marriott, Airbnb..."
+              value={searchQuery}
+              initialName={initialPlace?.lodgingDetails?.hotelName ?? initialPlace?.name}
+              destinationHint={destinationHint}
+              onInputChange={(nextValue) => {
+                setSearchQuery(nextValue);
+                setHotelName(nextValue);
+              }}
+              onSelectPlace={handleSelectGooglePlace}
+              onResolvingChange={setResolvingPlace}
+            />
+
+            {renderDaySelect('Itinerary Day')}
+
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_148px] gap-3">
+              <GlassInput
+                label="Check-in Date"
+                type="date"
+                value={checkInDate}
+                onChange={(e) => setCheckInDate(e.target.value)}
+                required
+              />
+              <GlassInput
+                label="Check-in Time"
+                type="time"
+                value={checkInTime}
+                onChange={(e) => setCheckInTime(e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_148px] gap-3">
+              <GlassInput
+                label="Check-out Date"
+                type="date"
+                value={checkOutDate}
+                onChange={(e) => setCheckOutDate(e.target.value)}
+                required
+              />
+              <GlassInput
+                label="Check-out Time"
+                type="time"
+                value={checkOutTime}
+                onChange={(e) => setCheckOutTime(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {category === 'transit' && (
+          <div className="flex flex-col gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <GlassInput
+                label="From"
+                placeholder="e.g., Da Nang Airport"
+                value={transitFrom}
+                onChange={(e) => setTransitFrom(e.target.value)}
+                required
+              />
+              <GlassInput
+                label="To"
+                placeholder="e.g., Hoi An Old Town"
+                value={transitTo}
+                onChange={(e) => setTransitTo(e.target.value)}
+                required
+              />
+            </div>
+
+            <GlassInput
+              label="Transit Type / Line (Optional)"
+              placeholder="e.g., Grab Car, Shinkansen, Metro, Ferry"
+              value={transitMode}
+              onChange={(e) => setTransitMode(e.target.value)}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_148px] gap-3">
+              {renderDaySelect('Day')}
+              <GlassInput
+                label="Time (Optional)"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {category !== 'flights' && category !== 'lodging' && category !== 'transit' && (
+          <div className="flex flex-col gap-3.5">
+            <PlaceSearchAutocomplete
+              open={open}
+              label="Search place (Google Maps)"
+              placeholder="e.g., Fushimi Inari Taisha, Café, Museum..."
+              value={searchQuery}
+              initialName={initialPlace?.name}
+              destinationHint={destinationHint}
+              onInputChange={(nextValue) => {
+                setSearchQuery(nextValue);
+                setName(nextValue);
+              }}
+              onSelectPlace={handleSelectGooglePlace}
+              onResolvingChange={setResolvingPlace}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_148px] gap-3">
+              {renderDaySelect('Day')}
+              <GlassInput
+                label="Time (Optional)"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+              />
+            </div>
+
+            {supportsPlaceStatus(category) && (
+              <div className="flex flex-col gap-1.5">
+                <span className="tm-label text-[var(--tm-text-secondary)] px-1">
+                  Status
+                </span>
+                <GlassSegmentedControl
+                  options={PLACE_STATUS_OPTIONS.map((opt) => ({
+                    value: opt.value,
+                    label: opt.label,
+                    icon: getPlaceStatusLucideIcon(opt.value, 14),
+                  }))}
+                  value={status}
+                  onChange={setStatus}
+                  fullWidth
+                  aria-label="Place status"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Expense Section */}
+        <div className="flex flex-col gap-2">
+          <span className="tm-label text-[var(--tm-text-secondary)] px-1">
+            {expenseRequired ? 'Expense *' : 'Expense (Optional)'}
+          </span>
+          <div className="grid grid-cols-[118px_minmax(0,1fr)] gap-3 items-start">
+            <GlassCurrencyField
+              value={expenseCurrency}
+              onChange={setExpenseCurrency}
+              extraCodes={Object.keys(tripExchangeRates ?? {})}
+            />
+            <GlassInput
+              label="Cost / Expense"
+              type="number"
+              placeholder="0.00"
+              value={expenseAmount}
+              onChange={(e) => setExpenseAmount(e.target.value)}
+              required={expenseRequired}
+              min={0}
+              step="any"
+              inputMode="decimal"
+              error={!expenseValid && trimmedExpense !== ''}
+              helperText={
+                !expenseValid && trimmedExpense !== ''
+                  ? 'Enter a valid positive amount'
+                  : undefined
+              }
+              trailingElement={
+                isForeignExpense && parsedExpense > 0 ? (
+                  <span className="text-[11px] font-semibold text-[var(--tm-text-secondary)] whitespace-nowrap tabular-nums">
+                    {hasConfiguredRate
+                      ? `≈ ${formatCurrency(convertedExpense, tripCurrency)}`
+                      : '1:1 (Set rate)'}
+                  </span>
+                ) : undefined
+              }
+            />
+          </div>
+
+          {parsedExpense > 0 && (
+            <p className="text-[12px] font-medium text-[var(--tm-text-secondary)] px-1">
+              Syncs to Budget under{' '}
+              <strong className="text-[var(--tm-text)]">{mergedExpenseMeta.label}</strong>{' '}
+              expenses.
+            </p>
+          )}
+        </div>
+
+        {/* Notes & Address Field */}
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="place-notes-textarea"
+            className="tm-label text-[var(--tm-text-secondary)] px-1"
+          >
+            {category === 'flights' || category === 'transit' ? 'Notes' : 'Notes & Address'}
+          </label>
+          <textarea
+            id="place-notes-textarea"
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder={
+              category === 'flights'
+                ? 'Baggage allowance, seat number, lounge access...'
+                : category === 'lodging'
+                  ? 'Booking confirmation, room type, early check-in request...'
+                  : category === 'transit'
+                    ? 'Platform number, ticket reference, pickup point...'
+                    : 'Booking confirmation, opening hours, must-try dishes...'
+            }
+            className="tm-glass-surface w-full rounded-[18px] px-4 py-3 text-[14px] font-medium text-[var(--tm-text)] placeholder:text-[var(--tm-text-secondary)]/70 outline-none focus:border-[var(--tm-accent)] resize-y min-h-[82px]"
+          />
+        </div>
       </form>
-    </SwipeableDrawer>
+    </GlassDialog>
   );
 };

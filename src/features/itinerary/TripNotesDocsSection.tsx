@@ -1,35 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  MenuItem,
-  Stack,
-  TextField,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import FlightIcon from '@mui/icons-material/Flight';
-import HotelIcon from '@mui/icons-material/Hotel';
-import ConfirmationNumberIcon from '@mui/icons-material/ConfirmationNumber';
-import BadgeIcon from '@mui/icons-material/Badge';
-import DescriptionIcon from '@mui/icons-material/Description';
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import CheckIcon from '@mui/icons-material/Check';
+  Check,
+  Copy,
+  FileText,
+  Hotel,
+  Plane,
+  Plus,
+  ShieldCheck,
+  Ticket,
+  Trash2,
+} from 'lucide-react';
 import type { DocumentType, Trip, TripDocument } from '../../db';
+import {
+  GlassButton,
+  GlassCard,
+  GlassDialog,
+  GlassIconButton,
+  GlassInput,
+} from '../../components/glass';
 
 interface TripNotesDocsSectionProps {
   trip: Trip;
+  compact?: boolean;
   onUpdateTrip: (
     id: number,
     changes: Partial<Pick<Trip, 'notes' | 'documents'>>
@@ -43,24 +35,44 @@ const DOC_TYPES: Array<{
   color: string;
   icon: React.ReactElement;
 }> = [
-  { value: 'flight', label: 'Flight', color: '#006493', icon: <FlightIcon fontSize="small" /> },
-  { value: 'hotel', label: 'Hotel / Stay', color: '#5B4B8A', icon: <HotelIcon fontSize="small" /> },
+  {
+    value: 'flight',
+    label: 'Flight',
+    color: '#006493',
+    icon: <Plane size={18} strokeWidth={2} />,
+  },
+  {
+    value: 'hotel',
+    label: 'Hotel / Stay',
+    color: '#5B4B8A',
+    icon: <Hotel size={18} strokeWidth={2} />,
+  },
   {
     value: 'ticket',
     label: 'Ticket / Pass',
     color: '#2E6B3E',
-    icon: <ConfirmationNumberIcon fontSize="small" />,
+    icon: <Ticket size={18} strokeWidth={2} />,
   },
-  { value: 'id', label: 'ID / Insurance', color: '#006A6A', icon: <BadgeIcon fontSize="small" /> },
-  { value: 'other', label: 'Document', color: '#4A6363', icon: <DescriptionIcon fontSize="small" /> },
+  {
+    value: 'id',
+    label: 'ID / Insurance',
+    color: '#006A6A',
+    icon: <ShieldCheck size={18} strokeWidth={2} />,
+  },
+  {
+    value: 'other',
+    label: 'Document',
+    color: '#4A6363',
+    icon: <FileText size={18} strokeWidth={2} />,
+  },
 ];
 
 export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   trip,
+  compact = false,
   onUpdateTrip,
   onNotify,
 }) => {
-  const theme = useTheme();
   const [notes, setNotes] = useState(trip.notes ?? '');
   const [notesDirty, setNotesDirty] = useState(false);
 
@@ -126,233 +138,229 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   };
 
   return (
-    <Box
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
-        gap: 2,
-        alignItems: 'start',
-      }}
+    <div
+      className={[
+        'grid gap-4 items-start',
+        compact ? 'grid-cols-1' : 'grid-cols-1 min-[700px]:grid-cols-1',
+      ].join(' ')}
     >
-      <Card>
-        <CardContent sx={{ p: 2.25 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              mb: 1.5,
-            }}
+      {/* Bookings & Documents Card */}
+      <GlassCard padding={compact ? 'sm' : 'md'}>
+        <div className="flex items-center justify-between gap-2 mb-3.5">
+          <h3
+            className="text-[17px] font-bold text-[var(--tm-text)]"
+            style={{ fontFamily: 'var(--tm-font-heading)' }}
           >
-            <Typography variant="subtitle1" fontWeight={700}>
-              Bookings & Documents
-            </Typography>
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={<AddIcon />}
-              onClick={() => setDocDialogOpen(true)}
-            >
-              Add
-            </Button>
-          </Box>
+            Bookings &amp; Documents
+          </h3>
+          <GlassButton
+            size="sm"
+            variant="tinted"
+            startIcon={<Plus size={16} strokeWidth={2} />}
+            onClick={() => setDocDialogOpen(true)}
+          >
+            Add
+          </GlassButton>
+        </div>
 
-          {documents.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
-              Save flight confirmation numbers, hotel check-in codes, eSIM details, or policy numbers for offline access.
-            </Typography>
-          ) : (
-            <Stack spacing={1.25}>
-              {documents.map((doc) => {
-                const meta = DOC_TYPES.find((t) => t.value === doc.type) ?? DOC_TYPES[4];
-                return (
-                  <Box
-                    key={doc.id}
-                    sx={{
-                      p: 1.5,
-                      borderRadius: '16px',
-                      background: theme.glass.wellBg,
-                      border: theme.glass.subtleBorder,
-                      boxShadow: theme.glass.subtleShadow,
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: 1.25,
+        {documents.length === 0 ? (
+          <p className="text-[13px] font-medium text-[var(--tm-text-secondary)] leading-relaxed">
+            Save flight confirmation numbers, hotel check-in codes, eSIM details, or policy numbers for offline access.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-2.5">
+            {documents.map((doc) => {
+              const meta = DOC_TYPES.find((t) => t.value === doc.type) ?? DOC_TYPES[4];
+              return (
+                <div
+                  key={doc.id}
+                  className="tm-glass-surface rounded-[20px] p-3.5 flex items-start gap-3"
+                >
+                  <span
+                    className="inline-flex items-center justify-center w-10 h-10 rounded-[12px] shrink-0 mt-0.5"
+                    style={{
+                      backgroundColor: 'var(--tm-accent-tint)',
+                      color: 'var(--tm-accent)',
+                      border: '1px solid var(--tm-accent-tint-border)',
                     }}
                   >
-                    <Box
-                      sx={{
-                        width: 36,
-                        height: 36,
-                        borderRadius: '10px',
-                        bgcolor: alpha(meta.color, 0.14),
-                        color: meta.color,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                        mt: 0.25,
-                      }}
-                    >
-                      {meta.icon}
-                    </Box>
+                    {meta.icon}
+                  </span>
 
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography variant="subtitle2" fontWeight={700}>
-                        {doc.title}
-                      </Typography>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[14px] font-bold text-[var(--tm-text)] leading-snug break-words">
+                      {doc.title}
+                    </div>
 
-                      {doc.reference && (
-                        <Chip
-                          size="small"
-                          label={`Ref: ${doc.reference}`}
-                          onClick={() => handleCopyRef(doc.reference!)}
-                          onDelete={() => handleCopyRef(doc.reference!)}
-                          deleteIcon={<ContentCopyIcon sx={{ fontSize: '14px !important' }} />}
-                          sx={{
-                            mt: 0.5,
-                            height: 24,
-                            fontWeight: 600,
-                            fontFamily: 'monospace',
-                          }}
-                        />
-                      )}
+                    {doc.reference && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyRef(doc.reference!)}
+                        aria-label={`Copy reference ${doc.reference}`}
+                        className="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-3 py-1 min-h-[28px] bg-[var(--tm-accent-tint)] border border-[var(--tm-accent-tint-border)] text-[var(--tm-accent)] font-mono text-[12px] font-semibold cursor-pointer transition-transform active:scale-95"
+                      >
+                        <span>Ref: {doc.reference}</span>
+                        <Copy size={12} strokeWidth={2} />
+                      </button>
+                    )}
 
-                      {doc.details && (
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{ mt: 0.75, whiteSpace: 'pre-line' }}
-                        >
-                          {doc.details}
-                        </Typography>
-                      )}
-                    </Box>
+                    {doc.details && (
+                      <p className="mt-2 text-[13px] font-medium text-[var(--tm-text-secondary)] whitespace-pre-line break-words">
+                        {doc.details}
+                      </p>
+                    )}
+                  </div>
 
-                    <IconButton
-                      size="small"
-                      aria-label="Delete document"
-                      onClick={() => handleDeleteDocument(doc.id)}
-                    >
-                      <DeleteOutlineIcon fontSize="small" />
-                    </IconButton>
-                  </Box>
-                );
-              })}
-            </Stack>
-          )}
-        </CardContent>
-      </Card>
+                  <GlassIconButton
+                    variant="ghost"
+                    aria-label="Delete document"
+                    onClick={() => void handleDeleteDocument(doc.id)}
+                  >
+                    <Trash2
+                      size={16}
+                      strokeWidth={2}
+                      className="text-[var(--tm-text-secondary)]"
+                    />
+                  </GlassIconButton>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </GlassCard>
 
-      <Card>
-        <CardContent sx={{ p: 2.25 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              mb: 1.25,
-            }}
+      {/* Trip Notes Card */}
+      <GlassCard padding={compact ? 'sm' : 'md'}>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <h3
+            className="text-[17px] font-bold text-[var(--tm-text)]"
+            style={{ fontFamily: 'var(--tm-font-heading)' }}
           >
-            <Typography variant="subtitle1" fontWeight={700}>
-              Trip Notes
-            </Typography>
-            {notesDirty && (
-              <Button
-                size="small"
-                variant="contained"
-                startIcon={<CheckIcon />}
-                onClick={handleSaveNotes}
-              >
-                Save
-              </Button>
-            )}
-          </Box>
+            Trip Notes
+          </h3>
+          {notesDirty && (
+            <GlassButton
+              size="sm"
+              variant="primary"
+              startIcon={<Check size={15} strokeWidth={2} />}
+              onClick={() => void handleSaveNotes()}
+            >
+              Save
+            </GlassButton>
+          )}
+        </div>
 
-          <TextField
-            multiline
-            minRows={6}
-            maxRows={16}
-            fullWidth
-            placeholder="Jot down local phrases, emergency contacts, transit tips, or restaurant recommendations..."
-            value={notes}
-            onChange={(e) => {
-              setNotes(e.target.value);
-              setNotesDirty(true);
-            }}
-            onBlur={handleSaveNotes}
-            InputProps={{
-              sx: {
-                background: theme.glass.wellBg,
-              },
-            }}
-          />
-        </CardContent>
-      </Card>
+        <textarea
+          rows={compact ? 5 : 6}
+          placeholder="Jot down local phrases, emergency contacts, transit tips, or restaurant recommendations..."
+          aria-label="Trip Notes"
+          value={notes}
+          onChange={(e) => {
+            setNotes(e.target.value);
+            setNotesDirty(true);
+          }}
+          onBlur={() => void handleSaveNotes()}
+          style={{
+            background: 'var(--tm-glass-fill)',
+            backdropFilter: 'var(--tm-glass-blur)',
+            WebkitBackdropFilter: 'var(--tm-glass-blur)',
+          }}
+          className="w-full rounded-[18px] p-3.5 text-[14px] font-medium text-[var(--tm-text)] placeholder:text-[var(--tm-text-secondary)] placeholder:opacity-75 border border-[var(--tm-glass-border)] focus:outline-none focus:ring-2 focus:ring-[var(--tm-accent)] resize-y min-h-[132px]"
+        />
+      </GlassCard>
 
-      <Dialog
+      {/* Add Document GlassDialog */}
+      <GlassDialog
         open={docDialogOpen}
         onClose={() => setDocDialogOpen(false)}
-        fullWidth
-        maxWidth="xs"
-        PaperProps={{ sx: { borderRadius: '26px' } }}
-      >
-        <form onSubmit={handleAddDocument}>
-          <DialogTitle sx={{ fontWeight: 700 }}>Add Booking or Document</DialogTitle>
-          <DialogContent>
-            <Stack spacing={2} sx={{ mt: 0.5 }}>
-              <TextField
-                select
-                label="Type"
-                value={docType}
-                onChange={(e) => setDocType(e.target.value as DocumentType)}
-                fullWidth
-              >
-                {DOC_TYPES.map((t) => (
-                  <MenuItem key={t.value} value={t.value}>
-                    {t.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-
-              <TextField
-                label="Title"
-                placeholder="e.g., SQ638 Outbound Flight, Hotel Check-in"
-                value={docTitle}
-                onChange={(e) => setDocTitle(e.target.value)}
-                required
-                fullWidth
-                autoFocus
-              />
-
-              <TextField
-                label="Booking / Reference Code (Optional)"
-                placeholder="e.g., ABC123"
-                value={docRef}
-                onChange={(e) => setDocRef(e.target.value)}
-                fullWidth
-              />
-
-              <TextField
-                label="Details (Optional)"
-                placeholder="Terminal, check-in window, address, seat numbers..."
-                value={docDetails}
-                onChange={(e) => setDocDetails(e.target.value)}
-                multiline
-                minRows={2}
-                fullWidth
-              />
-            </Stack>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2.5 }}>
-            <Button onClick={() => setDocDialogOpen(false)} color="inherit">
+        title="Add Booking or Document"
+        subtitle="Stored offline with your trip for quick access."
+        footer={
+          <>
+            <GlassButton variant="glass" onClick={() => setDocDialogOpen(false)}>
               Cancel
-            </Button>
-            <Button type="submit" variant="contained" disabled={!docTitle.trim()}>
+            </GlassButton>
+            <GlassButton
+              type="submit"
+              form="add-doc-form"
+              variant="primary"
+              disabled={!docTitle.trim()}
+            >
               Save
-            </Button>
-          </DialogActions>
+            </GlassButton>
+          </>
+        }
+      >
+        <form
+          id="add-doc-form"
+          onSubmit={handleAddDocument}
+          className="flex flex-col gap-3.5 pt-1"
+        >
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="doc-type-select"
+              className="tm-label px-1 text-[var(--tm-text-secondary)]"
+            >
+              Type
+            </label>
+            <select
+              id="doc-type-select"
+              value={docType}
+              onChange={(e) => setDocType(e.target.value as DocumentType)}
+              style={{
+                background: 'var(--tm-glass-fill)',
+                backdropFilter: 'var(--tm-glass-blur)',
+                WebkitBackdropFilter: 'var(--tm-glass-blur)',
+              }}
+              className="w-full min-h-[44px] rounded-[18px] px-3.5 text-[14px] font-semibold text-[var(--tm-text)] border border-[var(--tm-glass-border)] focus:outline-none focus:ring-2 focus:ring-[var(--tm-accent)]"
+            >
+              {DOC_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <GlassInput
+            label="Title"
+            placeholder="e.g., SQ638 Outbound Flight, Hotel Check-in"
+            value={docTitle}
+            onChange={(e) => setDocTitle(e.target.value)}
+            required
+            autoFocus
+          />
+
+          <GlassInput
+            label="Booking / Reference Code (Optional)"
+            placeholder="e.g., ABC123"
+            value={docRef}
+            onChange={(e) => setDocRef(e.target.value)}
+          />
+
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="doc-details-textarea"
+              className="tm-label px-1 text-[var(--tm-text-secondary)]"
+            >
+              Details (Optional)
+            </label>
+            <textarea
+              id="doc-details-textarea"
+              rows={3}
+              placeholder="Terminal, check-in window, address, seat numbers..."
+              value={docDetails}
+              onChange={(e) => setDocDetails(e.target.value)}
+              style={{
+                background: 'var(--tm-glass-fill)',
+                backdropFilter: 'var(--tm-glass-blur)',
+                WebkitBackdropFilter: 'var(--tm-glass-blur)',
+              }}
+              className="w-full rounded-[18px] p-3.5 text-[14px] font-medium text-[var(--tm-text)] placeholder:text-[var(--tm-text-secondary)] placeholder:opacity-75 border border-[var(--tm-glass-border)] focus:outline-none focus:ring-2 focus:ring-[var(--tm-accent)] resize-y"
+            />
+          </div>
         </form>
-      </Dialog>
-    </Box>
+      </GlassDialog>
+    </div>
   );
 };

@@ -1,37 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, CircularProgress, Snackbar } from '@mui/material';
 import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  CircularProgress,
-  Fab,
-  IconButton,
-  LinearProgress,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Select,
-  Snackbar,
-  Stack,
-  Tooltip,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import EditIcon from '@mui/icons-material/Edit';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
-import FilterListRoundedIcon from '@mui/icons-material/FilterListRounded';
-import CheckIcon from '@mui/icons-material/Check';
-import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
-import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
+  Check,
+  ChevronDown,
+  Filter,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Trash2,
+  Wallet,
+} from 'lucide-react';
 import {
   useExpenses,
   usePlaces,
@@ -42,10 +21,20 @@ import {
   type NewPlace,
   type Place,
 } from '../../db';
+import {
+  GlassButton,
+  GlassCard,
+  GlassChip,
+  GlassFab,
+  GlassIconButton,
+  GlassMenuPortal,
+  GlassProgressBar,
+} from '../../components/glass';
 import { formatCurrency, getTripDurationDays } from '../trips/tripCovers';
 import {
   EXPENSE_CATEGORIES,
   convertToTripCurrency,
+  getExpenseCategoryLucideIcon,
   getExpenseCategoryMeta,
 } from '../expenses/expenseCategories';
 import { QuickExpenseSheet } from '../expenses/QuickExpenseSheet';
@@ -65,8 +54,6 @@ import {
 } from './BudgetCharts';
 
 export const BudgetPage: React.FC = () => {
-  const theme = useTheme();
-  const isLight = theme.palette.mode === 'light';
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -104,15 +91,29 @@ export const BudgetPage: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<'all' | ExpenseCategory>('all');
-  const [filterAnchorEl, setFilterAnchorEl] = useState<HTMLElement | null>(null);
-  const [actionAnchorEl, setActionAnchorEl] = useState<HTMLElement | null>(null);
-  const [actionExpense, setActionExpense] = useState<Expense | null>(null);
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [showAllTabletRows, setShowAllTabletRows] = useState(false);
+  const [isTabletRange, setIsTabletRange] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(min-width: 700px) and (max-width: 1100px)').matches
+      : false
+  );
+
+  const filterMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 700px) and (max-width: 1100px)');
+    const update = () => setIsTabletRange(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     setSelectedCategory('all');
-    setFilterAnchorEl(null);
-    setActionAnchorEl(null);
-    setActionExpense(null);
+    setFilterMenuOpen(false);
+    setShowAllTabletRows(false);
   }, [activeTripId]);
 
   const placeById = useMemo(() => {
@@ -140,6 +141,13 @@ export const BudgetPage: React.FC = () => {
         : expenses.filter((exp) => exp.category === selectedCategory),
     [expenses, selectedCategory]
   );
+
+  const visibleTableExpenses = useMemo(() => {
+    if (isTabletRange && !showAllTabletRows) {
+      return filteredExpenses.slice(0, 3);
+    }
+    return filteredExpenses;
+  }, [filteredExpenses, isTabletRange, showAllTabletRows]);
 
   const usedForeignCurrencies = useMemo(() => {
     if (!activeTrip) return [];
@@ -288,164 +296,112 @@ export const BudgetPage: React.FC = () => {
 
   if (tripsLoading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1, py: 8 }}>
+      <div className="flex justify-center items-center flex-1 py-16">
         <CircularProgress />
-      </Box>
+      </div>
     );
   }
 
   if (trips.length === 0 || !activeTrip) {
     return (
-      <Card
-        sx={{
-          mt: 2,
-          borderStyle: 'dashed',
-          borderWidth: 1.5,
-          borderColor: alpha(theme.palette.primary.main, 0.28),
-        }}
+      <GlassCard
+        padding="lg"
+        className="mt-4 border-dashed border-[var(--tm-accent-tint-border)] text-center flex flex-col items-center gap-3 py-12"
       >
-        <CardContent
-          sx={{
-            p: 4,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center',
-            gap: 1.5,
+        <span
+          className="inline-flex items-center justify-center w-14 h-14 rounded-[20px]"
+          style={{
+            backgroundColor: 'var(--tm-accent-tint)',
+            color: 'var(--tm-accent)',
           }}
         >
-          <AccountBalanceWalletIcon sx={{ fontSize: 36, color: 'primary.main' }} />
-          <Typography variant="h6" fontWeight={700}>
-            No trips to budget yet
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 270 }}>
-            Create a trip first to set a spending budget and log multi-currency expenses.
-          </Typography>
-          <Button variant="contained" onClick={() => navigate('/trips')} sx={{ mt: 1 }}>
-            Go to Trips
-          </Button>
-        </CardContent>
-      </Card>
+          <Wallet size={28} strokeWidth={2} />
+        </span>
+        <h2
+          className="text-[20px] font-extrabold text-[var(--tm-text)]"
+          style={{ fontFamily: 'var(--tm-font-heading)' }}
+        >
+          No trips to budget yet
+        </h2>
+        <p className="text-[14px] text-[var(--tm-text-secondary)] max-w-[280px] leading-relaxed">
+          Create a trip first to set a spending budget and log multi-currency expenses.
+        </p>
+        <GlassButton variant="primary" onClick={() => navigate('/trips')} className="mt-1">
+          Go to Trips
+        </GlassButton>
+      </GlassCard>
     );
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, flex: 1, minWidth: 0, width: '100%' }}>
-      {/* Unboxed Fluid Glass Active Trip & FX Rates Row */}
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, minWidth: 0 }}>
-        <Stack direction="row" spacing={1.25} alignItems="stretch" sx={{ minWidth: 0 }}>
-          <Box
-            sx={{
-              flex: 1,
-              minWidth: 0,
-              borderRadius: 999,
-              px: 2.25,
-              py: 0.75,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              background: theme.glass.controlBg,
-              backdropFilter: theme.glass.menuBackdrop,
-              WebkitBackdropFilter: theme.glass.menuBackdrop,
-              border: theme.glass.border,
-              boxShadow: theme.glass.shadow,
-            }}
-          >
-            <Typography
-              component="label"
+    <div className="flex flex-col gap-4 flex-1 min-w-0 w-full">
+      {/* Top Bar: Trip Selector + FX Rates Button */}
+      <div className="flex flex-col gap-2.5 min-w-0">
+        <div className="flex items-stretch gap-2.5 min-w-0">
+          <div className="tm-glass-surface rounded-full flex-1 min-w-0 px-4 py-2 flex flex-col justify-center relative">
+            <label
               htmlFor="budget-active-trip-select"
-              variant="caption"
-              color="text.secondary"
-              fontWeight={500}
-              sx={{ fontSize: '0.68rem', lineHeight: 1.15 }}
+              className="tm-label text-[var(--tm-text-secondary)] leading-none mb-0.5"
             >
               Active Trip
-            </Typography>
-            <Select
-              id="budget-active-trip-select"
-              variant="standard"
-              disableUnderline
-              value={activeTripId ?? ''}
-              onChange={(e) => setSearchParams({ tripId: String(e.target.value) })}
-              IconComponent={KeyboardArrowDownRoundedIcon}
-              sx={{
-                fontSize: '0.92rem',
-                fontWeight: 700,
-                lineHeight: 1.25,
-                '& .MuiSelect-select': {
-                  py: 0.15,
-                  pr: '26px !important',
-                },
-                '& .MuiSelect-icon': {
-                  color: 'text.secondary',
-                  right: 0,
-                },
-              }}
-            >
-              {trips.map((trip) => (
-                <MenuItem key={trip.id} value={trip.id}>
-                  {trip.name} ({trip.currency})
-                </MenuItem>
-              ))}
-            </Select>
-          </Box>
+            </label>
+            <div className="relative flex items-center">
+              <select
+                id="budget-active-trip-select"
+                value={activeTripId ?? ''}
+                onChange={(e) => setSearchParams({ tripId: String(e.target.value) })}
+                className="w-full appearance-none bg-transparent text-[14px] font-bold text-[var(--tm-text)] pr-6 outline-none cursor-pointer truncate"
+              >
+                {trips.map((trip) => (
+                  <option
+                    key={trip.id}
+                    value={trip.id}
+                    className="bg-[var(--tm-surface)] text-[var(--tm-text)]"
+                  >
+                    {trip.name} ({trip.currency})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={16}
+                strokeWidth={2}
+                className="pointer-events-none absolute right-0 text-[var(--tm-text-secondary)]"
+              />
+            </div>
+          </div>
 
-          <Button
-            startIcon={<RefreshRoundedIcon sx={{ fontSize: 18 }} />}
+          <GlassButton
+            variant="glass"
             onClick={() => setRatesDialogOpen(true)}
-            sx={{
-              flexShrink: 0,
-              px: { xs: 1.75, sm: 2.25 },
-              borderRadius: 999,
-              color: 'text.primary',
-              fontWeight: 600,
-              fontSize: '0.84rem',
-              whiteSpace: 'nowrap',
-              background: theme.glass.controlBg,
-              backdropFilter: theme.glass.menuBackdrop,
-              WebkitBackdropFilter: theme.glass.menuBackdrop,
-              border: theme.glass.border,
-              boxShadow: theme.glass.shadow,
-              '&:hover': {
-                background: isLight
-                  ? 'rgba(255, 255, 255, 0.92)'
-                  : 'rgba(38, 48, 62, 0.8)',
-              },
-            }}
+            startIcon={<RefreshCw size={16} strokeWidth={2} />}
+            className="shrink-0"
           >
             FX Rates
-          </Button>
-        </Stack>
+          </GlassButton>
+        </div>
 
+        {/* Phone/Mobile quick rate pills */}
         {configuredRateEntries.length > 0 && (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          <div className="flex flex-wrap gap-1.5 min-[1101px]:hidden">
             {configuredRateEntries.map(([code, rate]) => (
-              <Chip
+              <GlassChip
                 key={code}
-                size="small"
-                label={`1 ${activeTrip.currency} = ${rate} ${code}`}
+                tone="neutral"
                 onClick={() => setRatesDialogOpen(true)}
-                sx={{
-                  height: 32,
-                  px: 0.75,
-                  fontSize: '0.76rem',
-                  fontWeight: 600,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: 'text.primary',
-                  background: theme.glass.controlBg,
-                  backdropFilter: theme.glass.menuBackdrop,
-                  WebkitBackdropFilter: theme.glass.menuBackdrop,
-                  border: theme.glass.border,
-                  boxShadow: theme.glass.subtleShadow,
-                }}
+                label={
+                  <span className="tabular-nums">
+                    1 {activeTrip.currency} = {rate} {code}
+                  </span>
+                }
               />
             ))}
-          </Box>
+          </div>
         )}
-      </Box>
+      </div>
 
+      {/* Budget Alerts */}
       {isOverBudget && (
-        <Alert severity="error" sx={{ borderRadius: '18px', fontWeight: 500, wordBreak: 'break-word' }}>
+        <Alert severity="error" sx={{ borderRadius: '20px', fontWeight: 500, wordBreak: 'break-word' }}>
           <strong>Over budget!</strong> You have exceeded your{' '}
           {formatCurrency(budget, activeTrip.currency)} budget by{' '}
           {formatCurrency(Math.abs(remaining), activeTrip.currency)} (
@@ -454,7 +410,7 @@ export const BudgetPage: React.FC = () => {
       )}
 
       {isNearBudget && (
-        <Alert severity="warning" sx={{ borderRadius: '18px', fontWeight: 500, wordBreak: 'break-word' }}>
+        <Alert severity="warning" sx={{ borderRadius: '20px', fontWeight: 500, wordBreak: 'break-word' }}>
           <strong>Heads up — {Math.round(ratio * 100)}% of budget used.</strong> Only{' '}
           {formatCurrency(remaining, activeTrip.currency)} remaining.
         </Alert>
@@ -463,274 +419,280 @@ export const BudgetPage: React.FC = () => {
       {unconfiguredCurrencies.length > 0 && (
         <Alert
           severity="info"
-          sx={{ borderRadius: '18px', wordBreak: 'break-word' }}
+          sx={{ borderRadius: '20px', wordBreak: 'break-word' }}
           action={
-            <Button
-              color="inherit"
-              size="small"
+            <GlassButton
+              variant="tinted"
+              size="sm"
               onClick={() => setRatesDialogOpen(true)}
-              sx={{ whiteSpace: 'nowrap' }}
             >
               Set Rate
-            </Button>
+            </GlassButton>
           }
         >
           Missing exchange rate for {unconfiguredCurrencies.join(', ')} (currently counted 1:1).
         </Alert>
       )}
 
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 5fr) minmax(0, 7fr)' },
-          gap: 2,
-          alignItems: 'start',
-          width: '100%',
-          minWidth: 0,
-        }}
-      >
-        <Stack spacing={2} sx={{ minWidth: 0 }}>
-          {/* Total Spent Fluid Glass Card */}
-          <Card sx={{ minWidth: 0, overflow: 'hidden', borderRadius: '26px' }}>
-            <CardContent sx={{ p: { xs: 2.25, sm: 2.5 }, '&:last-child': { pb: { xs: 2.25, sm: 2.5 } } }}>
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'baseline',
-                  flexWrap: 'wrap',
-                  gap: 0.75,
-                  mb: 0.65,
-                }}
-              >
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  fontWeight={700}
-                  sx={{ letterSpacing: '0.07em', fontSize: '0.7rem' }}
-                >
-                  TOTAL SPENT
-                </Typography>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  fontWeight={600}
-                  sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.78rem' }}
-                >
-                  Budget {formatCurrency(budget, activeTrip.currency)}
-                </Typography>
-              </Box>
-
-              <Box
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 1.5,
-                  mb: 1.75,
-                }}
-              >
-                <Typography
-                  variant="h4"
-                  fontWeight={800}
-                  sx={{
-                    fontSize: { xs: '1.78rem', sm: '2.125rem' },
-                    lineHeight: 1.1,
-                    letterSpacing: '-0.03em',
-                    fontVariantNumeric: 'tabular-nums',
-                    wordBreak: 'break-word',
-                  }}
-                >
+      {/* Row 1: Total Card (+ Desktop FX Card; Tablet hides FX Card) */}
+      <div className="grid grid-cols-1 min-[1101px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-4 items-stretch min-w-0">
+        {/* Total Spent Liquid Glass Card */}
+        <GlassCard padding="lg" className="min-w-0 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <span className="tm-label text-[var(--tm-text-secondary)] block mb-1.5">
+                Total Spent
+              </span>
+              <div className="flex items-baseline gap-2.5 flex-wrap">
+                <span className="tm-numeral-hero text-[var(--tm-text)]">
                   {formatCurrency(totalSpent, activeTrip.currency)}
-                </Typography>
+                </span>
                 {budget > 0 && (
-                  <Typography
-                    variant="body2"
-                    fontWeight={700}
-                    color={
-                      isOverBudget
-                        ? 'error.main'
-                        : isNearBudget
-                          ? 'warning.main'
-                          : 'primary.main'
-                    }
-                    sx={{
-                      textAlign: 'right',
-                      lineHeight: 1.2,
-                      fontVariantNumeric: 'tabular-nums',
-                      flexShrink: 0,
-                      maxWidth: 112,
-                    }}
-                  >
+                  <span className="text-[14px] font-semibold text-[var(--tm-text-secondary)] tabular-nums">
+                    of budget {formatCurrency(budget, activeTrip.currency)}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {budget > 0 && (
+              <GlassChip
+                tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
+                label={
+                  <span className="tabular-nums">
                     {remaining >= 0
                       ? `${formatCurrency(remaining, activeTrip.currency)} left`
                       : `${formatCurrency(Math.abs(remaining), activeTrip.currency)} over`}
-                  </Typography>
-                )}
-              </Box>
-
-              <LinearProgress
-                variant="determinate"
-                value={progressPercent}
-                color={isOverBudget ? 'error' : isNearBudget ? 'warning' : 'primary'}
-                sx={{
-                  height: 9,
-                  borderRadius: 999,
-                  bgcolor: alpha(theme.palette.primary.main, isLight ? 0.14 : 0.16),
-                  '& .MuiLinearProgress-bar': {
-                    borderRadius: 999,
-                  },
-                }}
+                  </span>
+                }
               />
+            )}
+          </div>
 
-              {budget > 0 && (
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1.1 }}>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.78rem' }}
-                  >
-                    {Math.round(ratio * 100)}% used
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontVariantNumeric: 'tabular-nums', fontSize: '0.78rem' }}
-                  >
-                    {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
-                  </Typography>
-                </Box>
-              )}
-            </CardContent>
-          </Card>
+          <div>
+            <GlassProgressBar
+              value={progressPercent}
+              tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
+              height="md"
+            />
+            <div className="flex items-center justify-between mt-2.5 text-[12px] font-semibold text-[var(--tm-text-secondary)] tabular-nums">
+              <span>
+                {budget > 0 ? `${Math.round(ratio * 100)}% used` : 'No budget cap set'}
+              </span>
+              <span>
+                {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
+              </span>
+            </div>
+          </div>
+        </GlassCard>
 
-          <BudgetCharts
-            currency={activeTrip.currency}
-            totalSpent={totalSpent}
-            categoryData={categoryData}
-            dailyData={dailyData}
-          />
-        </Stack>
-
-        <Stack spacing={1.25} sx={{ minWidth: 0 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 1,
-              px: 0.5,
-            }}
-          >
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              fontWeight={700}
-              sx={{ letterSpacing: '0.07em', fontSize: '0.72rem' }}
+        {/* Desktop-only FX Card in Row 1 (Hidden on Tablet 700-1100px & Phone) */}
+        <GlassCard
+          padding="lg"
+          className="hidden min-[1101px]:flex flex-col justify-between gap-4 min-w-0"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <span className="tm-label text-[var(--tm-text-secondary)] block mb-1">
+                FX Rates
+              </span>
+              <h3
+                className="text-[18px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)] truncate"
+                style={{ fontFamily: 'var(--tm-font-heading)' }}
+              >
+                Base currency: {activeTrip.currency}
+              </h3>
+            </div>
+            <GlassButton
+              variant="tinted"
+              size="sm"
+              startIcon={<RefreshCw size={14} strokeWidth={2} />}
+              onClick={() => setRatesDialogOpen(true)}
             >
-              RECENT EXPENSES ({filteredExpenses.length})
-            </Typography>
+              Manage
+            </GlassButton>
+          </div>
 
-            <Button
-              size="small"
-              startIcon={<FilterListRoundedIcon sx={{ fontSize: 16 }} />}
-              onClick={(e) => setFilterAnchorEl(e.currentTarget)}
-              sx={{
-                minHeight: 34,
-                px: 1.5,
-                py: 0.4,
-                borderRadius: 999,
-                fontSize: '0.76rem',
-                fontWeight: 600,
-                textTransform: 'none',
-                color: selectedCategory === 'all' ? 'text.primary' : 'primary.main',
-                background:
-                  selectedCategory === 'all'
-                    ? theme.glass.controlBg
-                    : theme.glass.pillActiveBg,
-                backdropFilter: theme.glass.menuBackdrop,
-                WebkitBackdropFilter: theme.glass.menuBackdrop,
-                border:
-                  selectedCategory === 'all'
-                    ? theme.glass.border
-                    : `1px solid ${alpha(theme.palette.primary.main, 0.35)}`,
-                boxShadow:
-                  selectedCategory === 'all'
-                    ? theme.glass.subtleShadow
-                    : theme.glass.pillActiveShadow,
-                '&:hover': {
-                  background:
-                    selectedCategory === 'all'
-                      ? isLight
-                        ? 'rgba(255, 255, 255, 0.92)'
-                        : 'rgba(38, 48, 62, 0.8)'
-                      : theme.glass.pillActiveBg,
-                },
-              }}
+          {configuredRateEntries.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              {configuredRateEntries.slice(0, 4).map(([code, rate]) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setRatesDialogOpen(true)}
+                  className="tm-glass-surface rounded-[20px] px-3.5 py-2.5 text-left hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+                >
+                  <div className="tm-label text-[var(--tm-text-secondary)]">{code}</div>
+                  <div className="tm-numeral text-[18px] font-semibold text-[var(--tm-text)] mt-0.5 truncate">
+                    {rate}
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="tm-glass-surface rounded-[22px] p-4 flex items-center justify-between gap-3">
+              <p className="text-[13px] font-medium text-[var(--tm-text-secondary)] leading-snug">
+                Add manual exchange rates to convert foreign spend automatically.
+              </p>
+              <GlassButton
+                variant="glass"
+                size="sm"
+                onClick={() => setRatesDialogOpen(true)}
+                className="shrink-0"
+              >
+                Set Rates
+              </GlassButton>
+            </div>
+          )}
+        </GlassCard>
+      </div>
+
+      {/* Row 2: Donut + Daily Spending Bars */}
+      <BudgetCharts
+        currency={activeTrip.currency}
+        totalSpent={totalSpent}
+        categoryData={categoryData}
+        dailyData={dailyData}
+      />
+
+      {/* Row 3: Expenses List (Phone) / Table (Tablet 3 rows & Desktop) */}
+      <section className="flex flex-col gap-3 min-w-0">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <span className="tm-label text-[var(--tm-text-secondary)]">
+            Recent Expenses ({filteredExpenses.length})
+          </span>
+
+          <div ref={filterMenuRef} className="relative">
+            <GlassButton
+              variant={selectedCategory === 'all' ? 'glass' : 'tinted'}
+              size="sm"
+              startIcon={<Filter size={15} strokeWidth={2} />}
+              onClick={() => setFilterMenuOpen((prev) => !prev)}
             >
               {selectedCategory === 'all'
                 ? 'Filter'
                 : getExpenseCategoryMeta(selectedCategory).label}
-            </Button>
-          </Box>
+            </GlassButton>
 
-          {expensesLoading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-              <CircularProgress size={28} />
-            </Box>
-          ) : expenses.length === 0 ? (
-            <Card
-              sx={{
-                borderStyle: 'dashed',
-                borderWidth: 1.5,
-                borderColor: alpha(theme.palette.primary.main, 0.28),
+            <GlassMenuPortal
+              open={filterMenuOpen}
+              anchorRef={filterMenuRef}
+              onClose={() => setFilterMenuOpen(false)}
+              align="right"
+              width={186}
+              maxHeight={260}
+              ariaLabel="Filter expenses by category"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setSelectedCategory('all');
+                  setFilterMenuOpen(false);
+                }}
+                className={[
+                  'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold transition-colors cursor-pointer',
+                  selectedCategory === 'all'
+                    ? 'bg-[var(--tm-accent-tint)] text-[var(--tm-accent)]'
+                    : 'text-[var(--tm-text)] hover:bg-[var(--tm-accent-tint)]',
+                ].join(' ')}
+              >
+                <span>All Categories</span>
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--tm-text-secondary)] tabular-nums">
+                  {expenses.length}
+                  {selectedCategory === 'all' && <Check size={13} strokeWidth={2.5} className="text-[var(--tm-accent)]" />}
+                </span>
+              </button>
+
+              {EXPENSE_CATEGORIES.map((cat) => {
+                const count = categoryCounts[cat.value] ?? 0;
+                const isSelected = selectedCategory === cat.value;
+                return (
+                  <button
+                    key={cat.value}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setSelectedCategory(cat.value);
+                      setFilterMenuOpen(false);
+                    }}
+                    className={[
+                      'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold transition-colors cursor-pointer',
+                      isSelected
+                        ? 'bg-[var(--tm-accent-tint)] text-[var(--tm-accent)]'
+                        : 'text-[var(--tm-text)] hover:bg-[var(--tm-accent-tint)]',
+                    ].join(' ')}
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <span style={{ color: cat.color }} className="shrink-0">
+                        {getExpenseCategoryLucideIcon(cat.value, 14)}
+                      </span>
+                      <span className="truncate">{cat.label}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--tm-text-secondary)] tabular-nums shrink-0">
+                      {count}
+                      {isSelected && <Check size={13} strokeWidth={2.5} className="text-[var(--tm-accent)]" />}
+                    </span>
+                  </button>
+                );
+              })}
+            </GlassMenuPortal>
+          </div>
+        </div>
+
+        {expensesLoading ? (
+          <div className="flex justify-center py-8">
+            <CircularProgress size={28} />
+          </div>
+        ) : expenses.length === 0 ? (
+          <GlassCard
+            padding="lg"
+            className="border-dashed border-[var(--tm-accent-tint-border)] text-center flex flex-col items-center gap-3 py-8"
+          >
+            <h3
+              className="text-[17px] font-extrabold text-[var(--tm-text)]"
+              style={{ fontFamily: 'var(--tm-font-heading)' }}
+            >
+              No expenses recorded yet
+            </h3>
+            <p className="text-[13px] text-[var(--tm-text-secondary)] max-w-[300px]">
+              Tap the + button to log meals, flights, transit, or shopping in any currency.
+            </p>
+            <GlassButton
+              variant="tinted"
+              startIcon={<Plus size={16} strokeWidth={2} />}
+              onClick={() => {
+                setEditingExpense(null);
+                setExpenseSheetOpen(true);
               }}
             >
-              <CardContent sx={{ p: 3.5, textAlign: 'center' }}>
-                <Typography variant="subtitle1" fontWeight={700} gutterBottom>
-                  No expenses recorded yet
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  Tap the + button to log meals, flights, transit, or shopping in any currency.
-                </Typography>
-                <Button
-                  variant="outlined"
-                  startIcon={<AddIcon />}
-                  onClick={() => {
-                    setEditingExpense(null);
-                    setExpenseSheetOpen(true);
-                  }}
-                >
-                  Add First Expense
-                </Button>
-              </CardContent>
-            </Card>
-          ) : filteredExpenses.length === 0 ? (
-            <Card
-              sx={{
-                borderStyle: 'dashed',
-                borderWidth: 1.5,
-                borderColor: alpha(theme.palette.primary.main, 0.28),
-              }}
+              Add First Expense
+            </GlassButton>
+          </GlassCard>
+        ) : filteredExpenses.length === 0 ? (
+          <GlassCard
+            padding="lg"
+            className="border-dashed border-[var(--tm-accent-tint-border)] text-center flex flex-col items-center gap-2.5 py-7"
+          >
+            <h3 className="text-[16px] font-bold text-[var(--tm-text)]">
+              No {getExpenseCategoryMeta(selectedCategory as ExpenseCategory).label} expenses
+            </h3>
+            <p className="text-[13px] text-[var(--tm-text-secondary)]">
+              Try selecting another category or view all trip expenses.
+            </p>
+            <GlassButton
+              variant="glass"
+              size="sm"
+              onClick={() => setSelectedCategory('all')}
+              className="mt-1"
             >
-              <CardContent sx={{ p: 2.75, textAlign: 'center' }}>
-                <Typography variant="subtitle2" fontWeight={700} gutterBottom>
-                  No {getExpenseCategoryMeta(selectedCategory as ExpenseCategory).label} expenses
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                  Try selecting another category or view all trip expenses.
-                </Typography>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={() => setSelectedCategory('all')}
-                >
-                  Show All Expenses
-                </Button>
-              </CardContent>
-            </Card>
-          ) : (
-            <Stack spacing={0.85} sx={{ minWidth: 0 }}>
+              Show All Expenses
+            </GlassButton>
+          </GlassCard>
+        ) : (
+          <>
+            {/* Phone (< 700px): Card List */}
+            <div className="flex flex-col gap-2.5 min-[700px]:hidden">
               {filteredExpenses.map((expense) => {
                 const meta = getExpenseCategoryMeta(expense.category);
                 const isForeign = expense.currency !== activeTrip.currency;
@@ -741,310 +703,225 @@ export const BudgetPage: React.FC = () => {
                 );
 
                 return (
-                  <Card
+                  <GlassCard
                     key={expense.id}
+                    padding="sm"
+                    interactive
                     onClick={() => handleOpenEditExpense(expense)}
-                    sx={{
-                      minWidth: 0,
-                      overflow: 'hidden',
-                      borderRadius: '18px',
-                      cursor: 'pointer',
-                      '&:hover': {
-                        transform: 'translateY(-1px)',
-                        borderColor: alpha(theme.palette.primary.main, 0.34),
-                      },
-                      '&:active': { transform: 'scale(0.99)' },
-                    }}
+                    className="flex items-center gap-3"
                   >
-                    <CardContent
-                      sx={{
-                        px: { xs: 1.35, sm: 1.65 },
-                        py: { xs: 0.95, sm: 1.1 },
-                        '&:last-child': { pb: { xs: 0.95, sm: 1.1 } },
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: { xs: 1, sm: 1.25 },
+                    <span
+                      className="w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 border"
+                      style={{
+                        backgroundColor: `${meta.color}20`,
+                        borderColor: `${meta.color}40`,
+                        color: meta.color,
                       }}
                     >
-                      <Box
-                        sx={{
-                          width: 34,
-                          height: 34,
-                          borderRadius: '11px',
-                          bgcolor: alpha(meta.color, isLight ? 0.14 : 0.22),
-                          border: `1px solid ${alpha(meta.color, 0.24)}`,
-                          color: meta.color,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0,
-                          '& svg': { fontSize: 18 },
-                        }}
-                      >
-                        {meta.icon}
-                      </Box>
+                      {getExpenseCategoryLucideIcon(expense.category, 17)}
+                    </span>
 
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
-                          variant="body2"
-                          fontWeight={700}
-                          noWrap
-                          sx={{ lineHeight: 1.25 }}
-                        >
-                          {expense.note || meta.label}
-                        </Typography>
-                        <Stack
-                          direction="row"
-                          spacing={0.65}
-                          alignItems="center"
-                          sx={{ mt: 0.2, minWidth: 0 }}
-                        >
-                          <Chip
-                            size="small"
-                            label={meta.label}
-                            sx={{
-                              height: 18,
-                              fontSize: '0.64rem',
-                              fontWeight: 600,
-                              flexShrink: 0,
-                              '& .MuiChip-label': { px: 0.85 },
-                              bgcolor: alpha(meta.color, isLight ? 0.12 : 0.2),
-                              color: meta.color,
-                            }}
-                          />
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                            noWrap
-                            sx={{
-                              fontSize: '0.72rem',
-                              lineHeight: 1.2,
-                              fontVariantNumeric: 'tabular-nums',
-                            }}
-                          >
-                            {expense.date}
-                          </Typography>
-                        </Stack>
-                      </Box>
-
-                      <Box
-                        sx={{
-                          textAlign: 'right',
-                          flexShrink: 0,
-                          maxWidth: { xs: '34%', sm: 'none' },
-                        }}
-                      >
-                        <Typography
-                          variant="body2"
-                          fontWeight={700}
-                          noWrap
-                          sx={{
-                            fontSize: '0.86rem',
-                            lineHeight: 1.25,
-                            fontVariantNumeric: 'tabular-nums',
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[14px] font-bold text-[var(--tm-text)] truncate">
+                        {expense.note || meta.label}
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5 min-w-0">
+                        <span
+                          className="text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: `${meta.color}1C`,
+                            color: meta.color,
                           }}
                         >
-                          {formatCurrency(expense.amount, expense.currency)}
-                        </Typography>
-                        {isForeign && (
-                          <Typography
-                            variant="caption"
-                            color="text.secondary"
-                            display="block"
-                            noWrap
-                            sx={{
-                              fontSize: '0.68rem',
-                              lineHeight: 1.2,
-                              fontVariantNumeric: 'tabular-nums',
-                            }}
-                          >
-                            ≈ {formatCurrency(converted, activeTrip.currency)}
-                          </Typography>
-                        )}
-                      </Box>
+                          {meta.label}
+                        </span>
+                        <span className="text-[11px] font-medium text-[var(--tm-text-secondary)] tabular-nums truncate">
+                          {expense.date}
+                        </span>
+                      </div>
+                    </div>
 
-                      <IconButton
-                        size="small"
-                        aria-label="Expense options"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setActionAnchorEl(e.currentTarget);
-                          setActionExpense(expense);
-                        }}
-                        sx={{
-                          color: 'text.secondary',
-                          flexShrink: 0,
-                          p: 0.5,
-                          mr: -0.5,
-                        }}
-                      >
-                        <MoreVertIcon fontSize="small" />
-                      </IconButton>
-                    </CardContent>
-                  </Card>
+                    <div className="text-right shrink-0">
+                      <div className="text-[14px] font-bold text-[var(--tm-text)] tabular-nums">
+                        {formatCurrency(expense.amount, expense.currency)}
+                      </div>
+                      {isForeign && (
+                        <div className="text-[11px] font-medium text-[var(--tm-text-secondary)] tabular-nums">
+                          ≈ {formatCurrency(converted, activeTrip.currency)}
+                        </div>
+                      )}
+                    </div>
+
+                    <GlassIconButton
+                      variant="ghost"
+                      aria-label={`Delete ${expense.note || meta.label}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleDeleteExpense(expense);
+                      }}
+                      className="shrink-0 text-[var(--tm-text-secondary)] hover:text-rose-500"
+                    >
+                      <Trash2 size={16} strokeWidth={2} />
+                    </GlassIconButton>
+                  </GlassCard>
                 );
               })}
-            </Stack>
-          )}
-        </Stack>
-      </Box>
+            </div>
 
-      {/* Minimal circular glass-styled Add New Expense FAB */}
-      <Tooltip title="Add Expense" placement="left">
-        <Fab
-          aria-label="Add Expense"
-          onClick={() => {
-            setEditingExpense(null);
-            setExpenseSheetOpen(true);
-          }}
-          sx={{
-            position: 'fixed',
-            bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
-            right: { xs: 20, md: 32 },
-            zIndex: theme.zIndex.speedDial,
-            width: 56,
-            height: 56,
-            minHeight: 56,
-            borderRadius: '50%',
-            transition: 'transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease',
-            '&:hover': { transform: 'scale(1.06)' },
-            '&:active': { transform: 'scale(0.94)' },
-          }}
-        >
-          <AddIcon sx={{ fontSize: 26 }} />
-        </Fab>
-      </Tooltip>
+            {/* Tablet & Desktop (>= 700px): Structured Glass Expenses Table */}
+            <GlassCard padding="none" className="hidden min-[700px]:block overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-[var(--tm-glass-border)]">
+                      <th className="tm-label text-[var(--tm-text-secondary)] px-5 py-3.5">
+                        Expense
+                      </th>
+                      <th className="tm-label text-[var(--tm-text-secondary)] px-3 py-3.5">
+                        Category
+                      </th>
+                      <th className="tm-label text-[var(--tm-text-secondary)] px-3 py-3.5">
+                        Date
+                      </th>
+                      <th className="tm-label text-[var(--tm-text-secondary)] px-3 py-3.5 text-right">
+                        Original
+                      </th>
+                      <th className="tm-label text-[var(--tm-text-secondary)] px-3 py-3.5 text-right">
+                        Converted
+                      </th>
+                      <th className="tm-label text-[var(--tm-text-secondary)] px-5 py-3.5 text-right">
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--tm-glass-border)]/50">
+                    {visibleTableExpenses.map((expense) => {
+                      const meta = getExpenseCategoryMeta(expense.category);
+                      const isForeign = expense.currency !== activeTrip.currency;
+                      const converted = convertToTripCurrency(
+                        expense.amount,
+                        expense.currency,
+                        activeTrip
+                      );
 
-      {/* Category Filter Menu */}
-      <Menu
-        anchorEl={filterAnchorEl}
-        open={Boolean(filterAnchorEl)}
-        onClose={() => setFilterAnchorEl(null)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{
-          paper: {
-            sx: { minWidth: 196, mt: 0.5 },
-          },
-        }}
-      >
-        <MenuItem
-          selected={selectedCategory === 'all'}
-          onClick={() => {
-            setSelectedCategory('all');
-            setFilterAnchorEl(null);
-          }}
-        >
-          <ListItemText
-            primary="All Categories"
-            primaryTypographyProps={{ fontWeight: 600 }}
-          />
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ ml: 1.25, fontVariantNumeric: 'tabular-nums', fontWeight: 600, fontSize: '0.72rem' }}
-          >
-            {expenses.length}
-          </Typography>
-          {selectedCategory === 'all' && (
-            <CheckIcon sx={{ fontSize: 15, ml: 0.75 }} color="primary" />
-          )}
-        </MenuItem>
+                      return (
+                        <tr
+                          key={expense.id}
+                          onClick={() => handleOpenEditExpense(expense)}
+                          className="hover:bg-[var(--tm-accent-tint)]/45 transition-colors cursor-pointer"
+                        >
+                          <td className="px-5 py-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span
+                                className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0 border"
+                                style={{
+                                  backgroundColor: `${meta.color}20`,
+                                  borderColor: `${meta.color}40`,
+                                  color: meta.color,
+                                }}
+                              >
+                                {getExpenseCategoryLucideIcon(expense.category, 16)}
+                              </span>
+                              <span className="text-[14px] font-bold text-[var(--tm-text)] truncate max-w-[240px]">
+                                {expense.note || meta.label}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            <span
+                              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12px] font-semibold"
+                              style={{
+                                backgroundColor: `${meta.color}1C`,
+                                color: meta.color,
+                              }}
+                            >
+                              {getExpenseCategoryLucideIcon(expense.category, 13)}
+                              <span>{meta.label}</span>
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-[13px] font-medium text-[var(--tm-text-secondary)] tabular-nums whitespace-nowrap">
+                            {expense.date}
+                          </td>
+                          <td className="px-3 py-3 text-[14px] font-bold text-[var(--tm-text)] tabular-nums text-right whitespace-nowrap">
+                            {formatCurrency(expense.amount, expense.currency)}
+                          </td>
+                          <td className="px-3 py-3 text-[13px] font-semibold text-[var(--tm-text-secondary)] tabular-nums text-right whitespace-nowrap">
+                            {isForeign
+                              ? formatCurrency(converted, activeTrip.currency)
+                              : formatCurrency(expense.amount, activeTrip.currency)}
+                          </td>
+                          <td className="px-5 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <GlassIconButton
+                                variant="ghost"
+                                aria-label="Edit expense"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenEditExpense(expense);
+                                }}
+                              >
+                                <Pencil size={16} strokeWidth={2} />
+                              </GlassIconButton>
+                              <GlassIconButton
+                                variant="ghost"
+                                aria-label="Delete expense"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleDeleteExpense(expense);
+                                }}
+                                className="hover:text-rose-500"
+                              >
+                                <Trash2 size={16} strokeWidth={2} />
+                              </GlassIconButton>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
-        {EXPENSE_CATEGORIES.map((cat) => {
-          const count = categoryCounts[cat.value] ?? 0;
-          const isSelected = selectedCategory === cat.value;
-          return (
-            <MenuItem
-              key={cat.value}
-              selected={isSelected}
-              onClick={() => {
-                setSelectedCategory(cat.value);
-                setFilterAnchorEl(null);
-              }}
-            >
-              <ListItemIcon sx={{ color: cat.color }}>
-                {cat.icon}
-              </ListItemIcon>
-              <ListItemText
-                primary={cat.label}
-                primaryTypographyProps={{ fontWeight: 600 }}
-              />
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ ml: 1.25, fontVariantNumeric: 'tabular-nums', fontWeight: 600, fontSize: '0.72rem' }}
-              >
-                {count}
-              </Typography>
-              {isSelected && (
-                <CheckIcon sx={{ fontSize: 15, ml: 0.75 }} color="primary" />
+              {isTabletRange && filteredExpenses.length > 3 && (
+                <div className="px-5 py-3 border-t border-[var(--tm-glass-border)] flex items-center justify-between">
+                  <span className="text-[12px] font-medium text-[var(--tm-text-secondary)] tabular-nums">
+                    Showing {visibleTableExpenses.length} of {filteredExpenses.length} expenses
+                  </span>
+                  <GlassButton
+                    variant="glass"
+                    size="sm"
+                    onClick={() => setShowAllTabletRows((prev) => !prev)}
+                  >
+                    {showAllTabletRows
+                      ? 'Show 3 rows'
+                      : `Show all ${filteredExpenses.length}`}
+                  </GlassButton>
+                </div>
               )}
-            </MenuItem>
-          );
-        })}
-      </Menu>
+            </GlassCard>
+          </>
+        )}
+      </section>
 
-      {/* Expense Card 3-Dots Action Menu */}
-      <Menu
-        anchorEl={actionAnchorEl}
-        open={Boolean(actionAnchorEl)}
-        onClose={() => {
-          setActionAnchorEl(null);
-          setActionExpense(null);
+      {/* Add New Expense FAB */}
+      <GlassFab
+        aria-label="Add Expense"
+        icon={<Plus size={24} strokeWidth={2.2} />}
+        onClick={() => {
+          setEditingExpense(null);
+          setExpenseSheetOpen(true);
         }}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{
-          paper: {
-            sx: { minWidth: 138, mt: 0.5 },
-          },
-        }}
-      >
-        <MenuItem
-          onClick={() => {
-            const target = actionExpense;
-            setActionAnchorEl(null);
-            setActionExpense(null);
-            if (target) {
-              handleOpenEditExpense(target);
-            }
-          }}
-        >
-          <ListItemIcon>
-            <EditIcon />
-          </ListItemIcon>
-          <ListItemText
-            primary="Edit"
-            primaryTypographyProps={{ fontWeight: 600 }}
-          />
-        </MenuItem>
-        <MenuItem
-          onClick={async () => {
-            const target = actionExpense;
-            setActionAnchorEl(null);
-            setActionExpense(null);
-            if (target) {
-              await handleDeleteExpense(target);
-            }
-          }}
-          sx={{ color: 'error.main' }}
-        >
-          <ListItemIcon sx={{ color: 'error.main' }}>
-            <DeleteOutlineIcon />
-          </ListItemIcon>
-          <ListItemText
-            primary="Delete"
-            primaryTypographyProps={{ fontWeight: 600 }}
-          />
-        </MenuItem>
-      </Menu>
+        className="fixed right-5 bottom-[calc(108px+env(safe-area-inset-bottom))] min-[700px]:bottom-7 min-[700px]:right-8 z-30"
+      />
 
       <QuickExpenseSheet
         open={expenseSheetOpen}
         trip={activeTrip}
         initialExpense={editingExpense}
-        onClose={() => setExpenseSheetOpen(false)}
+        onClose={() => {
+          setExpenseSheetOpen(false);
+          setEditingExpense(null);
+        }}
         onSave={handleSaveExpense}
       />
 
@@ -1090,6 +967,6 @@ export const BudgetPage: React.FC = () => {
         message={toastMessage ?? ''}
         sx={{ bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 } }}
       />
-    </Box>
+    </div>
   );
 };

@@ -1,0 +1,407 @@
+import type { ChecklistItem, Expense, Place, Trip } from '../../db';
+import type {
+  ReminderPreferences,
+  ReminderRuntimeState,
+  ReminderType,
+} from '../../db/settingsStorage';
+import { convertToTripCurrency } from '../expenses/expenseCategories';
+import { formatCurrency } from '../trips/tripCovers';
+
+export interface CheckInReminderPayload {
+  type: 'checkin';
+  dedupKey: string;
+  trip: Trip;
+  place?: Place;
+  hotelName: string;
+  day: number;
+  time24: string;
+  time12: string;
+  title: string;
+  address?: string;
+}
+
+export interface PackingReminderPayload {
+  type: 'packing';
+  dedupKey: string;
+  trip: Trip;
+  unpackedCount: number;
+  totalCount: number;
+  sampleItems: string[];
+  daysUntilDeparture: number;
+  title: string;
+}
+
+export interface BudgetReminderPayload {
+  type: 'budget';
+  dedupKey: string;
+  trip: Trip;
+  spent: number;
+  budget: number;
+  pctUsed: number;
+  perDayAmountFormatted: string;
+  remainingDays: number;
+  isOverBudget: boolean;
+  title: string;
+}
+
+export interface BackupReminderPayload {
+  type: 'backup';
+  dedupKey: string;
+  tripCount: number;
+  lastBackupAt: number | null;
+  lastBackupText: string;
+  title: string;
+}
+
+export type ActiveReminder =
+  | CheckInReminderPayload
+  | PackingReminderPayload
+  | BudgetReminderPayload
+  | BackupReminderPayload;
+
+export function getLocalISODate(offsetDays = 0): string {
+  const now = new Date();
+  now.setDate(now.getDate() + offsetDays);
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function formatTime12h(time24?: string): string {
+  if (!time24 || !/^\d{1,2}:\d{2}/.test(time24)) return '3:00 PM';
+  const [hStr, mStr] = time24.split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return '3:00 PM';
+  const period = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+export function formatLastBackupLabel(lastBackupAt: number | null): string {
+  if (!lastBackupAt) return 'No JSON backup created yet';
+  const diffMs = Math.max(0, Date.now() - lastBackupAt);
+  const diffDays = Math.floor(diffMs / 86_400_000);
+  if (diffDays === 0) return 'Last backup today';
+  if (diffDays === 1) return 'Last backup yesterday';
+  return `Last backup ${diffDays} days ago`;
+}
+
+function isSuppressed(
+  dedupKey: string,
+  state: ReminderRuntimeState,
+  now = Date.now()
+): boolean {
+  if (state.dismissedKeys[dedupKey]) return true;
+  const snoozedUntil = state.snoozedUntil[dedupKey];
+  if (snoozedUntil && snoozedUntil > now) return true;
+  return false;
+}
+
+function computeBudgetReminderForTrip(
+  trip: Trip,
+  tripExpenses: Expense[],
+  todayISO: string
+): BudgetReminderPayload {
+  const spent = tripExpenses.reduce(
+    (sum, exp) => sum + convertToTripCurrency(exp.amount, exp.currency, trip),
+    0
+  );
+  const budget = Math.max(1, Number(trip.budget) || 0);
+  const pctUsed = Math.round((spent / budget) * 100);
+  const isOverBudget = spent > budget;
+
+  const end = new Date(`${trip.endDate || todayISO}T00:00:00`);
+  const today = new Date(`${todayISO}T00:00:00`);
+  const remainingDays = Math.max(
+    1,
+    Math.ceil((end.getTime() - today.getTime()) / 86_400_000) + 1
+  );
+
+  const remainingAmount = Math.max(0, budget - spent);
+  const perDayRaw = isOverBudget
+    ? Math.max(0, (spent - budget) / remainingDays)
+    : remainingAmount / remainingDays;
+  const perDayAmountFormatted = formatCurrency(perDayRaw, trip.currency);
+
+  const pctBucket = pctUsed >= 100 ? '100' : '80';
+
+  return {
+    type: 'budget',
+    dedupKey: `budget:${trip.id ?? 'sample'}:${pctBucket}`,
+    trip,
+    spent,
+    budget,
+    pctUsed,
+    perDayAmountFormatted,
+    remainingDays,
+    isOverBudget,
+    title: '80% of budget used',
+  };
+}
+
+export function evaluateActiveReminders(params: {
+  trips: Trip[];
+  places: Place[];
+  expenses: Expense[];
+  checklistItems: ChecklistItem[];
+  prefs: ReminderPreferences;
+  state: ReminderRuntimeState;
+  now?: number;
+}): ActiveReminder[] {
+  const {
+    trips,
+    places,
+    expenses,
+    checklistItems,
+    prefs,
+    state,
+    now = Date.now(),
+  } = params;
+
+  if (!prefs.masterEnabled || trips.length === 0) {
+    return [];
+  }
+
+  const todayISO = getLocalISODate(0);
+  const tomorrowISO = getLocalISODate(1);
+  const tripById = new Map<number, Trip>();
+  trips.forEach((t) => {
+    if (t.id !== undefined) tripById.set(t.id, t);
+  });
+
+  const results: ActiveReminder[] = [];
+
+  // RMD-02: Check-in today
+  if (prefs.checkin) {
+    const checkInPlace = places.find((p) => {
+      if (p.category !== 'lodging') return false;
+      const trip = tripById.get(p.tripId);
+      if (!trip) return false;
+      const checkInDate = p.lodgingDetails?.checkInDate;
+      return checkInDate === todayISO && p.status !== 'cancelled';
+    });
+
+    if (checkInPlace) {
+      const trip = tripById.get(checkInPlace.tripId);
+      if (trip) {
+        const time24 = checkInPlace.lodgingDetails?.checkInTime || checkInPlace.time || '15:00';
+        const time12 = formatTime12h(time24);
+        const dedupKey = `checkin:${checkInPlace.id ?? checkInPlace.name}:${todayISO}`;
+        if (!isSuppressed(dedupKey, state, now)) {
+          results.push({
+            type: 'checkin',
+            dedupKey,
+            trip,
+            place: checkInPlace,
+            hotelName: checkInPlace.lodgingDetails?.hotelName || checkInPlace.name,
+            day: checkInPlace.day || 1,
+            time24,
+            time12,
+            title: `Check-in today at ${time12}`,
+            address: checkInPlace.notes,
+          });
+        }
+      }
+    }
+  }
+
+  // RMD-03: Pack tonight (trip starts today or tomorrow & has unpacked items)
+  if (prefs.packing) {
+    const soonTrip = trips.find(
+      (t) =>
+        t.id !== undefined &&
+        (t.startDate === todayISO || t.startDate === tomorrowISO)
+    );
+    if (soonTrip && soonTrip.id !== undefined) {
+      const items = checklistItems.filter((item) => item.tripId === soonTrip.id);
+      const unpacked = items.filter((item) => !item.completed);
+      if (unpacked.length > 0) {
+        const dedupKey = `packing:${soonTrip.id}:${todayISO}`;
+        if (!isSuppressed(dedupKey, state, now)) {
+          results.push({
+            type: 'packing',
+            dedupKey,
+            trip: soonTrip,
+            unpackedCount: unpacked.length,
+            totalCount: items.length,
+            sampleItems: unpacked.slice(0, 3).map((i) => i.text),
+            daysUntilDeparture: soonTrip.startDate === todayISO ? 0 : 1,
+            title: 'Pack tonight',
+          });
+        }
+      }
+    }
+  }
+
+  // RMD-04: 80% of budget used
+  if (prefs.budget) {
+    const budgetTrips = trips.filter(
+      (t) => t.id !== undefined && t.budget > 0 && (t.endDate || t.startDate) >= todayISO
+    );
+    for (const trip of budgetTrips) {
+      const tripExpenses = expenses.filter((e) => e.tripId === trip.id);
+      const spent = tripExpenses.reduce(
+        (sum, exp) => sum + convertToTripCurrency(exp.amount, exp.currency, trip),
+        0
+      );
+      if (spent / trip.budget >= 0.8) {
+        const payload = computeBudgetReminderForTrip(trip, tripExpenses, todayISO);
+        if (!isSuppressed(payload.dedupKey, state, now)) {
+          results.push(payload);
+          break;
+        }
+      }
+    }
+  }
+
+  // RMD-05: Back up your trips (when no backup yet or > 7 days old)
+  if (prefs.backup) {
+    const staleThreshold = 7 * 86_400_000;
+    const needsBackup =
+      state.lastBackupAt === null || now - state.lastBackupAt > staleThreshold;
+    if (needsBackup) {
+      const weekBucket = Math.floor(now / (7 * 86_400_000));
+      const dedupKey = `backup:${weekBucket}`;
+      if (!isSuppressed(dedupKey, state, now)) {
+        results.push({
+          type: 'backup',
+          dedupKey,
+          tripCount: trips.length,
+          lastBackupAt: state.lastBackupAt,
+          lastBackupText: formatLastBackupLabel(state.lastBackupAt),
+          title: 'Back up your trips',
+        });
+      }
+    }
+  }
+
+  return results;
+}
+
+export function buildPreviewReminder(
+  type: ReminderType,
+  trips: Trip[],
+  places: Place[],
+  expenses: Expense[],
+  checklistItems: ChecklistItem[],
+  state: ReminderRuntimeState
+): ActiveReminder {
+  const todayISO = getLocalISODate(0);
+  const fallbackTrip: Trip = trips[0] ?? {
+    id: 1,
+    name: 'Kyoto Autumn Escape',
+    destination: 'Kyoto, Japan',
+    startDate: todayISO,
+    endDate: getLocalISODate(5),
+    currency: 'SGD',
+    budget: 2400,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+
+  if (type === 'checkin') {
+    const lodgingPlace = places.find((p) => p.category === 'lodging');
+    const hostTrip =
+      (lodgingPlace && trips.find((t) => t.id === lodgingPlace.tripId)) || fallbackTrip;
+    const time24 = lodgingPlace?.lodgingDetails?.checkInTime || '15:00';
+    const time12 = formatTime12h(time24);
+    return {
+      type: 'checkin',
+      dedupKey: `preview:checkin`,
+      trip: hostTrip,
+      place: lodgingPlace,
+      hotelName:
+        lodgingPlace?.lodgingDetails?.hotelName ||
+        lodgingPlace?.name ||
+        'Hotel Mitsui Kyoto',
+      day: lodgingPlace?.day || 1,
+      time24,
+      time12,
+      title: `Check-in today at ${time12}`,
+      address: lodgingPlace?.notes,
+    };
+  }
+
+  if (type === 'packing') {
+    const tripChecklist = checklistItems.filter((c) => c.tripId === fallbackTrip.id);
+    const unpacked = tripChecklist.filter((c) => !c.completed);
+    return {
+      type: 'packing',
+      dedupKey: `preview:packing`,
+      trip: fallbackTrip,
+      unpackedCount: unpacked.length > 0 ? unpacked.length : 5,
+      totalCount: tripChecklist.length > 0 ? tripChecklist.length : 12,
+      sampleItems:
+        unpacked.length > 0
+          ? unpacked.slice(0, 3).map((i) => i.text)
+          : ['Passport & boarding pass', 'Universal power adapter', 'Rain jacket'],
+      daysUntilDeparture: 1,
+      title: 'Pack tonight',
+    };
+  }
+
+  if (type === 'budget') {
+    const tripExpenses = expenses.filter((e) => e.tripId === fallbackTrip.id);
+    const base = computeBudgetReminderForTrip(fallbackTrip, tripExpenses, todayISO);
+    if (base.pctUsed >= 80) {
+      return { ...base, dedupKey: 'preview:budget' };
+    }
+    const simulatedSpent = Math.round(fallbackTrip.budget * 0.84);
+    const simulatedRemaining = Math.max(0, fallbackTrip.budget - simulatedSpent);
+    return {
+      type: 'budget',
+      dedupKey: 'preview:budget',
+      trip: fallbackTrip,
+      spent: simulatedSpent,
+      budget: fallbackTrip.budget,
+      pctUsed: 84,
+      perDayAmountFormatted: formatCurrency(
+        simulatedRemaining / Math.max(1, base.remainingDays),
+        fallbackTrip.currency
+      ),
+      remainingDays: base.remainingDays,
+      isOverBudget: false,
+      title: '80% of budget used',
+    };
+  }
+
+  return {
+    type: 'backup',
+    dedupKey: 'preview:backup',
+    tripCount: trips.length,
+    lastBackupAt: state.lastBackupAt,
+    lastBackupText: formatLastBackupLabel(state.lastBackupAt),
+    title: 'Back up your trips',
+  };
+}
+
+export async function dispatchLocalNotification(
+  title: string,
+  body: string,
+  tag?: string
+): Promise<boolean> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return false;
+  }
+  if (Notification.permission !== 'granted') {
+    return false;
+  }
+
+  try {
+    new Notification(title, { body, tag });
+    return true;
+  } catch {
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        await reg.showNotification(title, { body, tag });
+        return true;
+      }
+    } catch {
+      // Ignore environments without SW notification support
+    }
+    return false;
+  }
+}

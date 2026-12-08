@@ -10,6 +10,7 @@ import { AppLayout } from './components/AppLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './firebase/AuthContext';
 import { GoogleMapsProvider } from './maps/mapsConfig';
+import { OnboardingAndRemindersProvider } from './features/onboarding/OnboardingAndRemindersProvider';
 
 const TripsPage = lazy(() =>
   import('./features/trips/TripsPage').then((m) => ({ default: m.TripsPage }))
@@ -29,6 +30,11 @@ const SettingsPage = lazy(() =>
 const SettingsAppearancePage = lazy(() =>
   import('./features/expenses/SettingsAppearancePage').then((m) => ({
     default: m.SettingsAppearancePage,
+  }))
+);
+const SettingsRemindersPage = lazy(() =>
+  import('./features/expenses/SettingsRemindersPage').then((m) => ({
+    default: m.SettingsRemindersPage,
   }))
 );
 const SettingsBackupPage = lazy(() =>
@@ -53,7 +59,8 @@ const RouteFallback: React.FC = () => (
 );
 
 const ThemedAppContent: React.FC = () => {
-  const { resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex } = useThemePreference();
+  const { resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex, materialYouEnabled } =
+    useThemePreference();
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   useEffect(() => {
@@ -63,8 +70,15 @@ const ThemedAppContent: React.FC = () => {
   }, []);
 
   const theme = useMemo(
-    () => getAppTheme(resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex),
-    [resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex]
+    () =>
+      getAppTheme(
+        resolvedMode,
+        darkThemeStyle,
+        fontStyleId,
+        systemAccentHex,
+        materialYouEnabled
+      ),
+    [resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex, materialYouEnabled]
   );
 
   return (
@@ -110,21 +124,24 @@ const ThemedAppContent: React.FC = () => {
         <AuthProvider>
           <GoogleMapsProvider>
             <BrowserRouter>
-              <Suspense fallback={<RouteFallback />}>
-                <Routes>
-                  <Route element={<AppLayout />}>
-                    <Route index element={<Navigate to="/trips" replace />} />
-                    <Route path="/trips" element={<TripsPage />} />
-                    <Route path="/trips/:tripId" element={<TripDetailPage />} />
-                    <Route path="/map" element={<MapPage />} />
-                    <Route path="/budget" element={<BudgetPage />} />
-                    <Route path="/settings" element={<SettingsPage />} />
-                    <Route path="/settings/appearance" element={<SettingsAppearancePage />} />
-                    <Route path="/settings/backup" element={<SettingsBackupPage />} />
-                    <Route path="/settings/about" element={<SettingsAboutPage />} />
-                  </Route>
-                </Routes>
-              </Suspense>
+              <OnboardingAndRemindersProvider>
+                <Suspense fallback={<RouteFallback />}>
+                  <Routes>
+                    <Route element={<AppLayout />}>
+                      <Route index element={<Navigate to="/trips" replace />} />
+                      <Route path="/trips" element={<TripsPage />} />
+                      <Route path="/trips/:tripId" element={<TripDetailPage />} />
+                      <Route path="/map" element={<MapPage />} />
+                      <Route path="/budget" element={<BudgetPage />} />
+                      <Route path="/settings" element={<SettingsPage />} />
+                      <Route path="/settings/appearance" element={<SettingsAppearancePage />} />
+                      <Route path="/settings/reminders" element={<SettingsRemindersPage />} />
+                      <Route path="/settings/backup" element={<SettingsBackupPage />} />
+                      <Route path="/settings/about" element={<SettingsAboutPage />} />
+                    </Route>
+                  </Routes>
+                </Suspense>
+              </OnboardingAndRemindersProvider>
             </BrowserRouter>
           </GoogleMapsProvider>
         </AuthProvider>

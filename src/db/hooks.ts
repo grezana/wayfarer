@@ -616,6 +616,248 @@ export function useExpenses(tripId: number | undefined) {
   };
 }
 
+export function useAllExpenses(trips: Trip[]) {
+  const { user, authReady } = useAuth();
+  const [cloudExpensesByTrip, setCloudExpensesByTrip] = useState<
+    Record<number, Expense[]>
+  >({});
+
+  const localExpenses = useLiveQuery(
+    () => (user ? Promise.resolve([] as Expense[]) : db.expenses.toArray()),
+    [user?.uid]
+  );
+
+  const tripIdsKey = trips
+    .map((t) => t.id)
+    .filter((id): id is number => id !== undefined)
+    .sort((a, b) => a - b)
+    .join(',');
+
+  useEffect(() => {
+    if (!authReady || !user || !tripIdsKey) {
+      setCloudExpensesByTrip({});
+      return;
+    }
+
+    const ids = tripIdsKey.split(',').map(Number).filter(Number.isFinite);
+    const activeSet = new Set(ids);
+
+    setCloudExpensesByTrip((prev) => {
+      const next: Record<number, Expense[]> = {};
+      for (const id of ids) {
+        if (prev[id]) next[id] = prev[id];
+      }
+      return next;
+    });
+
+    const unsubscribers = ids.map((tid) => {
+      const q = query(
+        collection(firestoreDb, 'users', user.uid, 'trips', String(tid), 'expenses'),
+        where('ownerId', '==', user.uid)
+      );
+      return onSnapshot(
+        q,
+        (snapshot) => {
+          if (!activeSet.has(tid)) return;
+          const items: Expense[] = snapshot.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: Number(data.id ?? d.id),
+              tripId: Number(data.tripId ?? tid),
+              amount: data.amount,
+              currency: data.currency,
+              category: data.category,
+              date: data.date,
+              note: data.note,
+              placeId: data.placeId,
+              paidBy: data.paidBy,
+            };
+          });
+          setCloudExpensesByTrip((prev) => ({ ...prev, [tid]: items }));
+        },
+        () => {
+          // Non-fatal background aggregate listener; per-trip screens surface full errors
+        }
+      );
+    });
+
+    return () => {
+      unsubscribers.forEach((unsub) => unsub());
+    };
+  }, [authReady, user, tripIdsKey]);
+
+  const expenses = user
+    ? Object.values(cloudExpensesByTrip).flat()
+    : (localExpenses ?? []);
+
+  return {
+    expenses,
+  };
+}
+
+export function useAllPlaces(trips: Trip[]) {
+  const { user, authReady } = useAuth();
+  const [cloudPlacesByTrip, setCloudPlacesByTrip] = useState<
+    Record<number, Place[]>
+  >({});
+
+  const localPlaces = useLiveQuery(
+    () => (user ? Promise.resolve([] as Place[]) : db.places.toArray()),
+    [user?.uid]
+  );
+
+  const tripIdsKey = trips
+    .map((t) => t.id)
+    .filter((id): id is number => id !== undefined)
+    .sort((a, b) => a - b)
+    .join(',');
+
+  useEffect(() => {
+    if (!authReady || !user || !tripIdsKey) {
+      setCloudPlacesByTrip({});
+      return;
+    }
+
+    const ids = tripIdsKey.split(',').map(Number).filter(Number.isFinite);
+    const activeSet = new Set(ids);
+
+    setCloudPlacesByTrip((prev) => {
+      const next: Record<number, Place[]> = {};
+      for (const id of ids) {
+        if (prev[id]) next[id] = prev[id];
+      }
+      return next;
+    });
+
+    const unsubscribers = ids.map((tid) => {
+      const q = query(
+        collection(firestoreDb, 'users', user.uid, 'trips', String(tid), 'places'),
+        where('ownerId', '==', user.uid)
+      );
+      return onSnapshot(
+        q,
+        (snapshot) => {
+          if (!activeSet.has(tid)) return;
+          const items: Place[] = snapshot.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: Number(data.id ?? d.id),
+              tripId: Number(data.tripId ?? tid),
+              day: data.day,
+              order: data.order,
+              name: data.name,
+              lat: data.lat,
+              lng: data.lng,
+              notes: data.notes,
+              time: data.time,
+              category: data.category,
+              status: data.status,
+              flightDetails: data.flightDetails,
+              lodgingDetails: data.lodgingDetails,
+              transitDetails: data.transitDetails,
+            };
+          });
+          setCloudPlacesByTrip((prev) => ({ ...prev, [tid]: items }));
+        },
+        () => {
+          // Non-fatal background listener
+        }
+      );
+    });
+
+    return () => {
+      unsubscribers.forEach((unsub) => unsub());
+    };
+  }, [authReady, user, tripIdsKey]);
+
+  const places = user
+    ? Object.values(cloudPlacesByTrip).flat()
+    : (localPlaces ?? []);
+
+  return { places };
+}
+
+export function useAllChecklistItems(trips: Trip[]) {
+  const { user, authReady } = useAuth();
+  const [cloudChecklistByTrip, setCloudChecklistByTrip] = useState<
+    Record<number, ChecklistItem[]>
+  >({});
+
+  const localItems = useLiveQuery(
+    () => (user ? Promise.resolve([] as ChecklistItem[]) : db.checklistItems.toArray()),
+    [user?.uid]
+  );
+
+  const tripIdsKey = trips
+    .map((t) => t.id)
+    .filter((id): id is number => id !== undefined)
+    .sort((a, b) => a - b)
+    .join(',');
+
+  useEffect(() => {
+    if (!authReady || !user || !tripIdsKey) {
+      setCloudChecklistByTrip({});
+      return;
+    }
+
+    const ids = tripIdsKey.split(',').map(Number).filter(Number.isFinite);
+    const activeSet = new Set(ids);
+
+    setCloudChecklistByTrip((prev) => {
+      const next: Record<number, ChecklistItem[]> = {};
+      for (const id of ids) {
+        if (prev[id]) next[id] = prev[id];
+      }
+      return next;
+    });
+
+    const unsubscribers = ids.map((tid) => {
+      const q = query(
+        collection(
+          firestoreDb,
+          'users',
+          user.uid,
+          'trips',
+          String(tid),
+          'checklistItems'
+        ),
+        where('ownerId', '==', user.uid)
+      );
+      return onSnapshot(
+        q,
+        (snapshot) => {
+          if (!activeSet.has(tid)) return;
+          const items: ChecklistItem[] = snapshot.docs.map((d) => {
+            const data = d.data();
+            return {
+              id: Number(data.id ?? d.id),
+              tripId: Number(data.tripId ?? tid),
+              text: data.text,
+              completed: Boolean(data.completed),
+              category: data.category,
+              order: data.order,
+            };
+          });
+          setCloudChecklistByTrip((prev) => ({ ...prev, [tid]: items }));
+        },
+        () => {
+          // Non-fatal background listener
+        }
+      );
+    });
+
+    return () => {
+      unsubscribers.forEach((unsub) => unsub());
+    };
+  }, [authReady, user, tripIdsKey]);
+
+  const checklistItems = user
+    ? Object.values(cloudChecklistByTrip).flat()
+    : (localItems ?? []);
+
+  return { checklistItems };
+}
+
 export function useChecklist(tripId: number | undefined) {
   const { user, authReady } = useAuth();
   const [cloudItems, setCloudItems] = useState<ChecklistItem[] | undefined>(undefined);

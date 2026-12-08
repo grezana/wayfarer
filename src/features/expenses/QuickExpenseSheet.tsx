@@ -1,22 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Box,
-  Button,
-  Chip,
-  IconButton,
-  InputAdornment,
-  Stack,
-  SwipeableDrawer,
-  TextField,
-  Typography,
-} from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import type { Expense, ExpenseCategory, NewExpense, Trip } from '../../db';
 import { formatCurrency } from '../trips/tripCovers';
-import { CurrencyField } from '../../components/CurrencyField';
+import { GlassCurrencyField } from '../../components/GlassCurrencyField';
+import { GlassButton, GlassDialog, GlassInput } from '../../components/glass';
 import {
   EXPENSE_CATEGORIES,
   convertToTripCurrency,
+  getExpenseCategoryLucideIcon,
 } from './expenseCategories';
 
 interface QuickExpenseSheetProps {
@@ -103,160 +93,117 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
     }
   };
 
+  const formId = 'quick-expense-form';
+
   return (
-    <SwipeableDrawer
-      anchor="bottom"
+    <GlassDialog
       open={open}
       onClose={onClose}
-      onOpen={() => {}}
-      disableSwipeToOpen
-      PaperProps={{
-        sx: {
-          borderTopLeftRadius: 26,
-          borderTopRightRadius: 26,
-          maxWidth: 'sm',
-          mx: 'auto',
-          px: 2.5,
-          pt: 1.25,
-          pb: 'calc(24px + env(safe-area-inset-bottom))',
-        },
-      }}
-    >
-      <form onSubmit={handleSubmit}>
-        <Box
-          sx={{
-            width: 36,
-            height: 4,
-            borderRadius: 999,
-            bgcolor: 'text.disabled',
-            mx: 'auto',
-            mb: 1.75,
-            opacity: 0.45,
-          }}
-        />
-
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            mb: 2,
-          }}
+      title={initialExpense ? 'Edit Expense' : 'Quick Add Expense'}
+      subtitle={trip.name}
+      footer={
+        <GlassButton
+          variant="primary"
+          type="submit"
+          form={formId}
+          fullWidth
+          disabled={!isValid}
+          loading={submitting}
         >
-          <Typography variant="h6" fontWeight={700}>
-            {initialExpense ? 'Edit Expense' : 'Quick Add Expense'}
-          </Typography>
-          <IconButton size="small" onClick={onClose} aria-label="Close">
-            <CloseIcon fontSize="small" />
-          </IconButton>
-        </Box>
+          {initialExpense ? 'Save Expense' : 'Add Expense'}
+        </GlassButton>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 py-1">
+        {/* Currency + Amount */}
+        <div className="grid grid-cols-[118px_minmax(0,1fr)] gap-3 items-start">
+          <GlassCurrencyField
+            value={currency}
+            onChange={setCurrency}
+            extraCodes={Object.keys(trip.exchangeRates ?? {})}
+          />
 
-        <Stack spacing={2.25}>
-          <Stack direction="row" spacing={1.25}>
-            <CurrencyField
-              value={currency}
-              onChange={setCurrency}
-              extraCodes={Object.keys(trip.exchangeRates ?? {})}
-              sx={{ width: { xs: 120, sm: 136 }, flexShrink: 0 }}
-            />
+          <GlassInput
+            label="Amount"
+            type="number"
+            placeholder="0.00"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            required
+            autoFocus
+            min={0.01}
+            step="any"
+            inputMode="decimal"
+            className="text-[19px] font-bold tabular-nums"
+            trailingElement={
+              isForeign && isValid ? (
+                <span className="text-[11px] font-semibold text-[var(--tm-text-secondary)] whitespace-nowrap tabular-nums">
+                  {hasConfiguredRate
+                    ? `≈ ${formatCurrency(convertedAmount, trip.currency)}`
+                    : '1:1 (Set rate)'}
+                </span>
+              ) : undefined
+            }
+          />
+        </div>
 
-            <TextField
-              label="Amount"
-              type="number"
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              fullWidth
-              required
-              autoFocus
-              inputProps={{ min: 0.01, step: 'any', inputMode: 'decimal' }}
-              InputProps={{
-                sx: {
-                  fontSize: '1.2rem',
-                  fontWeight: 700,
-                },
-                endAdornment: isForeign && isValid && (
-                  <InputAdornment position="end">
-                    <Typography variant="caption" color="text.secondary" fontWeight={600}>
-                      {hasConfiguredRate
-                        ? `≈ ${formatCurrency(convertedAmount, trip.currency)}`
-                        : '1:1 (Set rate)'}
-                    </Typography>
-                  </InputAdornment>
-                ),
-              }}
-            />
-          </Stack>
+        {/* Category Chips */}
+        <div className="flex flex-col gap-2">
+          <span className="tm-label text-[var(--tm-text-secondary)] px-1">
+            Category
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {EXPENSE_CATEGORIES.map((cat) => {
+              const selected = category === cat.value;
+              return (
+                <button
+                  key={cat.value}
+                  type="button"
+                  onClick={() => setCategory(cat.value)}
+                  aria-pressed={selected}
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: cat.color,
+                          borderColor: cat.color,
+                          color: '#FFFFFF',
+                        }
+                      : undefined
+                  }
+                  className={[
+                    'inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full text-[13px] font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97]',
+                    selected
+                      ? 'shadow-sm'
+                      : 'tm-glass-surface text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+                  ].join(' ')}
+                >
+                  <span style={{ color: selected ? '#FFFFFF' : cat.color }}>
+                    {getExpenseCategoryLucideIcon(cat.value, 15)}
+                  </span>
+                  <span>{cat.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-          <Box>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              fontWeight={600}
-              sx={{ display: 'block', mb: 1 }}
-            >
-              CATEGORY
-            </Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-              {EXPENSE_CATEGORIES.map((cat) => {
-                const selected = category === cat.value;
-                return (
-                  <Chip
-                    key={cat.value}
-                    icon={cat.icon}
-                    label={cat.label}
-                    onClick={() => setCategory(cat.value)}
-                    variant={selected ? 'filled' : 'outlined'}
-                    sx={{
-                      fontWeight: 600,
-                      bgcolor: selected ? cat.color : 'transparent',
-                      color: selected ? '#FFFFFF' : 'text.primary',
-                      borderColor: selected ? cat.color : 'divider',
-                      '& .MuiChip-icon': {
-                        color: selected ? '#FFFFFF' : cat.color,
-                      },
-                      '&:hover': {
-                        bgcolor: selected ? cat.color : undefined,
-                      },
-                    }}
-                  />
-                );
-              })}
-            </Box>
-          </Box>
-
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-            <TextField
-              label="Date"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              sx={{ minWidth: { sm: 155 } }}
-              required
-              InputLabelProps={{ shrink: true }}
-            />
-
-            <TextField
-              label="Note"
-              placeholder="e.g., Ramen lunch, Subway pass..."
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              fullWidth
-            />
-          </Stack>
-
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            fullWidth
-            disabled={!isValid || submitting}
-            sx={{ mt: 0.5, py: 1.4 }}
-          >
-            {initialExpense ? 'Save Expense' : 'Add Expense'}
-          </Button>
-        </Stack>
+        {/* Date + Note */}
+        <div className="grid grid-cols-1 sm:grid-cols-[164px_minmax(0,1fr)] gap-3">
+          <GlassInput
+            label="Date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            required
+          />
+          <GlassInput
+            label="Note"
+            placeholder="e.g., Ramen lunch, Subway pass..."
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </div>
       </form>
-    </SwipeableDrawer>
+    </GlassDialog>
   );
 };

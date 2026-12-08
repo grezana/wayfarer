@@ -1,0 +1,170 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --tm-bg: #E9ECF1;
+  --tm-surface: #F3F5F8;
+  --tm-text: #12151F;
+  --tm-text-secondary: #475069;
+
+  --tm-accent: #1F5FD6;
+  --tm-on-accent: #FFFFFF;
+  --tm-accent-hover: #194FB3;
+  --tm-accent-tint: rgba(31, 95, 214, 0.10);
+  --tm-accent-tint-border: rgba(31, 95, 214, 0.24);
+  --tm-accent-container: #DCE7FC;
+
+  --tm-glass-fill: rgba(255, 255, 255, 0.78);
+  --tm-glass-fill-hover: rgba(255, 255, 255, 0.88);
+  --tm-glass-border: #FFFFFF;
+  --tm-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --tm-glass-shadow: 0 14px 36px rgba(10, 15, 30, 0.12);
+  --tm-glass-blur: blur(36px) saturate(180%);
+
+  --tm-dialog-fill: rgba(255, 255, 255, 0.40);
+  --tm-dialog-border: rgba(255, 255, 255, 0.85);
+  --tm-dialog-scrim: rgba(40, 50, 80, 0.16);
+  --tm-dialog-blur: blur(40px) saturate(190%);
+
+  --tm-menu-fill: rgba(255, 255, 255, 0.46);
+  --tm-menu-border: rgba(255, 255, 255, 0.78);
+  --tm-menu-shadow: 0 12px 32px rgba(10, 15, 30, 0.14);
+  --tm-menu-blur: blur(28px) saturate(190%);
+
+  --tm-radius-card: 32px;
+  --tm-radius-stat: 24px;
+  --tm-radius-input: 18px;
+  --tm-radius-pill: 999px;
+  --tm-radius-dialog: 44px;
+  --tm-radius-icon-btn: 44px;
+  --tm-radius-checkbox: 7px;
+
+  --tm-font-heading: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --tm-font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --tm-font-numeral: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --tm-spring: cubic-bezier(0.22, 1.18, 0.36, 1);
+  --tm-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.dark {
+  --tm-bg: #0E0F12;
+  --tm-surface: #16181F;
+  --tm-text: #F4F6FB;
+  --tm-text-secondary: #AEB5C9;
+
+  --tm-accent: #6FA3FF;
+  --tm-on-accent: #06183D;
+  --tm-accent-hover: #8BB6FF;
+  --tm-accent-tint: rgba(111, 163, 255, 0.18);
+  --tm-accent-tint-border: rgba(111, 163, 255, 0.34);
+  --tm-accent-container: #172A4F;
+
+  --tm-glass-fill: rgba(255, 255, 255, 0.06);
+  --tm-glass-fill-hover: rgba(255, 255, 255, 0.10);
+  --tm-glass-border: rgba(255, 255, 255, 0.10);
+  --tm-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  --tm-glass-shadow: 0 14px 36px rgba(10, 15, 30, 0.12);
+
+  --tm-dialog-fill: rgba(60, 66, 84, 0.34);
+  --tm-dialog-border: rgba(255, 255, 255, 0.22);
+  --tm-dialog-scrim: rgba(0, 0, 0, 0.28);
+
+  --tm-menu-fill: rgba(34, 38, 50, 0.42);
+  --tm-menu-border: rgba(255, 255, 255, 0.18);
+  --tm-menu-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+}
+
+html,
+body {
+  background-color: var(--tm-bg);
+  color: var(--tm-text);
+  font-family: var(--tm-font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+.tm-glass-surface {
+  background: var(--tm-glass-fill);
+  border: 1px solid var(--tm-glass-border);
+  backdrop-filter: var(--tm-glass-blur);
+  -webkit-backdrop-filter: var(--tm-glass-blur);
+  box-shadow: var(--tm-glass-highlight), var(--tm-glass-shadow);
+}
+
+.tm-glass-dialog {
+  background: var(--tm-dialog-fill);
+  border: 1px solid var(--tm-dialog-border);
+  backdrop-filter: var(--tm-dialog-blur);
+  -webkit-backdrop-filter: var(--tm-dialog-blur);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 24px 60px rgba(0, 0, 0, 0.28);
+}
+
+.tm-glass-menu {
+  background: var(--tm-menu-fill);
+  border: 1px solid var(--tm-menu-border);
+  backdrop-filter: var(--tm-menu-blur);
+  -webkit-backdrop-filter: var(--tm-menu-blur);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), var(--tm-menu-shadow);
+}
+
+.tm-label {
+  font-family: var(--tm-font-body);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+.tm-numeral {
+  font-family: var(--tm-font-numeral);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.tm-numeral-hero {
+  font-family: var(--tm-font-numeral);
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep existing page-level MUI FABs cleanly positioned above the 68px + 24px phone floating tab bar */
+@media (max-width: 699px) {
+  .MuiFab-root {
+    bottom: calc(108px + env(safe-area-inset-bottom)) !important;
+    right: 20px !important;
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+[role="tab"]:focus-visible,
+[role="option"]:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--tm-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

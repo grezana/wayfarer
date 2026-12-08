@@ -1,27 +1,20 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  Box,
-  Card,
-  CardContent,
-  Chip,
-  Divider,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import DirectionsTransitIcon from '@mui/icons-material/DirectionsTransit';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import AccessTimeIcon from '@mui/icons-material/AccessTime';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
-import EditIcon from '@mui/icons-material/Edit';
-import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+  ArrowRight,
+  Clock,
+  FolderInput,
+  MoreVertical,
+  Pencil,
+  TrainFront,
+  Trash2,
+} from 'lucide-react';
 import type { Expense, Place } from '../../db';
+import {
+  GlassCard,
+  GlassChip,
+  GlassIconButton,
+  GlassMenuPortal,
+} from '../../components/glass';
 import { ExpenseBadge } from './ExpenseBadge';
 import { formatTime12h, getDateForTripDay } from './placeCategories';
 
@@ -44,8 +37,8 @@ export const TransitCard: React.FC<TransitCardProps> = ({
   onMoveToDay,
   onDelete,
 }) => {
-  const theme = useTheme();
-  const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const transit = place.transitDetails;
   const from = transit?.from || place.name;
@@ -56,181 +49,137 @@ export const TransitCard: React.FC<TransitCardProps> = ({
     (d) => d !== place.day
   );
 
+
   return (
-    <Card sx={{ borderRadius: '24px' }}>
-      <CardContent sx={{ p: 2.25, '&:last-child': { pb: 2.25 } }}>
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.35, minWidth: 0, flex: 1 }}>
-            <Box
-              sx={{
-                width: 42,
-                height: 42,
-                borderRadius: '14px',
-                bgcolor: alpha('#0077B6', theme.palette.mode === 'light' ? 0.12 : 0.2),
-                border: `1px solid ${alpha('#0077B6', 0.24)}`,
-                color: theme.palette.mode === 'dark' ? '#7CCBFF' : '#006493',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
-            >
-              <DirectionsTransitIcon fontSize="small" />
-            </Box>
+    <GlassCard padding="md" className="relative">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <span
+            className="inline-flex items-center justify-center w-11 h-11 rounded-[16px] shrink-0"
+            style={{
+              backgroundColor: 'var(--tm-accent-tint)',
+              color: 'var(--tm-accent)',
+              border: '1px solid var(--tm-accent-tint-border)',
+            }}
+          >
+            <TrainFront size={20} strokeWidth={2} />
+          </span>
 
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap', mb: 0.5 }}>
-                {mode && (
-                  <Chip
-                    size="small"
-                    variant="outlined"
-                    label={mode}
-                    sx={{
-                      height: 24,
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      borderColor: alpha('#0077B6', 0.45),
-                      bgcolor: alpha('#0077B6', 0.1),
-                      color: theme.palette.mode === 'dark' ? '#9FD9FF' : '#006493',
-                    }}
-                  />
-                )}
-                {place.time && (
-                  <Chip
-                    size="small"
-                    icon={<AccessTimeIcon sx={{ fontSize: 13 }} />}
-                    label={formatTime12h(place.time)}
-                    variant="outlined"
-                    sx={{ height: 24, fontSize: '0.72rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
-                  />
-                )}
-                <ExpenseBadge expense={linkedExpense} />
-              </Box>
-
-              {to ? (
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 0.75,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <Typography variant="subtitle1" fontWeight={700} sx={{ lineHeight: 1.25 }}>
-                    {from}
-                  </Typography>
-                  <ArrowForwardIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                  <Typography variant="subtitle1" fontWeight={700} sx={{ lineHeight: 1.25 }}>
-                    {to}
-                  </Typography>
-                </Box>
-              ) : (
-                <Typography variant="subtitle1" fontWeight={700} sx={{ lineHeight: 1.25 }}>
-                  {place.name}
-                </Typography>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+              {mode && <GlassChip tone="accent" label={mode} />}
+              {place.time && (
+                <GlassChip
+                  tone="neutral"
+                  icon={<Clock size={12} strokeWidth={2} />}
+                  label={<span className="tabular-nums">{formatTime12h(place.time)}</span>}
+                />
               )}
+              <ExpenseBadge expense={linkedExpense} />
+            </div>
 
-              {place.notes && (
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{
-                    mt: 0.5,
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                  }}
-                >
-                  {place.notes}
-                </Typography>
-              )}
-            </Box>
-          </Box>
+            {to ? (
+              <div className="flex items-center gap-2 flex-wrap text-[16px] font-bold text-[var(--tm-text)] leading-snug">
+                <span>{from}</span>
+                <ArrowRight size={16} strokeWidth={2} className="text-[var(--tm-text-secondary)] shrink-0" />
+                <span>{to}</span>
+              </div>
+            ) : (
+              <div className="text-[16px] font-bold text-[var(--tm-text)] leading-snug">
+                {place.name}
+              </div>
+            )}
 
-          <IconButton
-            size="small"
+            {place.notes && (
+              <p className="mt-1.5 text-[13px] font-medium text-[var(--tm-text-secondary)] line-clamp-2">
+                {place.notes}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div ref={menuContainerRef} className="relative shrink-0">
+          <GlassIconButton
+            variant="ghost"
             aria-label="Transit options"
+            aria-expanded={menuOpen}
             onClick={(e) => {
               e.stopPropagation();
-              setAnchorEl(e.currentTarget);
+              setMenuOpen((prev) => !prev);
             }}
           >
-            <MoreVertIcon fontSize="small" />
-          </IconButton>
-        </Box>
-      </CardContent>
+            <MoreVertical size={18} strokeWidth={2} />
+          </GlassIconButton>
 
-      <Menu
-        anchorEl={anchorEl}
-        open={Boolean(anchorEl)}
-        onClose={() => setAnchorEl(null)}
-        transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-        anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-        slotProps={{
-          paper: {
-            sx: { borderRadius: '20px', minWidth: 196, maxHeight: 340 },
-          },
-        }}
-      >
-        <MenuItem
-          onClick={() => {
-            setAnchorEl(null);
-            onEdit(place);
-          }}
-        >
-          <ListItemIcon>
-            <EditIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Edit transit</ListItemText>
-        </MenuItem>
-
-        <Divider sx={{ my: 0.5 }} />
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          fontWeight={700}
-          sx={{ px: 1.5, py: 0.4, display: 'block', letterSpacing: '0.06em' }}
-        >
-          MOVE TO DAY
-        </Typography>
-
-        {dayOptions.map((targetDay) => (
-          <MenuItem
-            key={targetDay}
-            onClick={() => {
-              setAnchorEl(null);
-              onMoveToDay(place, targetDay);
-            }}
+          <GlassMenuPortal
+            open={menuOpen}
+            anchorRef={menuContainerRef}
+            onClose={() => setMenuOpen(false)}
+            width={168}
+            maxHeight={260}
+            ariaLabel="Transit options"
           >
-            <ListItemIcon>
-              <DriveFileMoveIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText
-              primary={targetDay === 0 ? 'Saved Ideas' : `Day ${targetDay}`}
-              secondary={
-                targetDay === 0
-                  ? 'Unscheduled'
-                  : getDateForTripDay(tripStartDate, targetDay)
-              }
-            />
-          </MenuItem>
-        ))}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                onEdit(place);
+              }}
+              className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--tm-text)] hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+            >
+              <Pencil size={14} strokeWidth={2} className="text-[var(--tm-text-secondary)] shrink-0" />
+              <span>Edit transit</span>
+            </button>
 
-        <Divider />
-        <MenuItem
-          onClick={() => {
-            setAnchorEl(null);
-            onDelete(place);
-          }}
-          sx={{ color: 'error.main' }}
-        >
-          <ListItemIcon sx={{ color: 'error.main' }}>
-            <DeleteOutlineIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Remove transit</ListItemText>
-        </MenuItem>
-      </Menu>
-    </Card>
+            <div className="my-0.5 h-px bg-[var(--tm-glass-border)] opacity-50" />
+            <span className="tm-label px-2.5 py-1 text-[10px] text-[var(--tm-text-secondary)]">
+              Move to day
+            </span>
+
+            {dayOptions.map((targetDay) => (
+              <button
+                key={targetDay}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onMoveToDay(place, targetDay);
+                }}
+                className="flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <FolderInput
+                    size={13}
+                    strokeWidth={2}
+                    className="text-[var(--tm-text-secondary)] shrink-0"
+                  />
+                  <span className="text-[12.5px] font-semibold text-[var(--tm-text)] truncate">
+                    {targetDay === 0 ? 'Ideas' : `Day ${targetDay}`}
+                  </span>
+                </span>
+                <span className="text-[10.5px] font-medium text-[var(--tm-text-secondary)] shrink-0 tabular-nums">
+                  {targetDay === 0 ? '' : getDateForTripDay(tripStartDate, targetDay)}
+                </span>
+              </button>
+            ))}
+
+            <div className="my-0.5 h-px bg-[var(--tm-glass-border)] opacity-50" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                onDelete(place);
+              }}
+              className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/12 transition-colors cursor-pointer"
+            >
+              <Trash2 size={14} strokeWidth={2} className="shrink-0" />
+              <span>Remove transit</span>
+            </button>
+          </GlassMenuPortal>
+        </div>
+      </div>
+    </GlassCard>
   );
 };

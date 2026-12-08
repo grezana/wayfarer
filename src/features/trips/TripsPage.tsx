@@ -1,32 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Alert, Button, Snackbar } from '@mui/material';
 import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  Collapse,
-  Fab,
-  IconButton,
-  InputBase,
-  Snackbar,
-  Stack,
-  ToggleButton,
-  ToggleButtonGroup,
-  Tooltip,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import LuggageIcon from '@mui/icons-material/Luggage';
-import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+  Compass,
+  Plus,
+  Search,
+  Sparkles,
+  TrendingUp,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import {
   db,
+  useAllExpenses,
   useTrips,
   type ChecklistItem,
   type Expense,
@@ -38,8 +25,19 @@ import { seedSampleTrips, seedSampleTripsCloud, seedSampleTripsIfEmpty } from '.
 import { useAuth } from '../../firebase/AuthContext';
 import { firestoreDb } from '../../firebase/config';
 import { writeTripBundleCloud } from '../../firebase/syncService';
+import { convertToTripCurrency } from '../expenses/expenseCategories';
+import {
+  GlassButton,
+  GlassCard,
+  GlassFab,
+  GlassIconButton,
+  GlassInput,
+  GlassSegmentedControl,
+  GlassStatTile,
+} from '../../components/glass';
 import { TripCard } from './TripCard';
 import { TripFormDialog } from './TripFormDialog';
+import { formatCurrency } from './tripCovers';
 
 interface DeletedTripSnapshot {
   trip: Trip;
@@ -59,11 +57,10 @@ function getTodayLocalISO(): string {
 }
 
 export const TripsPage: React.FC = () => {
-  const theme = useTheme();
-  const isLight = theme.palette.mode === 'light';
   const navigate = useNavigate();
   const { user, authReady } = useAuth();
   const { trips, isLoading, addTrip, updateTrip, deleteTrip } = useTrips();
+  const { expenses: allExpenses } = useAllExpenses(trips);
 
   const [dateFilter, setDateFilter] = useState<TripDateFilter>('upcoming');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -100,6 +97,40 @@ export const TripsPage: React.FC = () => {
       return true;
     });
   }, [trips, dateFilter, todayISO, normalizedQuery]);
+
+  const portfolioStats = useMemo(() => {
+    const upcomingList = trips
+      .filter((t) => (t.endDate || t.startDate) >= todayISO)
+      .slice()
+      .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
+
+    const primaryCurrency = upcomingList[0]?.currency || trips[0]?.currency || 'SGD';
+    const tripById = new Map<number, Trip>();
+    trips.forEach((t) => {
+      if (t.id !== undefined) tripById.set(t.id, t);
+    });
+
+    const totalBudget = trips.reduce((sum, t) => sum + (Number(t.budget) || 0), 0);
+    const totalSpent = allExpenses.reduce((sum, exp) => {
+      const parentTrip = tripById.get(exp.tripId);
+      if (!parentTrip) return sum + (Number(exp.amount) || 0);
+      return sum + convertToTripCurrency(exp.amount, exp.currency, parentTrip);
+    }, 0);
+
+    const uniqueCurrencies = new Set(trips.map((t) => t.currency).filter(Boolean));
+    const hasMixedCurrencies = uniqueCurrencies.size > 1;
+    const pct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
+
+    return {
+      upcomingCount: upcomingList.length,
+      nextTripName: upcomingList[0]?.name ?? 'No upcoming dates',
+      primaryCurrency,
+      totalBudget,
+      totalSpent,
+      hasMixedCurrencies,
+      pct,
+    };
+  }, [trips, allExpenses, todayISO]);
 
   useEffect(() => {
     if (searchOpen) {
@@ -272,320 +303,215 @@ export const TripsPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1, py: 8 }}>
-        <CircularProgress />
-      </Box>
+      <div className="flex flex-1 items-center justify-center py-16">
+        <div
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--tm-accent)] border-t-transparent"
+          role="status"
+          aria-label="Loading trips"
+        />
+      </div>
     );
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
+    <div className="flex flex-1 flex-col gap-5">
       {trips.length === 0 ? (
-        <Card
-          sx={{
-            mt: 2,
-            borderStyle: 'dashed',
-            borderWidth: 1.5,
-            borderColor: alpha(theme.palette.primary.main, 0.28),
-          }}
-        >
-          <CardContent
-            sx={{
-              p: 4,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              textAlign: 'center',
-              gap: 1.5,
+        <GlassCard className="mt-2 border-dashed border-2 border-[var(--tm-accent-tint-border)] p-8 text-center flex flex-col items-center gap-3.5">
+          <div
+            className="w-16 h-16 rounded-full flex items-center justify-center shadow-sm"
+            style={{
+              backgroundColor: 'var(--tm-accent)',
+              color: 'var(--tm-on-accent)',
             }}
           >
-            <Box
-              sx={{
-                width: 64,
-                height: 64,
-                borderRadius: '20px',
-                bgcolor: alpha(theme.palette.primary.main, 0.14),
-                color: 'primary.main',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                mb: 0.5,
-              }}
+            <Compass size={30} strokeWidth={2} />
+          </div>
+          <h2
+            className="text-[22px] font-extrabold text-[var(--tm-text)] tracking-[-0.02em]"
+            style={{ fontFamily: 'var(--tm-font-heading)' }}
+          >
+            No trips yet
+          </h2>
+          <p className="max-w-[340px] text-[14px] font-medium text-[var(--tm-text-secondary)]">
+            Start planning your next getaway with day-by-day itineraries, offline maps, and expense tracking.
+          </p>
+          <div className="mt-1 flex flex-col items-center gap-2.5">
+            <GlassButton
+              variant="primary"
+              startIcon={<Plus size={18} strokeWidth={2} />}
+              onClick={handleOpenCreate}
             >
-              <LuggageIcon sx={{ fontSize: 32 }} />
-            </Box>
-            <Typography variant="h6" fontWeight={700}>
-              No trips yet
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 320 }}>
-              Start planning your next getaway with day-by-day itineraries, offline maps, and expense tracking.
-            </Typography>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ mt: 1 }}>
-              <Button
-                variant="contained"
-                startIcon={<AddIcon />}
-                onClick={handleOpenCreate}
-              >
-                Create First Trip
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<AutoAwesomeIcon />}
-                onClick={handleLoadSamples}
-                disabled={seeding}
-              >
-                Load Sample Trips
-              </Button>
-            </Stack>
-          </CardContent>
-        </Card>
+              Plan a trip
+            </GlassButton>
+
+            <button
+              type="button"
+              onClick={() => navigate('/settings/backup')}
+              className="text-[13px] font-semibold text-[var(--tm-accent)] hover:underline px-3 py-1.5 min-h-[44px] inline-flex items-center cursor-pointer"
+            >
+              or restore from a JSON backup
+            </button>
+
+            <GlassButton
+              variant="glass"
+              size="sm"
+              startIcon={<Sparkles size={15} strokeWidth={2} />}
+              onClick={handleLoadSamples}
+              loading={seeding}
+            >
+              Load Sample Trips
+            </GlassButton>
+          </div>
+        </GlassCard>
       ) : (
-        <Stack spacing={1.5}>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <ToggleButtonGroup
-              value={dateFilter}
-              exclusive
-              fullWidth
-              onChange={(_, next: TripDateFilter | null) => {
-                if (next) setDateFilter(next);
-              }}
-              aria-label="Filter trips by date"
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                background: theme.glass.pillTrackBg,
-                backdropFilter: theme.glass.menuBackdrop,
-                WebkitBackdropFilter: theme.glass.menuBackdrop,
-                p: 0.5,
-                borderRadius: 999,
-                border: theme.glass.border,
-                boxShadow: theme.glass.shadow,
-                '& .MuiToggleButton-root': {
-                  border: '1px solid transparent',
-                  borderRadius: '999px !important',
-                  py: 0.85,
-                  px: 1,
-                  textTransform: 'none',
-                  fontWeight: 600,
-                  fontSize: '0.84rem',
-                  color: 'text.primary',
-                  whiteSpace: 'nowrap',
-                  transition:
-                    'background 0.18s ease, color 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease',
-                  '&.Mui-selected': {
-                    background: theme.glass.pillActiveBg,
-                    color: theme.glass.pillActiveColor,
-                    fontWeight: 700,
-                    borderColor: alpha(theme.palette.primary.main, isLight ? 0.22 : 0.34),
-                    boxShadow: theme.glass.pillActiveShadow,
-                    '&:hover': {
-                      background: theme.glass.pillActiveBg,
-                    },
-                  },
-                },
-              }}
-            >
-              <ToggleButton value="upcoming" aria-label="Upcoming trips">
-                Upcoming
-              </ToggleButton>
-              <ToggleButton value="completed" aria-label="Completed trips">
-                Completed
-              </ToggleButton>
-              <ToggleButton value="all" aria-label="All trips">
-                All
-              </ToggleButton>
-            </ToggleButtonGroup>
-
-            <Tooltip title={searchOpen ? 'Close search' : 'Search trips'}>
-              <IconButton
-                aria-label={searchOpen ? 'Close search' : 'Search trips'}
-                aria-expanded={searchOpen}
-                onClick={() => {
-                  if (searchOpen) {
-                    setSearchOpen(false);
-                    setSearchQuery('');
-                  } else {
-                    setSearchOpen(true);
-                  }
-                }}
-                sx={{
-                  width: 46,
-                  height: 46,
-                  minWidth: 46,
-                  minHeight: 46,
-                  borderRadius: '50%',
-                  flexShrink: 0,
-                  color: searchOpen || normalizedQuery ? 'primary.main' : 'text.primary',
-                  background:
-                    searchOpen || normalizedQuery
-                      ? theme.glass.pillActiveBg
-                      : theme.glass.controlBg,
-                  backdropFilter: theme.glass.menuBackdrop,
-                  WebkitBackdropFilter: theme.glass.menuBackdrop,
-                  border:
-                    searchOpen || normalizedQuery
-                      ? `1px solid ${alpha(theme.palette.primary.main, 0.42)}`
-                      : theme.glass.border,
-                  boxShadow:
-                    searchOpen || normalizedQuery
-                      ? theme.glass.pillActiveShadow
-                      : theme.glass.shadow,
-                  transition: 'transform 0.16s ease, background 0.2s ease, border-color 0.2s ease',
-                  '&:hover': {
-                    transform: 'scale(1.04)',
-                    background:
-                      searchOpen || normalizedQuery
-                        ? theme.glass.pillActiveBg
-                        : isLight
-                          ? 'rgba(255, 255, 255, 0.92)'
-                          : 'rgba(38, 48, 62, 0.8)',
-                  },
-                  '&:active': {
-                    transform: 'scale(0.94)',
-                  },
-                }}
-              >
-                {searchOpen ? (
-                  <CloseRoundedIcon sx={{ fontSize: 20 }} />
-                ) : (
-                  <SearchRoundedIcon sx={{ fontSize: 20 }} />
-                )}
-              </IconButton>
-            </Tooltip>
-          </Stack>
-
-          <Collapse in={searchOpen} unmountOnExit>
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1,
-                px: 1.75,
-                py: 0.7,
-                borderRadius: 999,
-                background: theme.glass.controlBg,
-                backdropFilter: theme.glass.menuBackdrop,
-                WebkitBackdropFilter: theme.glass.menuBackdrop,
-                border: theme.glass.border,
-                boxShadow: theme.glass.shadow,
-              }}
-            >
-              <SearchRoundedIcon
-                sx={{
-                  fontSize: 20,
-                  color: normalizedQuery ? 'primary.main' : 'text.secondary',
-                  flexShrink: 0,
-                }}
-              />
-              <InputBase
-                inputRef={searchInputRef}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search trip by name or destination..."
-                inputProps={{ 'aria-label': 'Search trips by name or destination' }}
-                sx={{
-                  flex: 1,
-                  fontSize: '0.9rem',
-                  fontWeight: 500,
-                  '& input::placeholder': {
-                    opacity: 0.72,
-                  },
-                }}
-              />
-              {searchQuery && (
-                <IconButton
-                  size="small"
-                  aria-label="Clear search query"
-                  onClick={() => {
-                    setSearchQuery('');
-                    searchInputRef.current?.focus();
-                  }}
-                  sx={{ p: 0.4, color: 'text.secondary' }}
-                >
-                  <CloseRoundedIcon sx={{ fontSize: 17 }} />
-                </IconButton>
+        <>
+          {/* Tablet & Desktop: 3 Top Stat Tiles */}
+          <div className="hidden min-[700px]:grid min-[700px]:grid-cols-3 gap-4">
+            <GlassStatTile
+              label="Upcoming"
+              value={portfolioStats.upcomingCount}
+              subtitle={portfolioStats.nextTripName}
+              icon={<Compass size={18} strokeWidth={2} />}
+            />
+            <GlassStatTile
+              label="Total budget"
+              value={formatCurrency(
+                portfolioStats.totalBudget,
+                portfolioStats.primaryCurrency
               )}
-            </Box>
-          </Collapse>
+              subtitle={
+                portfolioStats.hasMixedCurrencies
+                  ? `Across ${trips.length} trips (mixed)`
+                  : `Across ${trips.length} ${trips.length === 1 ? 'trip' : 'trips'}`
+              }
+              icon={<Wallet size={18} strokeWidth={2} />}
+            />
+            <GlassStatTile
+              label="Spent so far"
+              value={formatCurrency(
+                portfolioStats.totalSpent,
+                portfolioStats.primaryCurrency
+              )}
+              subtitle={`${portfolioStats.pct}% of total budget`}
+              icon={<TrendingUp size={18} strokeWidth={2} />}
+            />
+          </div>
 
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 0.5 }}>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              fontWeight={700}
-              sx={{ letterSpacing: '0.07em', fontSize: '0.72rem' }}
-            >
+          {/* Filter Row + Phone Search Button */}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex-1 min-w-0 min-[700px]:max-w-[420px]">
+                <GlassSegmentedControl
+                  ariaLabel="Filter trips by date"
+                  value={dateFilter}
+                  onChange={setDateFilter}
+                  options={[
+                    { value: 'upcoming', label: 'Upcoming', ariaLabel: 'Upcoming trips' },
+                    { value: 'completed', label: 'Completed', ariaLabel: 'Completed trips' },
+                    { value: 'all', label: 'All', ariaLabel: 'All trips' },
+                  ]}
+                />
+              </div>
+
+              <div className="min-[700px]:hidden shrink-0">
+                <GlassIconButton
+                  variant={searchOpen || normalizedQuery ? 'tinted' : 'glass'}
+                  aria-label={searchOpen ? 'Close search' : 'Search trips'}
+                  aria-expanded={searchOpen}
+                  onClick={() => {
+                    if (searchOpen) {
+                      setSearchOpen(false);
+                      setSearchQuery('');
+                    } else {
+                      setSearchOpen(true);
+                    }
+                  }}
+                >
+                  {searchOpen ? (
+                    <X size={19} strokeWidth={2} />
+                  ) : (
+                    <Search size={19} strokeWidth={2} />
+                  )}
+                </GlassIconButton>
+              </div>
+            </div>
+
+            {searchOpen && (
+              <div className="min-[700px]:hidden">
+                <GlassInput
+                  ref={searchInputRef}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search trip by name or destination..."
+                  aria-label="Search trips by name or destination"
+                  leadingIcon={<Search size={18} strokeWidth={2} />}
+                  trailingElement={
+                    searchQuery ? (
+                      <button
+                        type="button"
+                        aria-label="Clear search query"
+                        onClick={() => {
+                          setSearchQuery('');
+                          searchInputRef.current?.focus();
+                        }}
+                        className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[var(--tm-text-secondary)] hover:text-[var(--tm-text)] cursor-pointer"
+                      >
+                        <X size={16} strokeWidth={2} />
+                      </button>
+                    ) : null
+                  }
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Count Label */}
+          <div className="flex items-center justify-between px-1">
+            <span className="tm-label text-[var(--tm-text-secondary)]">
               {filteredTrips.length} {filteredTrips.length === 1 ? 'TRIP' : 'TRIPS'}
-            </Typography>
-          </Box>
+            </span>
+          </div>
 
+          {/* Trip Cards Grid or Empty Filter Card */}
           {filteredTrips.length === 0 ? (
-            <Card
-              sx={{
-                borderStyle: 'dashed',
-                borderWidth: 1.5,
-                borderColor: alpha(theme.palette.primary.main, 0.24),
-              }}
-            >
-              <CardContent
-                sx={{
-                  p: 3.5,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  gap: 1.25,
-                }}
-              >
-                <Typography variant="subtitle1" fontWeight={700}>
-                  {normalizedQuery
-                    ? `No trips matching "${searchQuery.trim()}"`
-                    : dateFilter === 'completed'
-                      ? 'No completed trips yet'
-                      : 'No upcoming trips'}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 300 }}>
-                  {normalizedQuery
-                    ? 'Try a different trip name or destination, or switch date filters.'
-                    : dateFilter === 'completed'
-                      ? 'Trips whose end date has passed will appear here.'
-                      : 'Trips starting today or in the future will appear here.'}
-                </Typography>
-                <Stack direction="row" spacing={1} sx={{ mt: 0.5 }}>
-                  {normalizedQuery && (
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      onClick={() => setSearchQuery('')}
-                    >
-                      Clear Search
-                    </Button>
-                  )}
-                  {dateFilter !== 'all' && (
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      onClick={() => setDateFilter('all')}
-                    >
-                      Show All Trips
-                    </Button>
-                  )}
-                </Stack>
-              </CardContent>
-            </Card>
+            <GlassCard className="border-dashed border-2 border-[var(--tm-accent-tint-border)] p-8 text-center flex flex-col items-center gap-3">
+              <h3 className="text-[17px] font-bold text-[var(--tm-text)]">
+                {normalizedQuery
+                  ? `No trips matching "${searchQuery.trim()}"`
+                  : dateFilter === 'completed'
+                    ? 'No completed trips yet'
+                    : 'No upcoming trips'}
+              </h3>
+              <p className="max-w-[320px] text-[14px] font-medium text-[var(--tm-text-secondary)]">
+                {normalizedQuery
+                  ? 'Try a different trip name or destination, or switch date filters.'
+                  : dateFilter === 'completed'
+                    ? 'Trips whose end date has passed will appear here.'
+                    : 'Trips starting today or in the future will appear here.'}
+              </p>
+              <div className="mt-1 flex items-center gap-2.5">
+                {normalizedQuery && (
+                  <GlassButton
+                    variant="glass"
+                    size="sm"
+                    onClick={() => setSearchQuery('')}
+                  >
+                    Clear Search
+                  </GlassButton>
+                )}
+                {dateFilter !== 'all' && (
+                  <GlassButton
+                    variant="tinted"
+                    size="sm"
+                    onClick={() => setDateFilter('all')}
+                  >
+                    Show All Trips
+                  </GlassButton>
+                )}
+              </div>
+            </GlassCard>
           ) : (
-            <Box
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: {
-                  xs: '1fr',
-                  sm: 'repeat(2, minmax(0, 1fr))',
-                  lg: 'repeat(3, minmax(0, 1fr))',
-                },
-                gap: 2,
-                alignItems: 'stretch',
-              }}
-            >
+            <div className="grid grid-cols-1 min-[700px]:grid-cols-2 min-[1101px]:grid-cols-3 gap-4 min-[1101px]:gap-5 items-stretch">
               {filteredTrips.map((trip) => (
                 <TripCard
                   key={trip.id}
@@ -595,37 +521,54 @@ export const TripsPage: React.FC = () => {
                   onDelete={handleDeleteTrip}
                 />
               ))}
-            </Box>
+
+              {/* Tablet & Desktop: Dashed "Plan a new trip" tile */}
+              <button
+                type="button"
+                onClick={handleOpenCreate}
+                className="hidden min-[700px]:flex flex-col items-center justify-center gap-3 min-h-[218px] rounded-[32px] border-2 border-dashed border-[var(--tm-accent-tint-border)] p-6 text-center cursor-pointer transition-all duration-200 hover:bg-[var(--tm-accent-tint)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tm-accent)]"
+              >
+                <span
+                  className="inline-flex items-center justify-center w-12 h-12 rounded-full"
+                  style={{
+                    backgroundColor: 'var(--tm-accent-tint)',
+                    color: 'var(--tm-accent)',
+                    border: '1px solid var(--tm-accent-tint-border)',
+                  }}
+                >
+                  <Plus size={22} strokeWidth={2} />
+                </span>
+                <div>
+                  <div className="text-[16px] font-bold text-[var(--tm-text)]">
+                    Plan a new trip
+                  </div>
+                  <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] mt-0.5">
+                    Add destination, dates &amp; budget
+                  </div>
+                </div>
+              </button>
+            </div>
           )}
-        </Stack>
+        </>
       )}
 
-      <Tooltip title="New Trip" placement="left">
-        <Fab
+      {/* Floating Action Button (Phone bottom-right above tab bar, also accessible on desktop/tablet) */}
+      <div className="fixed bottom-[calc(108px+env(safe-area-inset-bottom))] right-[20px] min-[700px]:bottom-7 min-[700px]:right-8 z-30">
+        <GlassFab
           aria-label="New Trip"
+          title="New Trip"
+          icon={<Plus size={24} strokeWidth={2} />}
           onClick={handleOpenCreate}
-          sx={{
-            position: 'fixed',
-            bottom: { xs: 'calc(92px + env(safe-area-inset-bottom))', md: 28 },
-            right: { xs: 20, md: 32 },
-            zIndex: theme.zIndex.speedDial,
-            width: 56,
-            height: 56,
-            minHeight: 56,
-            borderRadius: '50%',
-            transition: 'transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease',
-            '&:hover': { transform: 'scale(1.06)' },
-            '&:active': { transform: 'scale(0.94)' },
-          }}
-        >
-          <AddIcon sx={{ fontSize: 26 }} />
-        </Fab>
-      </Tooltip>
+        />
+      </div>
 
       <TripFormDialog
         open={dialogOpen}
         initialTrip={editingTrip}
-        onClose={() => setDialogOpen(false)}
+        onClose={() => {
+          setDialogOpen(false);
+          setEditingTrip(null);
+        }}
         onSave={handleSaveTrip}
       />
 
@@ -636,20 +579,23 @@ export const TripsPage: React.FC = () => {
           if (reason === 'clickaway') return;
           setDeletedSnapshot(null);
         }}
-        message={
-          deletedSnapshot
-            ? `Deleted "${deletedSnapshot.trip.name}"`
-            : ''
-        }
-        action={
-          <Button color="primary" size="small" onClick={handleUndoDelete}>
-            Undo
-          </Button>
-        }
         sx={{
-          bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 },
+          bottom: { xs: 'calc(108px + env(safe-area-inset-bottom))', md: 28 },
         }}
-      />
-    </Box>
+      >
+        <Alert
+          severity="info"
+          icon={false}
+          action={
+            <Button color="primary" size="small" onClick={handleUndoDelete}>
+              Undo
+            </Button>
+          }
+          sx={{ borderRadius: '18px' }}
+        >
+          {deletedSnapshot ? `Deleted "${deletedSnapshot.trip.name}"` : ''}
+        </Alert>
+      </Snackbar>
+    </div>
   );
 };

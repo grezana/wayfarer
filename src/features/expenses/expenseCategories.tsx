@@ -1,4 +1,13 @@
 import React from 'react';
+import {
+  Hotel,
+  Plane,
+  Receipt,
+  ShoppingBag,
+  Ticket,
+  TrainFront,
+  Utensils,
+} from 'lucide-react';
 import FlightIcon from '@mui/icons-material/Flight';
 import HotelIcon from '@mui/icons-material/Hotel';
 import RestaurantIcon from '@mui/icons-material/Restaurant';
@@ -13,6 +22,29 @@ export interface ExpenseCategoryMeta {
   label: string;
   color: string;
   icon: React.ReactElement;
+}
+
+export function getExpenseCategoryLucideIcon(
+  category: ExpenseCategory,
+  size = 16
+): React.ReactElement {
+  switch (category) {
+    case 'food':
+      return <Utensils size={size} strokeWidth={2} />;
+    case 'lodging':
+      return <Hotel size={size} strokeWidth={2} />;
+    case 'flights':
+      return <Plane size={size} strokeWidth={2} />;
+    case 'transit':
+      return <TrainFront size={size} strokeWidth={2} />;
+    case 'activities':
+      return <Ticket size={size} strokeWidth={2} />;
+    case 'shopping':
+      return <ShoppingBag size={size} strokeWidth={2} />;
+    case 'other':
+    default:
+      return <Receipt size={size} strokeWidth={2} />;
+  }
 }
 
 export const EXPENSE_CATEGORIES: ExpenseCategoryMeta[] = [

@@ -1,19 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import {
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Snackbar,
-  Stack,
-  Typography,
-} from '@mui/material';
-import SystemUpdateIcon from '@mui/icons-material/SystemUpdate';
-import IosShareIcon from '@mui/icons-material/IosShare';
-import AddBoxOutlinedIcon from '@mui/icons-material/AddBoxOutlined';
+import { Box, Button, Snackbar, Stack } from '@mui/material';
+import { Share, PlusSquare, Smartphone } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { GlassButton, GlassDialog } from './glass';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -199,7 +188,7 @@ export const PwaUpdatePrompt: React.FC = () => {
       anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       message={
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <SystemUpdateIcon fontSize="small" />
+          <Smartphone size={16} strokeWidth={2} />
           <span>New version of Tripmate is ready</span>
         </Box>
       }
@@ -213,11 +202,7 @@ export const PwaUpdatePrompt: React.FC = () => {
           >
             Update
           </Button>
-          <Button
-            color="inherit"
-            size="small"
-            onClick={dismissRefresh}
-          >
+          <Button color="inherit" size="small" onClick={dismissRefresh}>
             Later
           </Button>
         </Stack>
@@ -239,40 +224,48 @@ export const IosInstallHelpDialog: React.FC<IosInstallHelpDialogProps> = ({
   onClose,
 }) => {
   return (
-    <Dialog
+    <GlassDialog
       open={open}
       onClose={onClose}
-      fullWidth
-      maxWidth="xs"
-      PaperProps={{ sx: { borderRadius: '26px' } }}
-    >
-      <DialogTitle sx={{ fontWeight: 700 }}>Install Tripmate on iOS</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 0.5 }}>
-          <Typography variant="body2" color="text.secondary">
-            Install Tripmate to your Home Screen for full-screen offline access:
-          </Typography>
-
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <IosShareIcon color="primary" />
-            <Typography variant="body2">
-              1. Tap the <strong>Share</strong> button in Safari&apos;s toolbar.
-            </Typography>
-          </Box>
-
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <AddBoxOutlinedIcon color="primary" />
-            <Typography variant="body2">
-              2. Scroll down and tap <strong>Add to Home Screen</strong>.
-            </Typography>
-          </Box>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2.5 }}>
-        <Button variant="contained" onClick={onClose}>
+      title="Install Tripmate on iOS"
+      subtitle="Install Tripmate to your Home Screen for full-screen offline access."
+      footer={
+        <GlassButton variant="primary" onClick={onClose}>
           Got it
-        </Button>
-      </DialogActions>
-    </Dialog>
+        </GlassButton>
+      }
+    >
+      <div className="flex flex-col gap-4 py-2">
+        <div className="tm-glass-surface rounded-[20px] p-4 flex items-center gap-3.5">
+          <span
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full shrink-0"
+            style={{
+              backgroundColor: 'var(--tm-accent-tint)',
+              color: 'var(--tm-accent)',
+            }}
+          >
+            <Share size={18} strokeWidth={2} />
+          </span>
+          <p className="text-[14px] text-[var(--tm-text)] leading-snug">
+            1. Tap the <strong>Share</strong> button in Safari&apos;s toolbar.
+          </p>
+        </div>
+
+        <div className="tm-glass-surface rounded-[20px] p-4 flex items-center gap-3.5">
+          <span
+            className="inline-flex items-center justify-center w-10 h-10 rounded-full shrink-0"
+            style={{
+              backgroundColor: 'var(--tm-accent-tint)',
+              color: 'var(--tm-accent)',
+            }}
+          >
+            <PlusSquare size={18} strokeWidth={2} />
+          </span>
+          <p className="text-[14px] text-[var(--tm-text)] leading-snug">
+            2. Scroll down and tap <strong>Add to Home Screen</strong>.
+          </p>
+        </div>
+      </div>
+    </GlassDialog>
   );
 };

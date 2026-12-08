@@ -1,56 +1,72 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Alert, Snackbar } from '@mui/material';
 import {
-  Alert,
-  AppBar,
-  Avatar,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Container,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  IconButton,
-  ListItemIcon,
-  Menu,
-  MenuItem,
-  Paper,
-  Snackbar,
-  Stack,
-  Toolbar,
-  Tooltip,
-  Typography,
-  alpha,
-  useTheme,
-} from '@mui/material';
-import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
-import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
-import AccountBalanceWalletOutlinedIcon from '@mui/icons-material/AccountBalanceWalletOutlined';
-import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
-import CloudOffIcon from '@mui/icons-material/CloudOff';
-import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded';
-import CloudDoneOutlinedIcon from '@mui/icons-material/CloudDoneOutlined';
-import CloudUploadOutlinedIcon from '@mui/icons-material/CloudUploadOutlined';
-import LogoutIcon from '@mui/icons-material/Logout';
-import ArrowBackIosNewRoundedIcon from '@mui/icons-material/ArrowBackIosNewRounded';
+  Bell,
+  Calendar,
+  ChevronLeft,
+  Cloud,
+  CloudOff,
+  CloudUpload,
+  Compass,
+  Download,
+  LogOut,
+  Map as MapIcon,
+  RefreshCw,
+  Search,
+  Settings,
+  User,
+  Wallet,
+  X,
+} from 'lucide-react';
 import {
   IosInstallHelpDialog,
   PwaUpdatePrompt,
   PwaUpdateProvider,
   usePwaInstall,
+  usePwaUpdate,
 } from './PwaPrompts';
 import { useAuth } from '../firebase/AuthContext';
+import { useTrips, type NewTrip } from '../db';
+import { TripFormDialog } from '../features/trips/TripFormDialog';
+import {
+  GlassButton,
+  GlassChip,
+  GlassDialog,
+  GlassIconButton,
+  GlassIconRail,
+  GlassInput,
+  GlassMenuPortal,
+  GlassSidebar,
+  GlassTabBar,
+  type GlassNavItem,
+} from './glass';
 
-const NAV_ITEMS = [
-  { label: 'Trips', path: '/trips', icon: <ExploreOutlinedIcon /> },
-  { label: 'Map', path: '/map', icon: <MapOutlinedIcon /> },
-  { label: 'Budget', path: '/budget', icon: <AccountBalanceWalletOutlinedIcon /> },
-  { label: 'Settings', path: '/settings', icon: <SettingsOutlinedIcon /> },
+const NAV_ITEMS: GlassNavItem[] = [
+  {
+    id: 'trips',
+    label: 'Trips',
+    path: '/trips',
+    icon: <Compass size={22} strokeWidth={2} />,
+  },
+  {
+    id: 'map',
+    label: 'Map',
+    path: '/map',
+    icon: <MapIcon size={22} strokeWidth={2} />,
+  },
+  {
+    id: 'budget',
+    label: 'Budget',
+    path: '/budget',
+    icon: <Wallet size={22} strokeWidth={2} />,
+  },
+  {
+    id: 'settings',
+    label: 'Settings',
+    path: '/settings',
+    icon: <Settings size={22} strokeWidth={2} />,
+  },
 ];
 
 function getFallbackBackPath(pathname: string): string | null {
@@ -60,22 +76,27 @@ function getFallbackBackPath(pathname: string): string | null {
   if (pathname.startsWith('/trips/')) {
     return '/trips';
   }
-  if (
-    pathname.startsWith('/map') ||
-    pathname.startsWith('/budget') ||
-    pathname.startsWith('/settings')
-  ) {
-    return '/trips';
-  }
   return null;
 }
 
-export const AppLayout: React.FC = () => {
+function getPageTitle(pathname: string): string {
+  if (pathname.startsWith('/trips/')) return 'Trip';
+  if (pathname.startsWith('/map')) return 'Map';
+  if (pathname.startsWith('/budget')) return 'Budget';
+  if (pathname.startsWith('/settings/appearance')) return 'Appearance';
+  if (pathname.startsWith('/settings/reminders')) return 'Reminders';
+  if (pathname.startsWith('/settings/backup')) return 'Backup & Restore';
+  if (pathname.startsWith('/settings/about')) return 'About';
+  if (pathname.startsWith('/settings')) return 'Settings';
+  return 'Trips';
+}
+
+const ShellContent: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const theme = useTheme();
-  const isLight = theme.palette.mode === 'light';
   const { canInstall, promptInstall } = usePwaInstall();
+  const { needRefresh, updateServiceWorker } = usePwaUpdate();
+  const { trips, addTrip } = useTrips();
   const {
     user,
     authReady,
@@ -93,19 +114,50 @@ export const AppLayout: React.FC = () => {
   } = useAuth();
 
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
-  const [accountAnchor, setAccountAnchor] = useState<HTMLElement | null>(null);
+  const [newTripOpen, setNewTripOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [syncToast, setSyncToast] = useState<string | null>(null);
 
-  const pillTrackRef = useRef<HTMLDivElement | null>(null);
-  const dragStateRef = useRef<{
-    pointerId: number;
-    startX: number;
-    startSlot: number;
-    hasDragged: boolean;
-  } | null>(null);
-  const suppressClickRef = useRef(false);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [isDraggingPill, setIsDraggingPill] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement | null>(null);
+  const bellContainerRef = useRef<HTMLDivElement | null>(null);
+  const accountContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const isTripDetail = /^\/trips\/[^/]+/.test(location.pathname);
+  const fallbackBackPath = getFallbackBackPath(location.pathname);
+  const pageTitle = getPageTitle(location.pathname);
+
+
+  useEffect(() => {
+    setSearchFocused(false);
+    setBellOpen(false);
+    setAccountOpen(false);
+  }, [location.pathname]);
+
+  const matchingTrips = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return trips
+      .filter(
+        (t) =>
+          t.name.toLowerCase().includes(q) || t.destination.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [trips, searchQuery]);
+
+  const upcomingTrips = useMemo(() => {
+    const today = new Date().toISOString().split('T')[0];
+    return trips
+      .filter((t) => (t.endDate || t.startDate) >= today)
+      .slice()
+      .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''))
+      .slice(0, 3);
+  }, [trips]);
+
+  const hasBellNotification =
+    needRefresh || !isOnline || (Boolean(user) && unmigratedLocalCount > 0);
 
   const handleInstallClick = async () => {
     const result = await promptInstall();
@@ -115,117 +167,21 @@ export const AppLayout: React.FC = () => {
   };
 
   const handleMigrateClick = async () => {
-    setAccountAnchor(null);
+    setAccountOpen(false);
+    setBellOpen(false);
     const count = await migrateLocalTrips();
     if (count > 0) {
-      setSyncToast(`Uploaded ${count} local ${count === 1 ? 'trip' : 'trips'} to your cloud account`);
+      setSyncToast(
+        `Uploaded ${count} local ${count === 1 ? 'trip' : 'trips'} to your cloud account`
+      );
     }
   };
 
   const handleSignOutClick = async () => {
-    setAccountAnchor(null);
+    setAccountOpen(false);
     await signOutUser();
     setSyncToast('Signed out. Using local device storage.');
   };
-
-  const currentTab = NAV_ITEMS.findIndex((item) =>
-    location.pathname.startsWith(item.path)
-  );
-  const activeTabIndex = currentTab === -1 ? 0 : currentTab;
-  const pillPosition = dragIndex ?? activeTabIndex;
-  const isTripDetail = /^\/trips\/[^/]+/.test(location.pathname);
-
-  const handlePillPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    const track = pillTrackRef.current;
-    if (!track) return;
-    const rect = track.getBoundingClientRect();
-    const touchedSlot = Math.max(
-      0,
-      Math.min(
-        NAV_ITEMS.length - 1,
-        Math.floor(((e.clientX - rect.left) / Math.max(1, rect.width)) * NAV_ITEMS.length)
-      )
-    );
-    dragStateRef.current = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startSlot: touchedSlot,
-      hasDragged: false,
-    };
-  };
-
-  const handlePillPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const state = dragStateRef.current;
-    const track = pillTrackRef.current;
-    if (!state || !track || state.pointerId !== e.pointerId) return;
-    const deltaX = e.clientX - state.startX;
-    if (!state.hasDragged && Math.abs(deltaX) > 6) {
-      state.hasDragged = true;
-      setIsDraggingPill(true);
-      try {
-        track.setPointerCapture(e.pointerId);
-      } catch {
-        // Ignore if pointer capture is unavailable
-      }
-    }
-    if (state.hasDragged) {
-      const rect = track.getBoundingClientRect();
-      const colWidth = Math.max(1, rect.width / NAV_ITEMS.length);
-      const nextPos = Math.max(
-        0,
-        Math.min(NAV_ITEMS.length - 1, state.startSlot + deltaX / colWidth)
-      );
-      setDragIndex(nextPos);
-    }
-  };
-
-  const finishPillDrag = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
-    const state = dragStateRef.current;
-    const track = pillTrackRef.current;
-    if (!state || state.pointerId !== e.pointerId) return;
-
-    if (state.hasDragged) {
-      suppressClickRef.current = true;
-      window.setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 60);
-
-      if (track) {
-        try {
-          if (track.hasPointerCapture(e.pointerId)) {
-            track.releasePointerCapture(e.pointerId);
-          }
-        } catch {
-          // Ignore release failures
-        }
-      }
-
-      if (!cancelled && track) {
-        const rect = track.getBoundingClientRect();
-        const colWidth = Math.max(1, rect.width / NAV_ITEMS.length);
-        const deltaX = e.clientX - state.startX;
-        const rawPos = Math.max(
-          0,
-          Math.min(NAV_ITEMS.length - 1, state.startSlot + deltaX / colWidth)
-        );
-        let targetIdx = Math.round(rawPos);
-        if (targetIdx === state.startSlot && Math.abs(deltaX) > 22) {
-          targetIdx = Math.max(
-            0,
-            Math.min(NAV_ITEMS.length - 1, state.startSlot + (deltaX > 0 ? 1 : -1))
-          );
-        }
-        navigate(NAV_ITEMS[targetIdx].path);
-      }
-    }
-
-    dragStateRef.current = null;
-    setDragIndex(null);
-    setIsDraggingPill(false);
-  };
-
-  const fallbackBackPath = getFallbackBackPath(location.pathname);
 
   const handleBack = () => {
     if (!fallbackBackPath) return;
@@ -241,714 +197,530 @@ export const AppLayout: React.FC = () => {
     }
   };
 
+  const handleCreateTripFromShell = async (data: NewTrip) => {
+    const id = await addTrip(data);
+    setNewTripOpen(false);
+    navigate(`/trips/${id}`);
+  };
+
   return (
-    <PwaUpdateProvider>
-      <Box
-        sx={{
-          position: 'relative',
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: '100dvh',
-          bgcolor: 'background.default',
-          overflowX: 'clip',
-        }}
-      >
-        {/* Fixed ColorOS 17 ambient mesh backdrop */}
-        <Box
-          aria-hidden
-          sx={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 0,
-            pointerEvents: 'none',
-            background: theme.glass.ambientMesh,
-            transition: 'background 0.35s ease',
-          }}
+    <div className="min-h-[100dvh] w-full bg-[var(--tm-bg)] text-[var(--tm-text)] flex flex-col min-[700px]:flex-row min-[700px]:gap-5 min-[700px]:p-4 min-[1101px]:gap-7 min-[1101px]:p-5 max-w-[1680px] mx-auto">
+      <PwaUpdatePrompt />
+
+      {/* Tablet (700-1100px): 88px glass icon rail */}
+      <div className="hidden min-[700px]:flex min-[1101px]:hidden">
+        <GlassIconRail
+          items={NAV_ITEMS}
+          activePath={location.pathname}
+          onSelect={(path) => navigate(path)}
+          onNewTrip={() => setNewTripOpen(true)}
         />
+      </div>
 
-        <Box
-          sx={{
-            position: 'relative',
-            zIndex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            flex: 1,
-            minWidth: 0,
+      {/* Desktop (> 1100px): 240px glass sidebar */}
+      <div className="hidden min-[1101px]:flex">
+        <GlassSidebar
+          items={NAV_ITEMS}
+          activePath={location.pathname}
+          onSelect={(path) => navigate(path)}
+          onNewTrip={() => setNewTripOpen(true)}
+        />
+      </div>
+
+      {/* Main Content Column */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar */}
+        <header
+          style={{
+            paddingTop: 'max(12px, env(safe-area-inset-top))',
           }}
+          className={[
+            'sticky top-0 z-30 flex items-center justify-between gap-4 px-5 pb-3',
+            'min-[700px]:px-2 min-[700px]:pt-1 min-[700px]:pb-4',
+            'min-[1101px]:px-[28px] min-[1101px]:pt-2 min-[1101px]:pb-3',
+            isTripDetail ? 'min-[700px]:relative max-[699px]:fixed max-[699px]:inset-x-0 max-[699px]:top-0' : '',
+          ].join(' ')}
         >
-          <PwaUpdatePrompt />
-
-        <AppBar
-          position={isTripDetail ? 'fixed' : 'sticky'}
-          elevation={0}
-          sx={{
-            top: 0,
-            left: 0,
-            right: 0,
-            bgcolor: 'transparent',
-            backgroundImage: 'none',
-            borderBottom: 'none',
-            boxShadow: 'none',
-            color: isTripDetail && !isLight ? '#FFFFFF' : 'text.primary',
-            pt: 'env(safe-area-inset-top)',
-            overflow: 'visible',
-          }}
-        >
-          {/* Multi-layer progressive blurred translucent backdrop blended with top UI & status bar */}
-          <Box
-            aria-hidden
-            sx={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: isTripDetail ? -12 : -24,
-              pointerEvents: 'none',
-              zIndex: 0,
-            }}
-          >
-            <Box
-              sx={{
-                position: 'absolute',
-                inset: 0,
-                backdropFilter: isTripDetail
-                  ? 'blur(10px) saturate(140%)'
-                  : 'blur(16px) saturate(175%)',
-                WebkitBackdropFilter: isTripDetail
-                  ? 'blur(10px) saturate(140%)'
-                  : 'blur(16px) saturate(175%)',
-                maskImage: isTripDetail
-                  ? 'linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0) 100%)'
-                  : 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 44%, rgba(0,0,0,0.42) 76%, rgba(0,0,0,0) 100%)',
-                WebkitMaskImage: isTripDetail
-                  ? 'linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0) 100%)'
-                  : 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 44%, rgba(0,0,0,0.42) 76%, rgba(0,0,0,0) 100%)',
-              }}
-            />
-            {!isTripDetail && (
-              <>
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    inset: 0,
-                    backdropFilter: 'blur(30px) saturate(190%)',
-                    WebkitBackdropFilter: 'blur(30px) saturate(190%)',
-                    maskImage:
-                      'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.78) 32%, rgba(0,0,0,0.16) 64%, rgba(0,0,0,0) 88%)',
-                    WebkitMaskImage:
-                      'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.78) 32%, rgba(0,0,0,0.16) 64%, rgba(0,0,0,0) 88%)',
-                  }}
-                />
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    inset: 0,
-                    background: `linear-gradient(to bottom, ${alpha(
-                      theme.palette.background.default,
-                      isLight ? 0.58 : 0.62
-                    )} 0%, ${alpha(
-                      theme.palette.background.default,
-                      isLight ? 0.24 : 0.26
-                    )} 54%, ${alpha(theme.palette.background.default, 0)} 100%)`,
-                  }}
-                />
-              </>
-            )}
-          </Box>
-
-          <Toolbar
-            sx={{
-              position: 'relative',
-              zIndex: 1,
-              minHeight: 62,
-              justifyContent: 'space-between',
-              width: '100%',
-              maxWidth: 'lg',
-              mx: 'auto',
-              px: { xs: 2, sm: 3 },
-            }}
-          >
-            <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 42 }}>
-              {fallbackBackPath ? (
-                <Tooltip title="Back">
-                  <IconButton
-                    onClick={handleBack}
-                    aria-label="Back"
-                    sx={{
-                      width: 42,
-                      height: 42,
-                      minWidth: 42,
-                      minHeight: 42,
-                      borderRadius: '50%',
-                      color: 'text.primary',
-                      background: isLight
-                        ? 'linear-gradient(145deg, rgba(255, 255, 255, 0.84) 0%, rgba(255, 255, 255, 0.50) 100%)'
-                        : 'linear-gradient(145deg, rgba(46, 58, 74, 0.74) 0%, rgba(22, 30, 40, 0.48) 100%)',
-                      backdropFilter: 'blur(24px) saturate(190%)',
-                      WebkitBackdropFilter: 'blur(24px) saturate(190%)',
-                      border: isLight
-                        ? '1px solid rgba(255, 255, 255, 0.90)'
-                        : '1px solid rgba(255, 255, 255, 0.22)',
-                      boxShadow: isLight
-                        ? '0 8px 24px rgba(15, 23, 42, 0.10), inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(15, 23, 42, 0.04)'
-                        : '0 10px 26px rgba(0, 0, 0, 0.48), inset 0 1.5px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(0, 0, 0, 0.24)',
-                      flexShrink: 0,
-                      transition:
-                        'transform 0.16s ease, background 0.2s ease, box-shadow 0.2s ease',
-                      '&:hover': {
-                        transform: 'scale(1.04)',
-                        background: isLight
-                          ? 'linear-gradient(145deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.68) 100%)'
-                          : 'linear-gradient(145deg, rgba(58, 72, 92, 0.84) 0%, rgba(30, 40, 52, 0.64) 100%)',
-                      },
-                      '&:active': {
-                        transform: 'scale(0.94)',
-                      },
-                    }}
-                  >
-                    <ArrowBackIosNewRoundedIcon sx={{ fontSize: 16, ml: '-1px' }} />
-                  </IconButton>
-                </Tooltip>
-              ) : (
-                <Stack direction="row" spacing={1.25} alignItems="center" sx={{ minWidth: 0 }}>
-                  <Box
-                    sx={{
-                      width: 38,
-                      height: 38,
-                      borderRadius: '12px',
-                      bgcolor: alpha(theme.palette.primary.main, isLight ? 0.12 : 0.18),
-                      border: `1px solid ${alpha(theme.palette.primary.main, isLight ? 0.26 : 0.36)}`,
-                      boxShadow: isLight
-                        ? 'inset 0 1px 0 rgba(255, 255, 255, 0.7)'
-                        : 'inset 0 1px 0 rgba(255, 255, 255, 0.14)',
-                      color: 'primary.main',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <ExploreOutlinedIcon fontSize="small" />
-                  </Box>
-                  <Typography
-                    variant="h5"
-                    noWrap
-                    sx={{
-                      fontWeight: 800,
-                      letterSpacing: '-0.028em',
-                      fontSize: { xs: '1.375rem', sm: '1.5rem' },
-                    }}
-                  >
-                    Trips
-                  </Typography>
-                </Stack>
-              )}
-            </Box>
-
-            <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
-              {!isOnline && (
-                <Chip
-                  size="small"
-                  color="warning"
-                  icon={<CloudOffIcon sx={{ fontSize: 15 }} />}
-                  label="Offline"
-                  sx={{ fontWeight: 600 }}
-                />
-              )}
-
-              {canInstall && (
-                <Button
-                  size="small"
-                  startIcon={<DownloadRoundedIcon sx={{ fontSize: 17 }} />}
-                  onClick={handleInstallClick}
-                  sx={{
-                    height: 40,
-                    px: 1.75,
-                    borderRadius: 999,
-                    fontSize: '0.82rem',
-                    fontWeight: 600,
-                    color: 'text.primary',
-                    background: theme.glass.controlBg,
-                    backdropFilter: theme.glass.menuBackdrop,
-                    WebkitBackdropFilter: theme.glass.menuBackdrop,
-                    border: theme.glass.border,
-                    boxShadow: theme.glass.shadow,
-                    '&:hover': {
-                      background: isLight
-                        ? 'rgba(255, 255, 255, 0.92)'
-                        : 'rgba(38, 48, 62, 0.8)',
-                    },
+          {/* Left Zone: Back button or Page Title / Brand */}
+          <div className="flex items-center gap-3 min-w-0">
+            {fallbackBackPath ? (
+              <div className={location.pathname.startsWith('/settings/') ? 'min-[700px]:hidden' : ''}>
+                <GlassIconButton
+                  variant="glass"
+                  aria-label="Back"
+                  onClick={handleBack}
+                >
+                  <ChevronLeft size={20} strokeWidth={2} />
+                </GlassIconButton>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2.5 min-[700px]:hidden">
+                <span
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-[14px] shrink-0"
+                  style={{
+                    backgroundColor: 'var(--tm-accent-tint)',
+                    color: 'var(--tm-accent)',
+                    border: '1px solid var(--tm-accent-tint-border)',
+                    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
                   }}
                 >
-                  Install
-                </Button>
-              )}
+                  <Compass size={20} strokeWidth={2} />
+                </span>
+              </div>
+            )}
 
-              {authReady && !user && (
-                <Tooltip title="Sign in with Google">
-                  <IconButton
-                    onClick={signInWithGoogle}
-                    disabled={signingIn}
-                    aria-label="Sign in with Google"
-                    sx={{
-                      width: 40,
-                      height: 40,
-                      minWidth: 40,
-                      minHeight: 40,
-                      borderRadius: '50%',
-                      color: 'text.primary',
-                      background: theme.glass.controlBg,
-                      backdropFilter: theme.glass.menuBackdrop,
-                      WebkitBackdropFilter: theme.glass.menuBackdrop,
-                      border: theme.glass.border,
-                      boxShadow: theme.glass.shadow,
-                      '&:hover': {
-                        background: isLight
-                          ? 'rgba(255, 255, 255, 0.92)'
-                          : 'rgba(38, 48, 62, 0.8)',
-                      },
-                    }}
-                  >
-                    {signingIn ? (
-                      <CircularProgress size={17} color="inherit" />
-                    ) : (
-                      <PersonOutlineRoundedIcon sx={{ fontSize: 20 }} />
-                    )}
-                  </IconButton>
-                </Tooltip>
-              )}
+            {!isTripDetail && (
+              <h1
+                className="text-[22px] min-[1101px]:text-[26px] font-extrabold tracking-[-0.03em] text-[var(--tm-text)] truncate"
+                style={{ fontFamily: 'var(--tm-font-heading)' }}
+              >
+                {pageTitle}
+              </h1>
+            )}
+          </div>
 
-              {user && (
-                <Tooltip title="Account & Cloud Sync">
-                  <IconButton
-                    onClick={(e) => setAccountAnchor(e.currentTarget)}
-                    aria-label="Account and cloud sync menu"
-                    sx={{
-                      position: 'relative',
-                      width: 40,
-                      height: 40,
-                      minWidth: 40,
-                      minHeight: 40,
-                      p: 0.35,
-                      borderRadius: '50%',
-                      background: theme.glass.controlBg,
-                      backdropFilter: theme.glass.menuBackdrop,
-                      WebkitBackdropFilter: theme.glass.menuBackdrop,
-                      border: theme.glass.border,
-                      boxShadow: theme.glass.shadow,
-                    }}
+          {/* Right Zone: Search (Tablet 190px / Desktop 300px), Offline/Install, Bell, Profile */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {!isOnline && (
+              <GlassChip
+                tone="warning"
+                icon={<CloudOff size={14} strokeWidth={2} />}
+                label="Offline"
+              />
+            )}
+
+            {canInstall && (
+              <GlassButton
+                variant="glass"
+                size="sm"
+                startIcon={<Download size={16} strokeWidth={2} />}
+                onClick={handleInstallClick}
+                className="hidden sm:inline-flex"
+              >
+                Install
+              </GlassButton>
+            )}
+
+            {/* Tablet (190px) & Desktop (300px) Search */}
+            <div
+              ref={searchContainerRef}
+              className="relative hidden min-[700px]:block w-[190px] min-[1101px]:w-[300px]"
+            >
+              <GlassInput
+                value={searchQuery}
+                onFocus={() => setSearchFocused(true)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSearchFocused(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setSearchQuery('');
+                    setSearchFocused(false);
+                  } else if (e.key === 'Enter' && matchingTrips.length > 0) {
+                    const target = matchingTrips[0];
+                    if (target.id !== undefined) {
+                      navigate(`/trips/${target.id}`);
+                      setSearchQuery('');
+                      setSearchFocused(false);
+                    }
+                  }
+                }}
+                placeholder="Search trips..."
+                aria-label="Search trips"
+                leadingIcon={<Search size={17} strokeWidth={2} />}
+                trailingElement={
+                  searchQuery ? (
+                    <button
+                      type="button"
+                      aria-label="Clear search"
+                      onClick={() => setSearchQuery('')}
+                      className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--tm-text-secondary)] hover:text-[var(--tm-text)] cursor-pointer"
+                    >
+                      <X size={15} strokeWidth={2} />
+                    </button>
+                  ) : null
+                }
+              />
+
+              <GlassMenuPortal
+                open={searchFocused && searchQuery.trim().length > 0}
+                anchorRef={searchContainerRef}
+                onClose={() => setSearchFocused(false)}
+                align="right"
+                width={264}
+                maxHeight={260}
+                role="listbox"
+                ariaLabel="Matching trips"
+                className="p-1.5 rounded-[20px]"
+              >
+                {matchingTrips.length === 0 ? (
+                  <div className="px-2.5 py-2 text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                    No trips matching &ldquo;{searchQuery.trim()}&rdquo;
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-0.5">
+                    {matchingTrips.map((trip) => (
+                      <button
+                        key={trip.id}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        onClick={() => {
+                          if (trip.id !== undefined) {
+                            navigate(`/trips/${trip.id}`);
+                            setSearchQuery('');
+                            setSearchFocused(false);
+                          }
+                        }}
+                        className="flex flex-col items-start text-left px-2.5 py-1.5 min-h-[38px] rounded-[12px] hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+                      >
+                        <span className="text-[13px] font-bold text-[var(--tm-text)] truncate w-full">
+                          {trip.name}
+                        </span>
+                        <span className="text-[11px] font-medium text-[var(--tm-text-secondary)] truncate w-full">
+                          {trip.destination} · {trip.startDate}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </GlassMenuPortal>
+            </div>
+
+            {/* Bell Notifications Popover */}
+            <div ref={bellContainerRef} className="relative">
+              <GlassIconButton
+                variant="glass"
+                aria-label="Notifications and alerts"
+                aria-expanded={bellOpen}
+                badge={hasBellNotification}
+                onClick={() => {
+                  setBellOpen((prev) => !prev);
+                  setAccountOpen(false);
+                }}
+              >
+                <Bell size={20} strokeWidth={2} />
+              </GlassIconButton>
+
+              <GlassMenuPortal
+                open={bellOpen}
+                anchorRef={bellContainerRef}
+                onClose={() => setBellOpen(false)}
+                align="right"
+                width={268}
+                maxHeight={340}
+                ariaLabel="Notifications and alerts"
+                className="p-3 rounded-[22px] gap-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="tm-label text-[var(--tm-text-secondary)]">
+                    Activity &amp; Status
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Close notifications"
+                    onClick={() => setBellOpen(false)}
+                    className="inline-flex items-center justify-center min-h-[30px] px-2 -mr-1 rounded-full text-[11.5px] font-bold text-[var(--tm-accent)] hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
                   >
-                    <Avatar
-                      src={user.photoURL ?? undefined}
+                    Close
+                  </button>
+                </div>
+
+                {needRefresh && (
+                  <div className="tm-glass-surface rounded-[16px] p-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-bold text-[var(--tm-text)]">
+                        App update ready
+                      </div>
+                      <div className="text-[11px] font-medium text-[var(--tm-text-secondary)]">
+                        Reload to apply the latest version
+                      </div>
+                    </div>
+                    <GlassButton
+                      variant="primary"
+                      size="sm"
+                      startIcon={<RefreshCw size={13} strokeWidth={2} />}
+                      onClick={() => updateServiceWorker(true)}
+                    >
+                      Update
+                    </GlassButton>
+                  </div>
+                )}
+
+                {user && unmigratedLocalCount > 0 && (
+                  <div className="tm-glass-surface rounded-[16px] p-2.5 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[12.5px] font-bold text-[var(--tm-text)]">
+                        {unmigratedLocalCount} local{' '}
+                        {unmigratedLocalCount === 1 ? 'trip' : 'trips'}
+                      </div>
+                      <div className="text-[11px] font-medium text-[var(--tm-text-secondary)]">
+                        Ready to upload to cloud sync
+                      </div>
+                    </div>
+                    <GlassButton
+                      variant="tinted"
+                      size="sm"
+                      loading={syncing}
+                      onClick={handleMigrateClick}
+                    >
+                      Upload
+                    </GlassButton>
+                  </div>
+                )}
+
+                {upcomingTrips.length > 0 ? (
+                  <div className="flex flex-col gap-1">
+                    <span className="tm-label text-[var(--tm-text-secondary)] px-1">
+                      Upcoming Trips
+                    </span>
+                    {upcomingTrips.map((trip) => (
+                      <button
+                        key={trip.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          if (trip.id !== undefined) {
+                            navigate(`/trips/${trip.id}`);
+                            setBellOpen(false);
+                          }
+                        }}
+                        className="flex items-center gap-2.5 px-2 py-1.5 min-h-[38px] rounded-[12px] text-left hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+                      >
+                        <span
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0"
+                          style={{
+                            backgroundColor: 'var(--tm-accent-tint)',
+                            color: 'var(--tm-accent)',
+                          }}
+                        >
+                          <Calendar size={14} strokeWidth={2} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[12.5px] font-bold text-[var(--tm-text)] truncate">
+                            {trip.name}
+                          </div>
+                          <div className="text-[11px] font-medium text-[var(--tm-text-secondary)] truncate">
+                            {trip.destination} · {trip.startDate}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  !needRefresh &&
+                  !(user && unmigratedLocalCount > 0) && (
+                    <div className="py-2 text-center text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                      No upcoming alerts.
+                    </div>
+                  )
+                )}
+              </GlassMenuPortal>
+            </div>
+
+            {/* Profile / Auth Button */}
+            {authReady && !user && (
+              <GlassIconButton
+                variant="glass"
+                aria-label="Sign in with Google"
+                title="Sign in with Google"
+                disabled={signingIn}
+                onClick={signInWithGoogle}
+              >
+                {signingIn ? (
+                  <RefreshCw size={18} strokeWidth={2} className="animate-spin" />
+                ) : (
+                  <User size={20} strokeWidth={2} />
+                )}
+              </GlassIconButton>
+            )}
+
+            {user && (
+              <div ref={accountContainerRef} className="relative">
+                <GlassIconButton
+                  variant="glass"
+                  aria-label="Account and cloud sync menu"
+                  aria-expanded={accountOpen}
+                  onClick={() => {
+                    setAccountOpen((prev) => !prev);
+                    setBellOpen(false);
+                  }}
+                >
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
                       alt={user.displayName ?? 'Account'}
-                      sx={{
-                        width: 30,
-                        height: 30,
-                        fontSize: '0.78rem',
-                        fontWeight: 700,
-                        bgcolor: 'primary.main',
-                        color: 'primary.contrastText',
+                      referrerPolicy="no-referrer"
+                      className="w-8 h-8 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span
+                      className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[12px] font-bold"
+                      style={{
+                        backgroundColor: 'var(--tm-accent)',
+                        color: 'var(--tm-on-accent)',
                       }}
                     >
                       {(user.displayName || user.email || 'T')[0].toUpperCase()}
-                    </Avatar>
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        bottom: 2,
-                        right: 2,
-                        width: 9,
-                        height: 9,
-                        borderRadius: '50%',
-                        bgcolor: isOnline ? 'success.main' : 'warning.main',
-                        border: `1.5px solid ${theme.palette.background.default}`,
-                      }}
-                    />
-                  </IconButton>
-                </Tooltip>
-              )}
-            </Stack>
-          </Toolbar>
-        </AppBar>
+                    </span>
+                  )}
+                </GlassIconButton>
 
-        <Container
-          component="main"
-          maxWidth="lg"
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            pt: isTripDetail ? 0 : { xs: 1.25, md: 2.5 },
-            pb: 'calc(96px + env(safe-area-inset-bottom))',
-            px: { xs: 2, sm: 3 },
-            display: 'flex',
-            flexDirection: 'column',
-          }}
+                <GlassMenuPortal
+                  open={accountOpen}
+                  anchorRef={accountContainerRef}
+                  onClose={() => setAccountOpen(false)}
+                  align="right"
+                  width={224}
+                  maxHeight={240}
+                  ariaLabel="Account menu"
+                  className="p-3 rounded-[22px] gap-2.5"
+                >
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <div className="text-[13px] font-bold text-[var(--tm-text)] truncate">
+                      {user.displayName || 'Tripmate Account'}
+                    </div>
+                    <div className="text-[11.5px] font-medium text-[var(--tm-text-secondary)] truncate">
+                      {user.email}
+                    </div>
+                    <div className="pt-1.5">
+                      <GlassChip
+                        tone="success"
+                        icon={<Cloud size={12} strokeWidth={2} />}
+                        label="Cloud Sync Active"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="h-px bg-[var(--tm-glass-border)] opacity-60" />
+
+                  <div className="flex flex-col gap-1">
+                    {unmigratedLocalCount > 0 && (
+                      <GlassButton
+                        variant="tinted"
+                        size="sm"
+                        fullWidth
+                        loading={syncing}
+                        startIcon={<CloudUpload size={15} strokeWidth={2} />}
+                        onClick={handleMigrateClick}
+                      >
+                        Upload {unmigratedLocalCount} Local{' '}
+                        {unmigratedLocalCount === 1 ? 'Trip' : 'Trips'}
+                      </GlassButton>
+                    )}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleSignOutClick}
+                      className="flex items-center gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/12 transition-colors cursor-pointer"
+                    >
+                      <LogOut size={14} strokeWidth={2} className="shrink-0" />
+                      <span>Sign out</span>
+                    </button>
+                  </div>
+                </GlassMenuPortal>
+              </div>
+            )}
+          </div>
+        </header>
+
+        {/* Main Screen Container */}
+        <main
+          className={[
+            'flex-1 min-w-0 flex flex-col w-full',
+            isTripDetail
+              ? 'px-4 sm:px-6 min-[700px]:px-2 min-[1101px]:px-[28px]'
+              : 'px-4 sm:px-6 pt-2 min-[700px]:px-2 min-[1101px]:px-[28px]',
+            'pb-[calc(112px+env(safe-area-inset-bottom))] min-[700px]:pb-7',
+          ].join(' ')}
         >
           <Outlet />
-        </Container>
+        </main>
+      </div>
 
-        {/* Bottom progressive blurred liquid glass curtain behind floating pilled nav */}
-        <Box
-          aria-hidden
-          sx={{
-            position: 'fixed',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: 'calc(112px + env(safe-area-inset-bottom))',
-            zIndex: theme.zIndex.appBar - 1,
-            pointerEvents: 'none',
-          }}
-        >
-          <Box
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              backdropFilter: 'blur(16px) saturate(175%)',
-              WebkitBackdropFilter: 'blur(16px) saturate(175%)',
-              maskImage:
-                'linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 42%, rgba(0,0,0,0.4) 74%, rgba(0,0,0,0) 100%)',
-              WebkitMaskImage:
-                'linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 42%, rgba(0,0,0,0.4) 74%, rgba(0,0,0,0) 100%)',
-            }}
-          />
-          <Box
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              backdropFilter: 'blur(30px) saturate(195%)',
-              WebkitBackdropFilter: 'blur(30px) saturate(195%)',
-              maskImage:
-                'linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.78) 30%, rgba(0,0,0,0.16) 62%, rgba(0,0,0,0) 86%)',
-              WebkitMaskImage:
-                'linear-gradient(to top, rgba(0,0,0,1) 0%, rgba(0,0,0,0.78) 30%, rgba(0,0,0,0.16) 62%, rgba(0,0,0,0) 86%)',
-            }}
-          />
-          <Box
-            sx={{
-              position: 'absolute',
-              inset: 0,
-              background: `linear-gradient(to top, ${alpha(
-                theme.palette.background.default,
-                isLight ? 0.82 : 0.84
-              )} 0%, ${alpha(
-                theme.palette.background.default,
-                isLight ? 0.42 : 0.44
-              )} 52%, ${alpha(theme.palette.background.default, 0)} 100%)`,
-            }}
-          />
-        </Box>
+      {/* Phone (< 700px): Floating bottom glass tab bar */}
+      <div className="min-[700px]:hidden">
+        <GlassTabBar
+          items={NAV_ITEMS}
+          activePath={location.pathname}
+          onSelect={(path) => navigate(path)}
+        />
+      </div>
 
-        <Box
-          component="nav"
-          aria-label="Primary navigation"
-          sx={{
-            position: 'fixed',
-            bottom: 'calc(14px + env(safe-area-inset-bottom))',
-            left: 16,
-            right: 16,
-            zIndex: theme.zIndex.appBar,
-            pointerEvents: 'none',
-            display: 'flex',
-            justifyContent: 'center',
-          }}
-        >
-          <Paper
-            elevation={0}
-            sx={{
-              pointerEvents: 'auto',
-              width: '100%',
-              maxWidth: 356,
-              borderRadius: 9999,
-              overflow: 'hidden',
-              px: 0.5,
-              background: theme.glass.pillTrackBg,
-              backdropFilter: theme.glass.menuBackdrop,
-              WebkitBackdropFilter: theme.glass.menuBackdrop,
-              border: theme.glass.border,
-              boxShadow: isLight
-                ? '0 16px 42px rgba(15, 23, 42, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.96), inset 0 -1px 0 rgba(15, 23, 42, 0.04)'
-                : '0 18px 44px rgba(0, 0, 0, 0.62), inset 0 1.5px 0 rgba(255, 255, 255, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.3)',
-            }}
-          >
-            <Box
-              ref={pillTrackRef}
-              onPointerDown={handlePillPointerDown}
-              onPointerMove={handlePillPointerMove}
-              onPointerUp={(e) => finishPillDrag(e, false)}
-              onPointerCancel={(e) => finishPillDrag(e, true)}
-              sx={{
-                position: 'relative',
-                display: 'grid',
-                gridTemplateColumns: `repeat(${NAV_ITEMS.length}, minmax(0, 1fr))`,
-                alignItems: 'center',
-                height: 62,
-                touchAction: 'pan-y',
-                userSelect: 'none',
-                WebkitUserSelect: 'none',
-              }}
-            >
-              {/* Animated progressive liquid-glass active pill lens */}
-              <Box
-                aria-hidden
-                sx={{
-                  position: 'absolute',
-                  top: 0,
-                  bottom: 0,
-                  left: 0,
-                  width: `${100 / NAV_ITEMS.length}%`,
-                  pointerEvents: 'none',
-                  zIndex: 1,
-                  transform: `translate3d(${pillPosition * 100}%, 0, 0)`,
-                  transition: isDraggingPill
-                    ? 'none'
-                    : 'transform 0.42s cubic-bezier(0.22, 1.24, 0.36, 1)',
-                  willChange: 'transform',
-                }}
-              >
-                <Box
-                  sx={{
-                    position: 'relative',
-                    height: 'calc(100% - 10px)',
-                    mx: '3px',
-                    my: '5px',
-                    borderRadius: 9999,
-                    overflow: 'hidden',
-                    background: isLight
-                      ? `linear-gradient(150deg, rgba(255, 255, 255, 0.88) 0%, ${alpha(
-                          theme.palette.primary.main,
-                          0.16
-                        )} 52%, ${alpha(theme.palette.primary.main, 0.24)} 100%)`
-                      : `linear-gradient(150deg, rgba(255, 255, 255, 0.20) 0%, ${alpha(
-                          theme.palette.primary.main,
-                          0.26
-                        )} 48%, ${alpha(theme.palette.primary.main, 0.34)} 100%)`,
-                    backdropFilter: isDraggingPill
-                      ? 'blur(26px) saturate(230%) contrast(1.06)'
-                      : 'blur(20px) saturate(210%)',
-                    WebkitBackdropFilter: isDraggingPill
-                      ? 'blur(26px) saturate(230%) contrast(1.06)'
-                      : 'blur(20px) saturate(210%)',
-                    border: `1px solid ${alpha(
-                      theme.palette.primary.main,
-                      isLight ? 0.34 : 0.46
-                    )}`,
-                    boxShadow: isDraggingPill
-                      ? `${theme.glass.pillActiveShadow}, 0 8px 24px ${alpha(
-                          theme.palette.primary.main,
-                          isLight ? 0.26 : 0.38
-                        )}, inset 0 1.5px 0 rgba(255, 255, 255, ${
-                          isLight ? 0.96 : 0.42
-                        }), inset 0 -1.5px 0 rgba(0, 0, 0, ${isLight ? 0.06 : 0.32})`
-                      : `${theme.glass.pillActiveShadow}, inset 0 1.5px 0 rgba(255, 255, 255, ${
-                          isLight ? 0.92 : 0.34
-                        }), inset 0 -1px 0 rgba(0, 0, 0, ${isLight ? 0.04 : 0.28})`,
-                    transform: isDraggingPill ? 'scale(1.06, 0.94)' : 'scale(1, 1)',
-                    transition:
-                      'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, backdrop-filter 0.22s ease',
-                  }}
-                >
-                  {/* Progressive inner liquid refraction sheen */}
-                  <Box
-                    sx={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: 'inherit',
-                      background: isLight
-                        ? 'radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.90) 0%, rgba(255, 255, 255, 0.22) 48%, rgba(255, 255, 255, 0) 76%)'
-                        : 'radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.07) 48%, rgba(255, 255, 255, 0) 76%)',
-                      pointerEvents: 'none',
-                    }}
-                  />
-                </Box>
-              </Box>
+      {/* Shell New Trip Dialog (triggered by Sidebar/Rail New Trip button) */}
+      <TripFormDialog
+        open={newTripOpen}
+        initialTrip={null}
+        onClose={() => setNewTripOpen(false)}
+        onSave={handleCreateTripFromShell}
+      />
 
-              {NAV_ITEMS.map((item, idx) => {
-                const proximity = Math.max(0, 1 - Math.abs(pillPosition - idx));
-                const isSelected = proximity > 0.5;
-                const isCurrentRoute = idx === activeTabIndex;
-                return (
-                  <Box
-                    key={item.path}
-                    component="button"
-                    type="button"
-                    aria-label={item.label}
-                    aria-current={isCurrentRoute ? 'page' : undefined}
-                    onClick={() => {
-                      if (suppressClickRef.current) return;
-                      navigate(item.path);
-                    }}
-                    sx={{
-                      position: 'relative',
-                      zIndex: 2,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '2px',
-                      height: '100%',
-                      minHeight: 48,
-                      minWidth: 0,
-                      p: 0,
-                      border: 'none',
-                      bgcolor: 'transparent',
-                      cursor: 'pointer',
-                      outline: 'none',
-                      borderRadius: 9999,
-                      WebkitTapHighlightColor: 'transparent',
-                      color: isSelected
-                        ? theme.glass.pillActiveColor
-                        : theme.palette.text.secondary,
-                      transition: 'color 0.2s ease',
-                      '&:focus-visible': {
-                        boxShadow: `inset 0 0 0 2px ${alpha(theme.palette.primary.main, 0.7)}`,
-                      },
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        transform: `scale(${(1 + proximity * 0.09).toFixed(3)})`,
-                        transition: isDraggingPill
-                          ? 'none'
-                          : 'transform 0.28s cubic-bezier(0.22, 1.24, 0.36, 1)',
-                        '& svg': {
-                          fontSize: 21,
-                        },
-                      }}
-                    >
-                      {item.icon}
-                    </Box>
-                    <Typography
-                      component="span"
-                      sx={{
-                        fontSize: '0.665rem',
-                        lineHeight: 1.15,
-                        letterSpacing: '0.01em',
-                        fontWeight: isSelected ? 700 : 500,
-                        color: 'inherit',
-                        userSelect: 'none',
-                      }}
-                    >
-                      {item.label}
-                    </Typography>
-                  </Box>
-                );
-              })}
-            </Box>
-          </Paper>
-        </Box>
-
-        <Menu
-          anchorEl={accountAnchor}
-          open={Boolean(accountAnchor)}
-          onClose={() => setAccountAnchor(null)}
-          transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-          anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-          slotProps={{
-            paper: {
-              sx: { mt: 1, minWidth: 236, borderRadius: '20px' },
-            },
-          }}
-        >
-          {user && (
-            <Box sx={{ px: 2, py: 1.25 }}>
-              <Typography variant="subtitle2" fontWeight={700} noWrap>
-                {user.displayName || 'Tripmate Account'}
-              </Typography>
-              <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>
-                {user.email}
-              </Typography>
-              <Chip
-                size="small"
-                color="success"
-                variant="outlined"
-                icon={<CloudDoneOutlinedIcon sx={{ fontSize: 14 }} />}
-                label="Cloud Sync Active"
-                sx={{ mt: 1, fontWeight: 600 }}
-              />
-            </Box>
-          )}
-          <Divider />
-          {unmigratedLocalCount > 0 && (
-            <MenuItem onClick={handleMigrateClick} disabled={syncing}>
-              <ListItemIcon>
-                <CloudUploadOutlinedIcon fontSize="small" color="primary" />
-              </ListItemIcon>
-              Upload {unmigratedLocalCount} Local {unmigratedLocalCount === 1 ? 'Trip' : 'Trips'}
-            </MenuItem>
-          )}
-          <MenuItem onClick={handleSignOutClick}>
-            <ListItemIcon>
-              <LogoutIcon fontSize="small" />
-            </ListItemIcon>
-            Sign out
-          </MenuItem>
-        </Menu>
-
-        <Dialog
-          open={migrationPromptOpen}
-          onClose={dismissMigrationPrompt}
-          fullWidth
-          maxWidth="xs"
-        >
-          <DialogTitle sx={{ fontWeight: 700 }}>Sync Local Trips to Cloud?</DialogTitle>
-          <DialogContent>
-            <Typography variant="body2" color="text.secondary">
-              You have <strong>{unmigratedLocalCount}</strong>{' '}
-              {unmigratedLocalCount === 1 ? 'trip' : 'trips'} saved locally on this device. Would you
-              like to upload {unmigratedLocalCount === 1 ? 'it' : 'them'} to{' '}
-              <strong>{user?.email}</strong> so your trips sync across devices?
-            </Typography>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2.5, gap: 1 }}>
-            <Button onClick={dismissMigrationPrompt} color="inherit" disabled={syncing}>
-              Skip
-            </Button>
-            <Button
-              variant="contained"
-              startIcon={
-                syncing ? (
-                  <CircularProgress size={16} color="inherit" />
-                ) : (
-                  <CloudUploadOutlinedIcon />
-                )
-              }
-              onClick={handleMigrateClick}
+      {/* Cloud Migration Prompt using GlassDialog */}
+      <GlassDialog
+        open={migrationPromptOpen}
+        onClose={dismissMigrationPrompt}
+        title="Sync Local Trips to Cloud?"
+        subtitle="Keep your itineraries and expenses synced across devices."
+        footer={
+          <>
+            <GlassButton
+              variant="glass"
+              onClick={dismissMigrationPrompt}
               disabled={syncing}
             >
+              Skip
+            </GlassButton>
+            <GlassButton
+              variant="primary"
+              loading={syncing}
+              startIcon={<CloudUpload size={17} strokeWidth={2} />}
+              onClick={handleMigrateClick}
+            >
               Upload &amp; Sync
-            </Button>
-          </DialogActions>
-        </Dialog>
+            </GlassButton>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--tm-text-secondary)] leading-relaxed py-2">
+          You have <strong className="text-[var(--tm-text)]">{unmigratedLocalCount}</strong>{' '}
+          {unmigratedLocalCount === 1 ? 'trip' : 'trips'} saved locally on this device. Would
+          you like to upload {unmigratedLocalCount === 1 ? 'it' : 'them'} to{' '}
+          <strong className="text-[var(--tm-text)]">{user?.email}</strong>?
+        </p>
+      </GlassDialog>
 
-        <IosInstallHelpDialog
-          open={iosGuideOpen}
-          onClose={() => setIosGuideOpen(false)}
-        />
+      <IosInstallHelpDialog
+        open={iosGuideOpen}
+        onClose={() => setIosGuideOpen(false)}
+      />
 
-        <Snackbar
-          open={Boolean(syncToast)}
-          autoHideDuration={4000}
-          onClose={() => setSyncToast(null)}
-          message={syncToast ?? ''}
-          sx={{ bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 } }}
-        />
+      <Snackbar
+        open={Boolean(syncToast)}
+        autoHideDuration={4000}
+        onClose={() => setSyncToast(null)}
+        message={syncToast ?? ''}
+        sx={{ bottom: { xs: 'calc(108px + env(safe-area-inset-bottom))', md: 28 } }}
+      />
 
-        <Snackbar
-          open={Boolean(authError)}
-          autoHideDuration={5000}
-          onClose={clearAuthError}
-          sx={{ bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 } }}
-        >
-          <Alert severity="error" onClose={clearAuthError} sx={{ borderRadius: '16px' }}>
-            {authError}
-          </Alert>
-        </Snackbar>
-        </Box>
-      </Box>
+      <Snackbar
+        open={Boolean(authError)}
+        autoHideDuration={5000}
+        onClose={clearAuthError}
+        sx={{ bottom: { xs: 'calc(108px + env(safe-area-inset-bottom))', md: 28 } }}
+      >
+        <Alert severity="error" onClose={clearAuthError} sx={{ borderRadius: '18px' }}>
+          {authError}
+        </Alert>
+      </Snackbar>
+    </div>
+  );
+};
+
+export const AppLayout: React.FC = () => {
+  return (
+    <PwaUpdateProvider>
+      <ShellContent />
     </PwaUpdateProvider>
   );
 };

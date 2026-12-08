@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const packageJson = JSON.parse(
@@ -33,18 +34,28 @@ export default defineConfig(({ mode }) => {
       hmr: false,
     },
     resolve: {
-      dedupe: ['react', 'react-dom', '@emotion/react', '@emotion/styled', '@mui/material'],
+      dedupe: [
+        'react',
+        'react-dom',
+        '@emotion/react',
+        '@emotion/styled',
+        '@mui/material',
+        '@mui/system',
+      ],
     },
     optimizeDeps: {
       entries: ['index.html', 'src/**/*.{ts,tsx}'],
       include: [
         'react',
         'react-dom',
+        'react-dom/client',
         'react/jsx-runtime',
+        'react/jsx-dev-runtime',
         'react-router-dom',
         '@emotion/react',
         '@emotion/styled',
         '@mui/material',
+        '@mui/material/SvgIcon',
         '@mui/icons-material',
         'recharts',
         'dexie',
@@ -65,6 +76,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      tailwindcss(),
       react(),
       VitePWA({
         registerType: 'prompt',
