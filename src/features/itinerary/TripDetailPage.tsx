@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Snackbar } from '@mui/material';
 import { Compass, Map as MapIcon, Plus } from 'lucide-react';
 import {
   useChecklist,
@@ -14,10 +13,12 @@ import {
   type PlaceStatus,
 } from '../../db';
 import {
-  GlassButton,
-  GlassCard,
-  GlassFab,
-  GlassSegmentedControl,
+  EL01Button,
+  EL04Segmented,
+  EL05Card,
+  EL08Fab,
+  EL14IconTile,
+  EL16Toast,
 } from '../../components/glass';
 import { getTripDurationDays } from '../trips/tripCovers';
 import {
@@ -67,29 +68,31 @@ function formatHeroSubtitle(destination: string, startDate: string, endDate: str
   return cleanDest || cleanDate;
 }
 
-const HERO_COVER_RGB: Record<string, { c1: string; c2: string }> = {
-  'teal-lagoon': { c1: '0, 139, 139', c2: '14, 76, 117' },
-  'sunset-coral': { c1: '180, 48, 42', c2: '223, 109, 45' },
-  'alpine-fjord': { c1: '31, 95, 214', c2: '27, 58, 107' },
-  'bamboo-grove': { c1: '30, 111, 62', c2: '22, 78, 84' },
-  'amber-dunes': { c1: '166, 84, 0', c2: '106, 46, 56' },
-  'twilight-plum': { c1: '93, 63, 163', c2: '41, 59, 122' },
+const THEME_TOKEN_MAP: Record<string, string> = {
+  'teal-lagoon': 'var(--thm-1)',
+  'sunset-coral': 'var(--thm-2)',
+  'alpine-fjord': 'var(--thm-3)',
+  'bamboo-grove': 'var(--thm-4)',
+  'amber-dunes': 'var(--thm-5)',
+  'twilight-plum': 'var(--thm-6)',
 };
 
-function resolveHeroGradient(cover?: string): { gradient: string; imageUrl: string | null } {
-  const palette = (cover && HERO_COVER_RGB[cover]) || HERO_COVER_RGB['teal-lagoon'];
-  const isImage =
-    Boolean(cover) &&
-    !HERO_COVER_RGB[cover!] &&
-    !cover!.startsWith('linear-gradient');
-
-  const gradient = `radial-gradient(84% 80% at 14% 10%, rgba(${palette.c1}, 0.24) 0%, transparent 68%), radial-gradient(76% 72% at 92% 18%, rgba(${palette.c2}, 0.18) 0%, transparent 72%)`;
-
-  return { gradient, imageUrl: isImage ? cover! : null };
+function resolveHeroTheme(cover?: string): { themeVar: string; imageUrl: string | null } {
+  if (cover && THEME_TOKEN_MAP[cover]) {
+    return { themeVar: THEME_TOKEN_MAP[cover], imageUrl: null };
+  }
+  if (cover && !cover.startsWith('linear-gradient')) {
+    return { themeVar: 'var(--thm-3)', imageUrl: cover };
+  }
+  return { themeVar: 'var(--thm-1)', imageUrl: null };
 }
 
 type TripSection = 'itinerary' | 'checklist' | 'notes';
 
+/**
+ * SCR-02 Trip Detail (includes SCR-02B Packing & SCR-02C Notes & Docs).
+ * Uses tripmate-theme.css classes/tokens and EL-01..16 components.
+ */
 export const TripDetailPage: React.FC = () => {
   const { tripId } = useParams<{ tripId: string }>();
   const numericTripId = tripId ? Number(tripId) : undefined;
@@ -138,6 +141,7 @@ export const TripDetailPage: React.FC = () => {
       setSelectedDay(dayParam);
     }
   }, [searchParams]);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingPlace, setEditingPlace] = useState<Place | null>(null);
 
@@ -342,7 +346,7 @@ export const TripDetailPage: React.FC = () => {
     return (
       <div className="flex flex-1 items-center justify-center py-16">
         <div
-          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--tm-accent)] border-t-transparent"
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
           role="status"
           aria-label="Loading trip"
         />
@@ -353,17 +357,17 @@ export const TripDetailPage: React.FC = () => {
   if (!trip || numericTripId === undefined) {
     return (
       <div className="pt-[calc(76px+env(safe-area-inset-top))] min-[700px]:pt-4">
-        <GlassCard className="text-center flex flex-col items-center gap-3 p-8">
-          <h2 className="text-[20px] font-bold text-[var(--tm-text)]">Trip not found</h2>
-          <GlassButton variant="primary" onClick={() => navigate('/trips')}>
+        <EL05Card className="text-center flex flex-col items-center gap-3">
+          <h2 className="section text-[var(--t)]">Trip not found</h2>
+          <EL01Button variant="primary" onClick={() => navigate('/trips')}>
             Back to Trips
-          </GlassButton>
-        </GlassCard>
+          </EL01Button>
+        </EL05Card>
       </div>
     );
   }
 
-  const hero = resolveHeroGradient(trip.cover);
+  const hero = resolveHeroTheme(trip.cover);
   const ideasCount = places.filter((p) => p.day === 0).length;
 
   const dayChipsStrip = (
@@ -392,31 +396,25 @@ export const TripDetailPage: React.FC = () => {
               e.preventDefault();
               void handleDropOnDayTab(dayNum);
             }}
-            style={
-              isSelected || isTabDropTarget
+            style={{
+              borderRadius: 'var(--r-input)',
+              ...(isSelected || isTabDropTarget
                 ? {
-                    backgroundColor: 'var(--tm-accent-tint)',
-                    borderColor: 'var(--tm-accent)',
-                    boxShadow:
-                      'inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 6px 16px rgba(10, 15, 30, 0.08)',
+                    background: 'var(--tint)',
+                    borderColor: 'var(--a)',
+                    boxShadow: 'var(--hi)',
                   }
-                : {
-                    background: 'var(--tm-glass-fill)',
-                    borderColor: 'var(--tm-glass-border)',
-                    backdropFilter: 'var(--tm-glass-blur)',
-                    WebkitBackdropFilter: 'var(--tm-glass-blur)',
-                    boxShadow: 'var(--tm-glass-highlight)',
-                  }
-            }
-            className="flex flex-col items-center justify-center min-h-[54px] min-w-[90px] px-4 py-2 rounded-[20px] border shrink-0 cursor-pointer transition-all duration-150 active:scale-[0.97]"
+                : undefined),
+            }}
+            className={[
+              'glass flex flex-col items-center justify-center min-h-[54px] min-w-[90px] px-4 py-2 shrink-0 cursor-pointer transition-transform duration-150 active:scale-[0.97]',
+            ].join(' ')}
           >
             <span className="flex items-center gap-1.5">
               <span
                 className={[
                   'text-[13px] whitespace-nowrap',
-                  isSelected
-                    ? 'font-bold text-[var(--tm-accent)]'
-                    : 'font-semibold text-[var(--tm-text)]',
+                  isSelected ? 'font-bold text-[var(--a)]' : 'font-semibold text-[var(--t)]',
                 ].join(' ')}
               >
                 Day {dayNum}
@@ -425,19 +423,15 @@ export const TripDetailPage: React.FC = () => {
                 <span
                   className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[11px] font-bold tabular-nums"
                   style={{
-                    backgroundColor: isSelected
-                      ? 'var(--tm-accent)'
-                      : 'var(--tm-glass-fill-hover)',
-                    color: isSelected
-                      ? 'var(--tm-on-accent)'
-                      : 'var(--tm-text-secondary)',
+                    backgroundColor: isSelected ? 'var(--a)' : 'var(--tint)',
+                    color: isSelected ? 'var(--on-a)' : 'var(--a)',
                   }}
                 >
                   {count}
                 </span>
               )}
             </span>
-            <span className="text-[11px] font-medium text-[var(--tm-text-secondary)] tabular-nums mt-0.5 whitespace-nowrap">
+            <span className="text-[11px] font-medium text-[var(--t2)] tabular-nums mt-0.5 whitespace-nowrap">
               {getDateForTripDay(trip.startDate, dayNum)}
             </span>
           </button>
@@ -458,30 +452,23 @@ export const TripDetailPage: React.FC = () => {
           e.preventDefault();
           void handleDropOnDayTab(0);
         }}
-        style={
-          activeDay === 0 || dropTargetTabDay === 0
+        style={{
+          borderRadius: 'var(--r-input)',
+          ...(activeDay === 0 || dropTargetTabDay === 0
             ? {
-                backgroundColor: 'var(--tm-accent-tint)',
-                borderColor: 'var(--tm-accent)',
-                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+                background: 'var(--tint)',
+                borderColor: 'var(--a)',
+                boxShadow: 'var(--hi)',
               }
-            : {
-                background: 'var(--tm-glass-fill)',
-                borderColor: 'var(--tm-glass-border)',
-                backdropFilter: 'var(--tm-glass-blur)',
-                WebkitBackdropFilter: 'var(--tm-glass-blur)',
-                boxShadow: 'var(--tm-glass-highlight)',
-              }
-        }
-        className="flex flex-col items-center justify-center min-h-[54px] min-w-[88px] px-4 py-2 rounded-[20px] border shrink-0 cursor-pointer transition-all duration-150 active:scale-[0.97]"
+            : undefined),
+        }}
+        className="glass flex flex-col items-center justify-center min-h-[54px] min-w-[88px] px-4 py-2 shrink-0 cursor-pointer transition-transform duration-150 active:scale-[0.97]"
       >
         <span className="flex items-center gap-1.5">
           <span
             className={[
               'text-[13px] whitespace-nowrap',
-              activeDay === 0
-                ? 'font-bold text-[var(--tm-accent)]'
-                : 'font-semibold text-[var(--tm-text)]',
+              activeDay === 0 ? 'font-bold text-[var(--a)]' : 'font-semibold text-[var(--t)]',
             ].join(' ')}
           >
             Ideas
@@ -490,17 +477,15 @@ export const TripDetailPage: React.FC = () => {
             <span
               className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[11px] font-bold tabular-nums"
               style={{
-                backgroundColor:
-                  activeDay === 0 ? 'var(--tm-accent)' : 'var(--tm-glass-fill-hover)',
-                color:
-                  activeDay === 0 ? 'var(--tm-on-accent)' : 'var(--tm-text-secondary)',
+                backgroundColor: activeDay === 0 ? 'var(--a)' : 'var(--tint)',
+                color: activeDay === 0 ? 'var(--on-a)' : 'var(--a)',
               }}
             >
               {ideasCount}
             </span>
           )}
         </span>
-        <span className="text-[11px] font-medium text-[var(--tm-text-secondary)] mt-0.5 whitespace-nowrap">
+        <span className="text-[11px] font-medium text-[var(--t2)] mt-0.5 whitespace-nowrap">
           Unscheduled
         </span>
       </button>
@@ -512,51 +497,46 @@ export const TripDetailPage: React.FC = () => {
       {dayChipsStrip}
 
       <div className="flex items-center justify-between px-1">
-        <span className="tm-label text-[var(--tm-text-secondary)]">
+        <span className="label">
           {activeDay === 0
             ? 'SAVED IDEAS'
             : `DAY ${activeDay} · ${getDateForTripDay(trip.startDate, activeDay).toUpperCase()}`}
         </span>
         {dayStops.length > 1 && (
-          <span className="text-[12px] font-medium text-[var(--tm-text-secondary)]">
+          <span className="text-[12px] font-medium text-[var(--t2)]">
             Drag stops to reorder
           </span>
         )}
       </div>
 
       {dayPlaces.length === 0 ? (
-        <GlassCard className="border-dashed border-2 border-[var(--tm-accent-tint-border)] p-8 text-center flex flex-col items-center gap-3">
-          <span
-            className="w-12 h-12 rounded-[16px] inline-flex items-center justify-center"
-            style={{
-              backgroundColor: 'var(--tm-accent-tint)',
-              color: 'var(--tm-accent)',
-            }}
-          >
-            <Compass size={24} strokeWidth={2} />
-          </span>
-          <h3 className="text-[17px] font-bold text-[var(--tm-text)]">
+        <EL05Card
+          style={{ borderColor: 'var(--glass-b)' }}
+          className="border-dashed border-2 text-center flex flex-col items-center gap-3"
+        >
+          <EL14IconTile>
+            <Compass size={22} strokeWidth={2} />
+          </EL14IconTile>
+          <h3 className="section text-[var(--t)]">
             {activeDay === 0 ? 'No saved ideas yet' : `Nothing planned for Day ${activeDay}`}
           </h3>
-          <p className="max-w-[290px] text-[13px] font-medium text-[var(--tm-text-secondary)]">
+          <p className="max-w-[290px] text-[13px] text-[var(--t2)]">
             Add flights, lodging, transit, restaurants, or landmarks to build out your route.
           </p>
-          <GlassButton
+          <EL01Button
             variant="tinted"
             size="sm"
             startIcon={<Plus size={16} strokeWidth={2} />}
             onClick={handleOpenAdd}
           >
             Add Place
-          </GlassButton>
-        </GlassCard>
+          </EL01Button>
+        </EL05Card>
       ) : (
         <div className="flex flex-col gap-5">
           {dayFlights.length > 0 && (
             <section className="flex flex-col gap-2.5">
-              <span className="tm-label px-1 text-[var(--tm-text-secondary)]">
-                FLIGHTS
-              </span>
+              <span className="label px-1">FLIGHTS</span>
               <div className="grid grid-cols-1 gap-3.5">
                 {dayFlights.map((place) => (
                   <FlightCard
@@ -583,9 +563,7 @@ export const TripDetailPage: React.FC = () => {
 
           {dayLodging.length > 0 && (
             <section className="flex flex-col gap-2.5">
-              <span className="tm-label px-1 text-[var(--tm-text-secondary)]">
-                LODGING
-              </span>
+              <span className="label px-1">LODGING</span>
               <div className="grid grid-cols-1 gap-3.5">
                 {dayLodging.map((place) => (
                   <LodgingCard
@@ -612,9 +590,7 @@ export const TripDetailPage: React.FC = () => {
 
           {dayTransit.length > 0 && (
             <section className="flex flex-col gap-2.5">
-              <span className="tm-label px-1 text-[var(--tm-text-secondary)]">
-                TRANSIT
-              </span>
+              <span className="label px-1">TRANSIT</span>
               <div className="grid grid-cols-1 gap-3.5">
                 {dayTransit.map((place) => (
                   <TransitCard
@@ -642,9 +618,7 @@ export const TripDetailPage: React.FC = () => {
           {dayStops.length > 0 && (
             <section className="flex flex-col gap-2.5">
               {(dayFlights.length > 0 || dayLodging.length > 0 || dayTransit.length > 0) && (
-                <span className="tm-label px-1 text-[var(--tm-text-secondary)]">
-                  PLACES &amp; ACTIVITIES
-                </span>
+                <span className="label px-1">PLACES &amp; ACTIVITIES</span>
               )}
               <div className="grid grid-cols-1 gap-3.5">
                 {dayStops.map((place, index) => (
@@ -696,30 +670,25 @@ export const TripDetailPage: React.FC = () => {
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-5 pt-[calc(64px+env(safe-area-inset-top))] min-[700px]:pt-1">
+    <div className="flex flex-1 flex-col gap-5 pt-[calc(64px+env(safe-area-inset-top))] min-[700px]:pt-0">
       {/* Phone (< 700px): Single column layout with segmented Itinerary / Packing / Notes & Docs */}
       <div className="flex flex-col gap-4 min-[700px]:hidden">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1
-              className="text-[26px] font-extrabold leading-[1.15] tracking-[-0.03em] text-[var(--tm-text)]"
-              style={{ fontFamily: 'var(--tm-font-heading)' }}
-            >
-              {trip.name}
-            </h1>
-            <p className="mt-1 text-[13px] font-medium text-[var(--tm-text-secondary)] tabular-nums">
+            <h1 className="title text-[var(--t)]">{trip.name}</h1>
+            <p className="mt-1 text-[13px] font-medium text-[var(--t2)] tabular-nums">
               {formatHeroSubtitle(trip.destination, trip.startDate, trip.endDate)}
             </p>
           </div>
 
-          <GlassButton
+          <EL01Button
             variant="glass"
             size="sm"
             startIcon={<MapIcon size={16} strokeWidth={2} />}
             onClick={() => navigate(`/map?tripId=${trip.id}`)}
           >
             View Map
-          </GlassButton>
+          </EL01Button>
         </div>
 
         <TripSummaryCard
@@ -731,7 +700,7 @@ export const TripDetailPage: React.FC = () => {
           onSwitchSection={handleStatSwitchSection}
         />
 
-        <GlassSegmentedControl
+        <EL04Segmented
           ariaLabel="Trip sections"
           value={section}
           onChange={setSection}
@@ -756,14 +725,10 @@ export const TripDetailPage: React.FC = () => {
       </div>
 
       {/* Tablet (700-1100px) & Desktop (> 1100px): Two-pane layout */}
-      <div className="hidden min-[700px]:grid min-[700px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] gap-5 min-[1101px]:gap-7 items-start">
+      <div className="hidden min-[700px]:grid min-[700px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] gap-5 min-[1101px]:gap-[28px] items-start">
         {/* Main Pane: Hero Card with 4-up stat tiles + Day Chips + Timeline Cards */}
         <div className="min-w-0 flex flex-col gap-5">
-          <GlassCard
-            padding="lg"
-            className="relative overflow-hidden"
-            style={{ backgroundImage: hero.gradient }}
-          >
+          <EL05Card themeColor={hero.themeVar} className="relative overflow-hidden">
             {hero.imageUrl && (
               <div
                 aria-hidden="true"
@@ -775,34 +740,29 @@ export const TripDetailPage: React.FC = () => {
             <div className="relative z-10 flex flex-col gap-5">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="min-w-0">
-                  <h1
-                    className="text-[28px] min-[1101px]:text-[32px] font-extrabold leading-[1.15] tracking-[-0.03em] text-[var(--tm-text)]"
-                    style={{ fontFamily: 'var(--tm-font-heading)' }}
-                  >
-                    {trip.name}
-                  </h1>
-                  <p className="mt-1.5 text-[14px] font-medium text-[var(--tm-text-secondary)] tabular-nums">
+                  <h1 className="title text-[var(--t)]">{trip.name}</h1>
+                  <p className="mt-1.5 text-[14px] font-medium text-[var(--t2)] tabular-nums">
                     {formatHeroSubtitle(trip.destination, trip.startDate, trip.endDate)}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <GlassButton
+                  <EL01Button
                     variant="glass"
                     size="sm"
                     startIcon={<MapIcon size={16} strokeWidth={2} />}
                     onClick={() => navigate(`/map?tripId=${trip.id}`)}
                   >
                     View Map
-                  </GlassButton>
-                  <GlassButton
+                  </EL01Button>
+                  <EL01Button
                     variant="primary"
                     size="sm"
                     startIcon={<Plus size={16} strokeWidth={2} />}
                     onClick={handleOpenAdd}
                   >
                     Add Place
-                  </GlassButton>
+                  </EL01Button>
                 </div>
               </div>
 
@@ -815,13 +775,13 @@ export const TripDetailPage: React.FC = () => {
                 onSwitchSection={handleStatSwitchSection}
               />
             </div>
-          </GlassCard>
+          </EL05Card>
 
           {itineraryContent}
         </div>
 
         {/* Side Pane (310px tablet / 380px desktop): Packing & Notes & Docs */}
-        <aside className="min-w-0 flex flex-col gap-5 min-[700px]:sticky min-[700px]:top-20">
+        <aside className="min-w-0 flex flex-col gap-5 min-[700px]:sticky min-[700px]:top-[28px]">
           <div ref={sideChecklistRef}>
             <TripChecklistSection tripId={numericTripId} compact />
           </div>
@@ -836,14 +796,14 @@ export const TripDetailPage: React.FC = () => {
         </aside>
       </div>
 
-      {/* Add Place FAB (shown on Phone Itinerary tab & Tablet/Desktop) */}
+      {/* Add Place FAB (EL-08: Phone Itinerary tab & Tablet/Desktop) */}
       <div
         className={[
-          'fixed bottom-[calc(108px+env(safe-area-inset-bottom))] right-[20px] min-[700px]:bottom-7 min-[700px]:right-8 z-30',
+          'fixed bottom-[calc(108px+env(safe-area-inset-bottom))] right-[20px] min-[700px]:bottom-7 min-[700px]:right-[28px] z-30',
           section !== 'itinerary' ? 'hidden min-[700px]:block' : '',
         ].join(' ')}
       >
-        <GlassFab
+        <EL08Fab
           aria-label="Add Place"
           title="Add Place"
           icon={<Plus size={24} strokeWidth={2} />}
@@ -871,12 +831,11 @@ export const TripDetailPage: React.FC = () => {
         onSave={handleSavePlace}
       />
 
-      <Snackbar
+      <EL16Toast
         open={Boolean(toastMessage)}
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: { xs: 'calc(108px + env(safe-area-inset-bottom))', md: 28 } }}
       />
     </div>
   );

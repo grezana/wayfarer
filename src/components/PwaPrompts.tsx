@@ -1,8 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Box, Button, Snackbar, Stack } from '@mui/material';
 import { Share, PlusSquare, Smartphone } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { GlassButton, GlassDialog } from './glass';
+import {
+  EL01Button,
+  EL14IconTile,
+  EL15GlassDialog,
+  EL16Toast,
+} from './glass';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -183,33 +187,26 @@ export const PwaUpdatePrompt: React.FC = () => {
   const { needRefresh, dismissRefresh, updateServiceWorker } = usePwaUpdate();
 
   return (
-    <Snackbar
+    <EL16Toast
       open={needRefresh}
-      anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-      message={
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Smartphone size={16} strokeWidth={2} />
-          <span>New version of Tripmate is ready</span>
-        </Box>
-      }
+      onClose={dismissRefresh}
+      autoHideDuration={0}
+      icon={<Smartphone size={18} strokeWidth={2} />}
+      message="New version of Tripmate is ready"
       action={
-        <Stack direction="row" spacing={0.5}>
-          <Button
-            color="primary"
-            size="small"
-            variant="contained"
+        <div className="flex items-center gap-1.5">
+          <EL01Button
+            variant="primary"
+            size="sm"
             onClick={() => updateServiceWorker(true)}
           >
             Update
-          </Button>
-          <Button color="inherit" size="small" onClick={dismissRefresh}>
+          </EL01Button>
+          <EL01Button variant="ghost" size="sm" onClick={dismissRefresh}>
             Later
-          </Button>
-        </Stack>
+          </EL01Button>
+        </div>
       }
-      sx={{
-        mt: 'env(safe-area-inset-top)',
-      }}
     />
   );
 };
@@ -224,48 +221,36 @@ export const IosInstallHelpDialog: React.FC<IosInstallHelpDialogProps> = ({
   onClose,
 }) => {
   return (
-    <GlassDialog
+    <EL15GlassDialog
       open={open}
       onClose={onClose}
       title="Install Tripmate on iOS"
       subtitle="Install Tripmate to your Home Screen for full-screen offline access."
       footer={
-        <GlassButton variant="primary" onClick={onClose}>
+        <EL01Button variant="primary" onClick={onClose}>
           Got it
-        </GlassButton>
+        </EL01Button>
       }
     >
-      <div className="flex flex-col gap-4 py-2">
-        <div className="tm-glass-surface rounded-[20px] p-4 flex items-center gap-3.5">
-          <span
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full shrink-0"
-            style={{
-              backgroundColor: 'var(--tm-accent-tint)',
-              color: 'var(--tm-accent)',
-            }}
-          >
+      <div className="flex flex-col gap-3 py-2">
+        <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5">
+          <EL14IconTile>
             <Share size={18} strokeWidth={2} />
-          </span>
-          <p className="text-[14px] text-[var(--tm-text)] leading-snug">
+          </EL14IconTile>
+          <p className="text-[14px] text-[var(--t)] leading-snug">
             1. Tap the <strong>Share</strong> button in Safari&apos;s toolbar.
           </p>
         </div>
 
-        <div className="tm-glass-surface rounded-[20px] p-4 flex items-center gap-3.5">
-          <span
-            className="inline-flex items-center justify-center w-10 h-10 rounded-full shrink-0"
-            style={{
-              backgroundColor: 'var(--tm-accent-tint)',
-              color: 'var(--tm-accent)',
-            }}
-          >
+        <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5">
+          <EL14IconTile>
             <PlusSquare size={18} strokeWidth={2} />
-          </span>
-          <p className="text-[14px] text-[var(--tm-text)] leading-snug">
+          </EL14IconTile>
+          <p className="text-[14px] text-[var(--t)] leading-snug">
             2. Scroll down and tap <strong>Add to Home Screen</strong>.
           </p>
         </div>
       </div>
-    </GlassDialog>
+    </EL15GlassDialog>
   );
 };

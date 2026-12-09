@@ -1,21 +1,16 @@
 import React, { useState } from 'react';
-import {
-  Check,
-  ListChecks,
-  Pencil,
-  Plus,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Check, ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useChecklist } from '../../db';
 import {
-  GlassButton,
-  GlassCard,
-  GlassCheckbox,
-  GlassChip,
-  GlassIconButton,
-  GlassInput,
-  GlassProgressBar,
+  EL01Button,
+  EL02Chip,
+  EL03Input,
+  EL05Card,
+  EL07ProgressBar,
+  EL08IconButton,
+  EL11Checkbox,
+  EL13ListRow,
+  EL14IconTile,
 } from '../../components/glass';
 
 interface TripChecklistSectionProps {
@@ -32,9 +27,12 @@ const STARTER_PACKING_ITEMS: string[] = [
   'Comfortable walking shoes',
 ];
 
+/**
+ * SCR-02B Packing
+ * Uses EL-01, EL-02, EL-03, EL-05, EL-07, EL-08, EL-11, EL-13, EL-14.
+ */
 export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
   tripId,
-  compact = false,
 }) => {
   const {
     items,
@@ -107,22 +105,12 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
   };
 
   return (
-    <div
-      className={[
-        'grid gap-4 items-start',
-        compact ? 'grid-cols-1' : 'grid-cols-1 min-[700px]:grid-cols-1',
-      ].join(' ')}
-    >
-      {/* Progress & Add Item Card */}
-      <GlassCard padding={compact ? 'sm' : 'md'}>
+    <div className="grid grid-cols-1 gap-4 items-start">
+      {/* Progress & Add Item Card (EL-05) */}
+      <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3">
-          <h3
-            className="text-[17px] font-bold text-[var(--tm-text)]"
-            style={{ fontFamily: 'var(--tm-font-heading)' }}
-          >
-            Packing
-          </h3>
-          <GlassChip
+          <h3 className="section text-[var(--t)]">Packing</h3>
+          <EL02Chip
             tone={allPacked ? 'success' : 'accent'}
             label={
               <span className="tabular-nums">
@@ -132,24 +120,23 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
           />
         </div>
 
-        <GlassProgressBar
+        <EL07ProgressBar
           value={progress}
-          tone={allPacked ? 'success' : 'accent'}
-          height="sm"
+          tone="accent"
           label="Progress"
           valueText={`${progress}%`}
         />
 
         <form onSubmit={handleAdd} className="mt-4 flex items-center gap-2">
           <div className="flex-1 min-w-0">
-            <GlassInput
+            <EL03Input
               placeholder="Add packing item..."
               aria-label="Add packing item"
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
           </div>
-          <GlassButton
+          <EL01Button
             type="submit"
             variant="primary"
             size="sm"
@@ -158,43 +145,35 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
             loading={adding}
           >
             Add
-          </GlassButton>
+          </EL01Button>
         </form>
-      </GlassCard>
+      </EL05Card>
 
-      {/* Checklist Rows or Empty State */}
+      {/* Checklist Rows (EL-13 + EL-11) or Empty State */}
       {items.length === 0 ? (
-        <GlassCard
-          padding={compact ? 'sm' : 'md'}
-          className="border-dashed border-2 border-[var(--tm-accent-tint-border)] text-center flex flex-col items-center gap-2.5"
+        <EL05Card
+          style={{ borderColor: 'var(--glass-b)' }}
+          className="border-dashed border-2 text-center flex flex-col items-center gap-2.5"
         >
-          <span
-            className="w-11 h-11 rounded-[14px] inline-flex items-center justify-center"
-            style={{
-              backgroundColor: 'var(--tm-accent-tint)',
-              color: 'var(--tm-accent)',
-            }}
-          >
-            <ListChecks size={22} strokeWidth={2} />
-          </span>
-          <div className="text-[15px] font-bold text-[var(--tm-text)]">
-            Empty packing list
-          </div>
-          <p className="text-[13px] font-medium text-[var(--tm-text-secondary)] max-w-[260px]">
+          <EL14IconTile>
+            <ListChecks size={20} strokeWidth={2} />
+          </EL14IconTile>
+          <div className="text-[15px] font-bold text-[var(--t)]">Empty packing list</div>
+          <p className="text-[13px] text-[var(--t2)] max-w-[260px]">
             Add your own items or load a starter travel essentials list.
           </p>
-          <GlassButton variant="tinted" size="sm" onClick={handleAddStarterPack}>
+          <EL01Button variant="tinted" size="sm" onClick={handleAddStarterPack}>
             Load Travel Essentials
-          </GlassButton>
-        </GlassCard>
+          </EL01Button>
+        </EL05Card>
       ) : (
-        <GlassCard padding="none" className="overflow-hidden">
-          <div className="divide-y divide-[var(--tm-glass-border)]/70">
+        <EL05Card padding="none" className="overflow-hidden">
+          <div className="divide-y divide-[var(--glass-b)]">
             {items.map((item) => {
               const isEditing = item.id !== undefined && editingId === item.id;
 
               return (
-                <div
+                <EL13ListRow
                   key={item.id}
                   onClick={() => {
                     if (!isEditing && item.id !== undefined) {
@@ -202,17 +181,12 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
                     }
                   }}
                   className={[
-                    'flex items-center gap-2 px-3.5 py-1.5 min-h-[52px] transition-colors',
-                    isEditing
-                      ? 'cursor-default'
-                      : 'cursor-pointer hover:bg-[var(--tm-glass-fill-hover)]',
+                    'min-h-[54px] transition-colors',
+                    isEditing ? 'cursor-default' : 'cursor-pointer hover:bg-[var(--tint)]',
                   ].join(' ')}
                 >
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="shrink-0"
-                  >
-                    <GlassCheckbox
+                  <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                    <EL11Checkbox
                       checked={item.completed}
                       disabled={isEditing}
                       ariaLabel={`Mark "${item.text}" as ${item.completed ? 'unpacked' : 'packed'}`}
@@ -230,7 +204,7 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex-1 min-w-0">
-                        <GlassInput
+                        <EL03Input
                           autoFocus
                           value={editingText}
                           onChange={(e) => setEditingText(e.target.value)}
@@ -245,37 +219,37 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
                           aria-label="Edit checklist item"
                         />
                       </div>
-                      <GlassIconButton
+                      <EL08IconButton
                         variant="tinted"
                         aria-label="Save item"
                         disabled={!editingText.trim()}
                         onClick={() => void saveEditing()}
                       >
                         <Check size={16} strokeWidth={2} />
-                      </GlassIconButton>
-                      <GlassIconButton
+                      </EL08IconButton>
+                      <EL08IconButton
                         variant="ghost"
                         aria-label="Cancel edit"
                         onClick={cancelEditing}
                       >
                         <X size={16} strokeWidth={2} />
-                      </GlassIconButton>
+                      </EL08IconButton>
                     </div>
                   ) : (
                     <>
                       <span
                         className={[
-                          'flex-1 min-w-0 text-[14px] font-medium break-words py-2',
+                          'flex-1 min-w-0 text-[15px] font-medium break-words',
                           item.completed
-                            ? 'line-through text-[var(--tm-text-secondary)]'
-                            : 'text-[var(--tm-text)]',
+                            ? 'line-through text-[var(--t2)]'
+                            : 'text-[var(--t)]',
                         ].join(' ')}
                       >
                         {item.text}
                       </span>
 
                       <div className="flex items-center shrink-0">
-                        <GlassIconButton
+                        <EL08IconButton
                           variant="ghost"
                           aria-label="Edit item"
                           onClick={(e) => {
@@ -285,14 +259,10 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
                             }
                           }}
                         >
-                          <Pencil
-                            size={15}
-                            strokeWidth={2}
-                            className="text-[var(--tm-text-secondary)]"
-                          />
-                        </GlassIconButton>
+                          <Pencil size={15} strokeWidth={2} className="text-[var(--t2)]" />
+                        </EL08IconButton>
 
-                        <GlassIconButton
+                        <EL08IconButton
                           variant="ghost"
                           aria-label="Delete item"
                           onClick={(e) => {
@@ -302,20 +272,16 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
                             }
                           }}
                         >
-                          <Trash2
-                            size={15}
-                            strokeWidth={2}
-                            className="text-[var(--tm-text-secondary)]"
-                          />
-                        </GlassIconButton>
+                          <Trash2 size={15} strokeWidth={2} className="text-[var(--t2)]" />
+                        </EL08IconButton>
                       </div>
                     </>
                   )}
-                </div>
+                </EL13ListRow>
               );
             })}
           </div>
-        </GlassCard>
+        </EL05Card>
       )}
     </div>
   );

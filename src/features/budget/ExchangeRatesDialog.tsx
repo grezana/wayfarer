@@ -4,7 +4,7 @@ import type { Trip } from '../../db';
 import { formatCurrency } from '../trips/tripCovers';
 import { DEFAULT_SGD_RATES } from '../expenses/expenseCategories';
 import { GlassCurrencyField } from '../../components/GlassCurrencyField';
-import { GlassButton, GlassDialog, GlassInput } from '../../components/glass';
+import { EL01Button, EL03Input, EL15GlassDialog } from '../../components/glass';
 
 interface ExchangeRatesDialogProps {
   open: boolean;
@@ -183,23 +183,23 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   const formId = 'fx-rates-form';
 
   return (
-    <GlassDialog
+    <EL15GlassDialog
       open={open}
       onClose={onClose}
       maxWidth={460}
       title={
         <span className="inline-flex items-center gap-2">
-          <RefreshCw size={19} strokeWidth={2} className="text-[var(--tm-accent)]" />
+          <RefreshCw size={19} strokeWidth={2} className="text-[var(--a)]" />
           <span>FX Rates</span>
         </span>
       }
       subtitle={`Set manual exchange rates for ${trip.name}. Expenses convert to ${baseCurrency}, the trip currency.`}
       footer={
         <div className="grid grid-cols-2 gap-3 w-full">
-          <GlassButton variant="glass" fullWidth onClick={onClose}>
+          <EL01Button variant="glass" fullWidth onClick={onClose}>
             Cancel
-          </GlassButton>
-          <GlassButton
+          </EL01Button>
+          <EL01Button
             variant="primary"
             type="submit"
             form={formId}
@@ -207,7 +207,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
             loading={saving}
           >
             Save
-          </GlassButton>
+          </EL01Button>
         </div>
       }
     >
@@ -227,12 +227,12 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
           return (
             <div key={row.id} className="flex flex-col gap-1.5">
               <div className="flex items-center gap-2.5">
-                <span className="min-w-[66px] shrink-0 text-[13px] font-bold text-[var(--tm-text-secondary)] tabular-nums">
+                <span className="min-w-[66px] shrink-0 text-[13px] font-bold text-[var(--t2)] tabular-nums">
                   1 {baseCurrency} =
                 </span>
 
                 <div className="flex-1 min-w-0">
-                  <GlassInput
+                  <EL03Input
                     type="number"
                     placeholder={placeholder}
                     value={row.rate}
@@ -251,20 +251,23 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                   }
                   aria-expanded={isEditingCode}
                   aria-label={`Edit or remove ${code || 'currency'}`}
-                  className="shrink-0 min-w-[68px] h-11 px-3.5 rounded-full border border-[var(--tm-accent)] bg-[var(--tm-accent-tint)] text-[var(--tm-accent)] text-[13px] font-bold tracking-wide hover:opacity-90 transition-opacity cursor-pointer"
+                  className="shrink-0 min-w-[68px] h-11 px-3.5 rounded-[var(--r-pill)] border border-[var(--a)] bg-[var(--tint)] text-[var(--a)] text-[13px] font-bold tracking-wide hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   {code || 'CODE'}
                 </button>
               </div>
 
               {isDuplicate && (
-                <p className="text-[12px] font-semibold text-rose-700 dark:text-rose-300 pl-[76px]">
+                <p
+                  className="text-[12px] font-semibold pl-[76px]"
+                  style={{ color: 'var(--danger)' }}
+                >
                   Duplicate currency code ({code})
                 </p>
               )}
 
               {isEditingCode && (
-                <div className="tm-glass-surface rounded-[20px] p-3 flex flex-col gap-2.5">
+                <div className="glass rounded-[var(--r-tile)] p-3 flex flex-col gap-2.5">
                   <div className="flex items-end gap-2">
                     <GlassCurrencyField
                       label="Currency code"
@@ -275,17 +278,17 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                       compact
                       className="flex-1 min-w-0"
                     />
-                    <GlassButton
+                    <EL01Button
                       variant="danger"
                       size="sm"
                       startIcon={<Trash2 size={15} strokeWidth={2} />}
                       onClick={() => handleRemoveRow(row.id)}
                     >
                       Remove
-                    </GlassButton>
+                    </EL01Button>
                   </div>
                   {code && Number.isFinite(rateNum) && rateNum > 0 && (
-                    <span className="text-[12px] font-medium text-[var(--tm-text-secondary)] tabular-nums">
+                    <span className="text-[12px] font-medium text-[var(--t2)] tabular-nums">
                       100 {code} ≈ {formatCurrency(100 / rateNum, baseCurrency)}
                     </span>
                   )}
@@ -299,22 +302,22 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
           <button
             type="button"
             onClick={() => setAddPanelOpen(true)}
-            className="mt-1 min-h-[46px] w-full rounded-[18px] border border-dashed border-[var(--tm-accent-tint-border)] bg-[var(--tm-glass-fill)] text-[var(--tm-accent)] text-[14px] font-bold flex items-center justify-center gap-2 hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+            className="mt-1 min-h-[46px] w-full rounded-[var(--r-input)] border border-dashed border-[var(--glass-b)] bg-[var(--glass)] text-[var(--a)] text-[14px] font-bold flex items-center justify-center gap-2 hover:bg-[var(--tint)] transition-colors cursor-pointer"
           >
             <Plus size={17} strokeWidth={2} />
             <span>Add currency</span>
           </button>
         ) : (
-          <div className="tm-glass-surface rounded-[22px] p-3.5 flex flex-col gap-3 mt-1">
+          <div className="glass rounded-[var(--r-tile)] p-3.5 flex flex-col gap-3 mt-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="tm-label text-[var(--tm-text-secondary)]">
+              <span className="label">
                 New Currency
               </span>
               {baseCurrency === 'SGD' && (
                 <button
                   type="button"
                   onClick={handleAutoFillSgdDefaults}
-                  className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--tm-accent)] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--a)] hover:underline cursor-pointer"
                 >
                   <Sparkles size={13} strokeWidth={2} />
                   <span>Fill 1 SGD defaults</span>
@@ -331,7 +334,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                 excludeCodes={[baseCurrency, ...existingCodes]}
                 compact
               />
-              <GlassInput
+              <EL03Input
                 label={`1 ${baseCurrency} =`}
                 type="number"
                 placeholder="Rate"
@@ -341,18 +344,18 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                 step="any"
                 inputMode="decimal"
               />
-              <GlassButton
+              <EL01Button
                 variant="primary"
                 size="sm"
                 disabled={!canAddCurrency}
                 onClick={handleAddCurrency}
               >
                 Add
-              </GlassButton>
+              </EL01Button>
             </div>
           </div>
         )}
       </form>
-    </GlassDialog>
+    </EL15GlassDialog>
   );
 };

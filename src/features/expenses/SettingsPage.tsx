@@ -10,9 +10,9 @@ export const SettingsPage: React.FC = () => {
         <SettingsMasterColumn highlightActiveOnDesktop={false} />
       </div>
 
-      {/* Tablet/Desktop (>= 700px): 300px menu card on the left + selected page on the right */}
-      <div className="hidden min-[700px]:grid grid-cols-[300px_minmax(0,1fr)] gap-5 items-start">
-        <div className="w-[300px]">
+      {/* Tablet/Desktop (>= 700px): 310px tablet / 380px desktop menu card + detail pane */}
+      <div className="hidden min-[700px]:grid grid-cols-[310px_minmax(0,1fr)] min-[1101px]:grid-cols-[380px_minmax(0,1fr)] gap-5 min-[1101px]:gap-[28px] items-start">
+        <div className="w-[310px] min-[1101px]:w-[380px]">
           <SettingsMasterColumn activeSection="appearance" />
         </div>
         <div className="min-w-0 w-full">

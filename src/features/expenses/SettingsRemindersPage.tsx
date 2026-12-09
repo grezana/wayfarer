@@ -16,7 +16,13 @@ import {
 } from '../../db/settingsStorage';
 import { formatLastBackupLabel } from '../reminders/reminderEngine';
 import { useOnboardingAndReminders } from '../onboarding/OnboardingAndRemindersProvider';
-import { GlassButton, GlassCard, GlassChip, GlassSwitch } from '../../components/glass';
+import {
+  EL01Button,
+  EL02Chip,
+  EL05Card,
+  EL10Switch,
+  EL14IconTile,
+} from '../../components/glass';
 import { SettingsSplitLayout } from './SettingsMasterColumn';
 
 export const SettingsRemindersContent: React.FC = () => {
@@ -52,42 +58,33 @@ export const SettingsRemindersContent: React.FC = () => {
 
   const permissionChip =
     permissionState === 'granted' ? (
-      <GlassChip
+      <EL02Chip
         tone="success"
         icon={<CheckCircle2 size={13} strokeWidth={2} />}
         label="Browser alerts allowed"
       />
     ) : permissionState === 'denied' ? (
-      <GlassChip tone="warning" label="Blocked in browser" />
+      <EL02Chip tone="warning" label="Blocked in browser" />
     ) : permissionState === 'unsupported' ? (
-      <GlassChip tone="neutral" label="In-app glass alerts" />
+      <EL02Chip tone="neutral" label="In-app glass alerts" />
     ) : (
-      <GlassChip tone="accent" label="Permission not requested" />
+      <EL02Chip tone="accent" label="Permission not requested" />
     );
 
   return (
-    <div className="grid grid-cols-1 min-[1101px]:grid-cols-2 gap-4 items-start min-w-0">
-      {/* Reminder Categories & Permission Card */}
-      <GlassCard padding="lg" className="flex flex-col gap-5 min-w-0">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--tm-accent-tint)',
-                color: 'var(--tm-accent)',
-              }}
-            >
+    <div className="grid grid-cols-1 min-[1101px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
+      {/* Reminder Categories & Permission Card (EL-05) */}
+      <EL05Card padding="lg" className="flex flex-col gap-5 min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <EL14IconTile>
               <Bell size={18} strokeWidth={2} />
-            </span>
+            </EL14IconTile>
             <div>
-              <h2
-                className="text-[17px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)]"
-                style={{ fontFamily: 'var(--tm-font-heading)' }}
-              >
+              <h2 className="section text-[var(--t)]">
                 Reminders
               </h2>
-              <p className="text-[12px] font-medium text-[var(--tm-text-secondary)]">
+              <p className="text-[12px] font-medium text-[var(--t2)]">
                 Gentle local notifications &amp; glass prompts
               </p>
             </div>
@@ -95,7 +92,7 @@ export const SettingsRemindersContent: React.FC = () => {
           {permissionChip}
         </div>
 
-        <GlassSwitch
+        <EL10Switch
           checked={prefs.masterEnabled}
           onChange={(checked) => void handleMasterToggle(checked)}
           label="Enable Tripmate reminders"
@@ -103,7 +100,7 @@ export const SettingsRemindersContent: React.FC = () => {
         />
 
         {permissionState === 'default' && (
-          <GlassButton
+          <EL01Button
             variant="tinted"
             fullWidth
             loading={requesting}
@@ -111,27 +108,21 @@ export const SettingsRemindersContent: React.FC = () => {
             onClick={handleRequestPermission}
           >
             Allow Browser Notifications
-          </GlassButton>
+          </EL01Button>
         )}
 
-        <div className="h-px bg-[var(--tm-glass-border)] opacity-70" />
+        <div className="h-px bg-[var(--glass-b)] opacity-70" />
 
         <div className="flex flex-col gap-4">
-          <span className="tm-label text-[var(--tm-text-secondary)]">
+          <span className="label">
             Reminder Types
           </span>
 
           <div className="flex items-center gap-3">
-            <span
-              className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--tm-accent-tint)',
-                color: 'var(--tm-accent)',
-              }}
-            >
+            <EL14IconTile>
               <Hotel size={17} strokeWidth={2} />
-            </span>
-            <GlassSwitch
+            </EL14IconTile>
+            <EL10Switch
               className="flex-1"
               checked={prefs.checkin}
               disabled={!prefs.masterEnabled}
@@ -142,16 +133,10 @@ export const SettingsRemindersContent: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <span
-              className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--tm-accent-tint)',
-                color: 'var(--tm-accent)',
-              }}
-            >
+            <EL14IconTile>
               <CheckSquare size={17} strokeWidth={2} />
-            </span>
-            <GlassSwitch
+            </EL14IconTile>
+            <EL10Switch
               className="flex-1"
               checked={prefs.packing}
               disabled={!prefs.masterEnabled}
@@ -162,16 +147,10 @@ export const SettingsRemindersContent: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <span
-              className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--tm-accent-tint)',
-                color: 'var(--tm-accent)',
-              }}
-            >
+            <EL14IconTile>
               <Wallet size={17} strokeWidth={2} />
-            </span>
-            <GlassSwitch
+            </EL14IconTile>
+            <EL10Switch
               className="flex-1"
               checked={prefs.budget}
               disabled={!prefs.masterEnabled}
@@ -182,16 +161,10 @@ export const SettingsRemindersContent: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
-            <span
-              className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--tm-accent-tint)',
-                color: 'var(--tm-accent)',
-              }}
-            >
+            <EL14IconTile>
               <Download size={17} strokeWidth={2} />
-            </span>
-            <GlassSwitch
+            </EL14IconTile>
+            <EL10Switch
               className="flex-1"
               checked={prefs.backup}
               disabled={!prefs.masterEnabled}
@@ -201,61 +174,52 @@ export const SettingsRemindersContent: React.FC = () => {
             />
           </div>
         </div>
-      </GlassCard>
+      </EL05Card>
 
-      {/* Preview Card */}
-      <GlassCard padding="lg" className="flex flex-col gap-4 min-w-0">
-        <div className="flex items-center gap-2.5">
-          <span
-            className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
-            style={{
-              backgroundColor: 'var(--tm-accent-tint)',
-              color: 'var(--tm-accent)',
-            }}
-          >
+      {/* Preview Card (EL-05) */}
+      <EL05Card padding="lg" className="flex flex-col gap-4 min-w-0">
+        <div className="flex items-center gap-3">
+          <EL14IconTile>
             <Sparkles size={18} strokeWidth={2} />
-          </span>
+          </EL14IconTile>
           <div>
-            <h2
-              className="text-[17px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)]"
-              style={{ fontFamily: 'var(--tm-font-heading)' }}
-            >
+            <h2 className="section text-[var(--t)]">
               Preview Alerts
             </h2>
-            <p className="text-[12px] font-medium text-[var(--tm-text-secondary)]">
+            <p className="text-[12px] font-medium text-[var(--t2)]">
               Test any reminder dialog or budget toast layout right away
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <GlassChip
+          <EL02Chip
             label="Permission prompt"
             icon={<Bell size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('permission')}
           />
-          <GlassChip
+          <EL02Chip
             label="Check-in today"
             icon={<Hotel size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('checkin')}
           />
-          <GlassChip
+          <EL02Chip
             label="Pack tonight"
             icon={<CheckSquare size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('packing')}
           />
-          <GlassChip
+          <EL02Chip
             label="80% budget"
             icon={<Wallet size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('budget')}
           />
-          <GlassChip
+          <EL02Chip
             label="Back up trips"
             icon={<Download size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('backup')}
           />
         </div>
-      </GlassCard>
+      </EL05Card>
     </div>
   );
 };

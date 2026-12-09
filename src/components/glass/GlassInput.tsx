@@ -1,5 +1,9 @@
 import React, { useId } from 'react';
 
+/**
+ * EL-03 Input
+ * Uses tripmate-theme.css `.input` and `.label`.
+ */
 export interface GlassInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: string;
@@ -7,6 +11,7 @@ export interface GlassInputProps
   trailingElement?: React.ReactNode;
   helperText?: string;
   error?: boolean;
+  compact?: boolean;
   containerClassName?: string;
 }
 
@@ -18,6 +23,7 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
       trailingElement,
       helperText,
       error = false,
+      compact = false,
       containerClassName = '',
       className = '',
       id,
@@ -31,29 +37,21 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
     return (
       <div className={['flex flex-col gap-1.5', containerClassName].filter(Boolean).join(' ')}>
         {label && (
-          <label
-            htmlFor={inputId}
-            className="tm-label px-1 text-[var(--tm-text-secondary)]"
-          >
+          <label htmlFor={inputId} className="label px-1">
             {label}
           </label>
         )}
         <div
-          style={{
-            background: 'var(--tm-glass-fill)',
-            backdropFilter: 'var(--tm-glass-blur)',
-            WebkitBackdropFilter: 'var(--tm-glass-blur)',
-            boxShadow: 'var(--tm-glass-highlight), 0 8px 24px rgba(10, 15, 30, 0.08)',
-          }}
+          style={error ? { outline: '2px solid var(--danger)' } : undefined}
           className={[
-            'flex items-center gap-2.5 min-h-[44px] rounded-[18px] px-3.5 border transition-shadow duration-150',
-            error
-              ? 'border-rose-500/70 focus-within:ring-2 focus-within:ring-rose-500/30'
-              : 'border-[var(--tm-glass-border)] focus-within:ring-2 focus-within:ring-[var(--tm-accent)]',
-          ].join(' ')}
+            'input flex items-center gap-2 w-full focus-within:outline-2 focus-within:outline-[var(--a)]',
+            compact ? '!h-[46px] !px-3.5 text-[14px]' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           {leadingIcon && (
-            <span className="inline-flex items-center text-[var(--tm-text-secondary)] shrink-0">
+            <span className="inline-flex items-center text-[var(--t2)] shrink-0">
               {leadingIcon}
             </span>
           )}
@@ -61,9 +59,8 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
             ref={ref}
             id={inputId}
             className={[
-              'w-full min-w-0 bg-transparent py-2.5 text-[14px] font-medium text-[var(--tm-text)]',
-              'placeholder:text-[var(--tm-text-secondary)] placeholder:opacity-75',
-              'focus:outline-none disabled:opacity-50',
+              'w-full min-w-0 bg-transparent text-[var(--t)] placeholder:text-[var(--t2)]',
+              'focus:outline-none disabled:opacity-60',
               className,
             ].join(' ')}
             {...rest}
@@ -74,10 +71,8 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
         </div>
         {helperText && (
           <span
-            className={[
-              'px-1 text-[12px] font-medium',
-              error ? 'text-rose-700 dark:text-rose-400' : 'text-[var(--tm-text-secondary)]',
-            ].join(' ')}
+            className="px-1 text-[12px]"
+            style={{ color: error ? 'var(--danger)' : 'var(--t2)' }}
           >
             {helperText}
           </span>
@@ -87,4 +82,5 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
   }
 );
 
-GlassInput.displayName = 'GlassInput';
+GlassInput.displayName = 'EL03Input';
+export const EL03Input = GlassInput;

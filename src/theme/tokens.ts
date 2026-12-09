@@ -335,7 +335,10 @@ export function getBackgroundColorForMode(
   return darkStyle === 'amoled' ? PALETTE_TOKENS.dark.amoledBg : PALETTE_TOKENS.dark.bg;
 }
 
+export type HtmlThemeAttr = 'light' | 'dark' | 'amoled' | null;
+
 export function applyThemeCssVariables(options: {
+  themeMode?: ThemeModePreference;
   mode: 'light' | 'dark';
   darkStyle: DarkThemeStyle;
   fontStyleId: FontStyleId;
@@ -344,74 +347,31 @@ export function applyThemeCssVariables(options: {
 }): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const { mode, darkStyle, fontStyleId, materialYouEnabled, systemAccentHex } = options;
+  const { themeMode = 'system', mode, darkStyle, materialYouEnabled, systemAccentHex } = options;
   const isLight = mode === 'light';
   const isAmoled = !isLight && darkStyle === 'amoled';
 
   root.classList.toggle('dark', !isLight);
-  root.dataset.theme = mode;
-  root.dataset.darkStyle = darkStyle;
 
-  const bg = getBackgroundColorForMode(mode, darkStyle);
-  const surface = isLight
-    ? PALETTE_TOKENS.light.surfacePaper
-    : isAmoled
-      ? PALETTE_TOKENS.dark.amoledSurfacePaper
-      : PALETTE_TOKENS.dark.surfacePaper;
-  const textPrimary = isLight
-    ? PALETTE_TOKENS.light.textPrimary
-    : PALETTE_TOKENS.dark.textPrimary;
-  const textSecondary = isLight
-    ? PALETTE_TOKENS.light.textSecondary
-    : PALETTE_TOKENS.dark.textSecondary;
+  if (themeMode === 'system') {
+    // Auto mode: no data-theme attribute on <html>
+    root.removeAttribute('data-theme');
+  } else if (themeMode === 'light') {
+    root.setAttribute('data-theme', 'light');
+  } else if (isAmoled) {
+    root.setAttribute('data-theme', 'amoled');
+  } else {
+    root.setAttribute('data-theme', 'dark');
+  }
 
-  const accent = resolveAccentTokens(mode, materialYouEnabled, systemAccentHex);
-  const font = getFontStylePreset(fontStyleId);
-
-  const glassFill = isLight ? PALETTE_TOKENS.light.glassFill : PALETTE_TOKENS.dark.glassFill;
-  const glassFillHover = isLight
-    ? PALETTE_TOKENS.light.glassFillHover
-    : PALETTE_TOKENS.dark.glassFillHover;
-  const glassBorder = isLight ? PALETTE_TOKENS.light.glassBorder : PALETTE_TOKENS.dark.glassBorder;
-  const glassHighlight = isLight
-    ? PALETTE_TOKENS.light.glassHighlight
-    : PALETTE_TOKENS.dark.glassHighlight;
-  const glassShadow = isLight ? PALETTE_TOKENS.light.glassShadow : PALETTE_TOKENS.dark.glassShadow;
-
-  const dialogFill = isLight ? PALETTE_TOKENS.light.dialogFill : PALETTE_TOKENS.dark.dialogFill;
-  const dialogBorder = isLight
-    ? PALETTE_TOKENS.light.dialogBorder
-    : PALETTE_TOKENS.dark.dialogBorder;
-  const dialogScrim = isLight ? PALETTE_TOKENS.light.dialogScrim : PALETTE_TOKENS.dark.dialogScrim;
-
-  root.style.setProperty('--tm-bg', bg);
-  root.style.setProperty('--tm-surface', surface);
-  root.style.setProperty('--tm-text', textPrimary);
-  root.style.setProperty('--tm-text-secondary', textSecondary);
-
-  root.style.setProperty('--tm-accent', accent.primaryMain);
-  root.style.setProperty('--tm-on-accent', accent.primaryContrastText);
-  root.style.setProperty('--tm-accent-hover', accent.primaryAccentHover);
-  root.style.setProperty('--tm-accent-tint', accent.primaryTint);
-  root.style.setProperty('--tm-accent-tint-border', accent.primaryTintBorder);
-  root.style.setProperty('--tm-accent-container', accent.primaryContainer);
-
-  root.style.setProperty('--tm-glass-fill', glassFill);
-  root.style.setProperty('--tm-glass-fill-hover', glassFillHover);
-  root.style.setProperty('--tm-glass-border', glassBorder);
-  root.style.setProperty('--tm-glass-highlight', glassHighlight);
-  root.style.setProperty('--tm-glass-shadow', glassShadow);
-  root.style.setProperty('--tm-glass-blur', 'blur(36px) saturate(180%)');
-
-  root.style.setProperty('--tm-dialog-fill', dialogFill);
-  root.style.setProperty('--tm-dialog-border', dialogBorder);
-  root.style.setProperty('--tm-dialog-scrim', dialogScrim);
-  root.style.setProperty('--tm-dialog-blur', 'blur(40px) saturate(190%)');
-
-  root.style.setProperty('--tm-font-heading', font.headingFamily);
-  root.style.setProperty('--tm-font-body', font.bodyFamily);
-  root.style.setProperty(
-    '--tm-font-numeral',
-    '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif'
-  );
+  if (materialYouEnabled) {
+    const accent = resolveAccentTokens(mode, true, systemAccentHex);
+    root.style.setProperty('--a', accent.primaryMain);
+    root.style.setProperty('--on-a', accent.primaryContrastText);
+    root.style.setProperty('--tint', accent.primaryTint);
+  } else {
+    root.style.removeProperty('--a');
+    root.style.removeProperty('--on-a');
+    root.style.removeProperty('--tint');
+  }
 }

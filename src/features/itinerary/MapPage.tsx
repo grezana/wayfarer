@@ -1,13 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert } from '@mui/material';
-import {
-  ChevronDown,
-  Compass,
-  List,
-  LocateFixed,
-  Plus,
-} from 'lucide-react';
+import { AlertTriangle, Compass, List, LocateFixed, Plus } from 'lucide-react';
 import {
   APILoadingStatus,
   AdvancedMarker,
@@ -23,10 +16,12 @@ import { useGoogleMapsStatus } from '../../maps/mapsConfig';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import { resolveAccentTokens } from '../../theme/tokens';
 import {
-  GlassButton,
-  GlassCard,
-  GlassChip,
-  GlassIconButton,
+  EL01Button,
+  EL02Chip,
+  EL05Card,
+  EL08IconButton,
+  EL14IconTile,
+  GlassSelect,
 } from '../../components/glass';
 import { getTripDurationDays } from '../trips/tripCovers';
 import { getCategoryMeta, getDateForTripDay } from './placeCategories';
@@ -129,7 +124,6 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
   onSelectPlace,
 }) => {
   const { resolvedMode, materialYouEnabled, systemAccentHex } = useThemePreference();
-  const isLight = resolvedMode === 'light';
   const accentTokens = useMemo(
     () => resolveAccentTokens(resolvedMode, materialYouEnabled, systemAccentHex),
     [resolvedMode, materialYouEnabled, systemAccentHex]
@@ -180,9 +174,23 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
   ) {
     return (
       <div className="flex h-full min-h-[340px] items-center justify-center p-6">
-        <Alert severity="warning" sx={{ maxWidth: 420, borderRadius: '18px' }}>
-          Unable to load Google Maps. Please check your network connection or API key quota.
-        </Alert>
+        <div
+          role="alert"
+          style={{ borderRadius: 'var(--r-tile)' }}
+          className="glass max-w-[420px] p-5 flex items-start gap-3"
+        >
+          <EL14IconTile
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--warn) 18%, transparent)',
+              color: 'var(--warn)',
+            }}
+          >
+            <AlertTriangle size={20} strokeWidth={2} />
+          </EL14IconTile>
+          <div className="text-[14px] text-[var(--t)] leading-relaxed">
+            Unable to load Google Maps. Please check your network connection or API key quota.
+          </div>
+        </div>
       </div>
     );
   }
@@ -224,8 +232,7 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
         )}
 
         {filteredPlaces.map((place, index) => {
-          const isSelected =
-            place.id !== undefined && place.id === selectedPlaceId;
+          const isSelected = place.id !== undefined && place.id === selectedPlaceId;
           const pinSize = isSelected ? 34 : 30;
           const showLabel = showFloatingNamePills || isSelected;
 
@@ -253,16 +260,14 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
                   style={{
                     width: pinSize,
                     height: pinSize,
-                    backgroundColor: accentTokens.primaryMain,
-                    color: accentTokens.primaryContrastText,
-                    border: isSelected
-                      ? '2.5px solid #FFFFFF'
-                      : '2px solid rgba(255, 255, 255, 0.9)',
-                    fontFamily: 'var(--tm-font-numeral)',
+                    backgroundColor: 'var(--a)',
+                    color: 'var(--on-a)',
+                    border: isSelected ? '2.5px solid var(--t)' : '2px solid var(--glass-b)',
+                    fontFamily: 'var(--font)',
                     fontSize: isSelected ? '14px' : '12px',
                     boxShadow: isSelected
-                      ? `0 0 0 4px ${accentTokens.primaryTint}, 0 6px 16px rgba(0, 0, 0, 0.34)`
-                      : '0 4px 12px rgba(0, 0, 0, 0.28)',
+                      ? '0 0 0 4px var(--tint), var(--shadow)'
+                      : 'var(--shadow)',
                   }}
                 >
                   {index + 1}
@@ -270,28 +275,17 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
 
                 {showLabel && (
                   <div
-                    className="pointer-events-auto absolute top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 max-w-[148px]"
+                    className="glass pointer-events-auto absolute top-1/2 -translate-y-1/2 rounded-full px-2.5 py-1 max-w-[148px]"
                     style={{
                       left: 'calc(100% + 7px)',
-                      background: isLight
-                        ? 'rgba(255, 255, 255, 0.88)'
-                        : 'rgba(14, 15, 18, 0.86)',
-                      backdropFilter: 'blur(18px) saturate(185%)',
-                      WebkitBackdropFilter: 'blur(18px) saturate(185%)',
-                      border: isSelected
-                        ? `1.5px solid ${accentTokens.primaryMain}`
-                        : isLight
-                          ? '1px solid #FFFFFF'
-                          : '1px solid rgba(255, 255, 255, 0.16)',
-                      boxShadow: '0 6px 18px rgba(10, 15, 30, 0.22)',
+                      borderColor: isSelected ? 'var(--a)' : 'var(--glass-b)',
                     }}
                   >
                     <div
-                      className="truncate text-[11px] leading-tight"
+                      className="truncate text-[11px] leading-tight text-[var(--t)]"
                       style={{
-                        fontFamily: 'var(--tm-font-body)',
+                        fontFamily: 'var(--font)',
                         fontWeight: isSelected ? 700 : 600,
-                        color: isLight ? '#12151F' : '#F4F6FB',
                       }}
                     >
                       {place.name}
@@ -304,30 +298,34 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
         })}
       </GoogleMap>
 
-      {/* Bottom-right floating liquid-glass Zoom In & Locate controls */}
+      {/* Bottom-right floating liquid-glass Zoom In & Locate controls (EL-08) */}
       <div className="absolute bottom-3.5 right-3.5 z-10 flex flex-col gap-2">
-        <GlassIconButton
+        <EL08IconButton
           variant="glass"
           aria-label="Zoom in"
           title="Zoom in"
           onClick={handleZoomIn}
         >
           <Plus size={20} strokeWidth={2} />
-        </GlassIconButton>
+        </EL08IconButton>
 
-        <GlassIconButton
+        <EL08IconButton
           variant="glass"
           aria-label="Recenter route"
           title="Recenter route"
           onClick={handleRecenter}
         >
           <LocateFixed size={19} strokeWidth={2} />
-        </GlassIconButton>
+        </EL08IconButton>
       </div>
     </div>
   );
 };
 
+/**
+ * SCR-03 Map
+ * Uses tripmate-theme.css classes/tokens and EL-01, EL-02, EL-05, EL-08, EL-13, EL-14, EL-15.
+ */
 export const MapPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -402,7 +400,7 @@ export const MapPage: React.FC = () => {
     return (
       <div className="flex flex-1 items-center justify-center py-16">
         <div
-          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--tm-accent)] border-t-transparent"
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
           role="status"
           aria-label="Loading map"
         />
@@ -412,71 +410,55 @@ export const MapPage: React.FC = () => {
 
   if (trips.length === 0 || !activeTrip) {
     return (
-      <GlassCard className="mt-2 border-dashed border-2 border-[var(--tm-accent-tint-border)] p-8 text-center flex flex-col items-center gap-3">
-        <span
-          className="w-12 h-12 rounded-[16px] inline-flex items-center justify-center"
-          style={{
-            backgroundColor: 'var(--tm-accent-tint)',
-            color: 'var(--tm-accent)',
-          }}
-        >
-          <Compass size={24} strokeWidth={2} />
-        </span>
-        <h2 className="text-[19px] font-bold text-[var(--tm-text)]">
-          No trips to map yet
-        </h2>
-        <p className="max-w-[280px] text-[14px] font-medium text-[var(--tm-text-secondary)]">
+      <EL05Card
+        style={{ borderColor: 'var(--glass-b)' }}
+        className="mt-2 border-dashed border-2 text-center flex flex-col items-center gap-3"
+      >
+        <EL14IconTile>
+          <Compass size={22} strokeWidth={2} />
+        </EL14IconTile>
+        <h2 className="section text-[var(--t)]">No trips to map yet</h2>
+        <p className="max-w-[280px] text-[14px] text-[var(--t2)]">
           Create a trip and add stops to visualize your daily walking and transit routes.
         </p>
-        <GlassButton variant="primary" onClick={() => navigate('/trips')}>
+        <EL01Button variant="primary" onClick={() => navigate('/trips')}>
           Go to Trips
-        </GlassButton>
-      </GlassCard>
+        </EL01Button>
+      </EL05Card>
     );
   }
 
   const tripSelectorAndStops = (
-    <div className="flex items-stretch gap-2.5 min-w-0">
-      <div className="tm-glass-surface relative flex-1 min-w-0 rounded-full px-4 py-1.5 flex flex-col justify-center">
-        <span className="tm-label text-[var(--tm-text-secondary)] text-[9px] leading-tight">
-          Active Trip
-        </span>
-        <div className="relative flex items-center">
-          <select
-            aria-label="Active Trip"
-            value={activeTripId ?? ''}
-            onChange={(e) => {
-              setSearchParams({ tripId: String(e.target.value) });
-              setSelectedPlaceId(null);
-            }}
-            className="w-full appearance-none bg-transparent pr-6 text-[14px] font-bold text-[var(--tm-text)] truncate focus:outline-none cursor-pointer"
-          >
-            {trips.map((trip) => (
-              <option key={trip.id} value={trip.id}>
-                {trip.name}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            size={16}
-            strokeWidth={2}
-            className="pointer-events-none absolute right-0 text-[var(--tm-text-secondary)]"
-          />
-        </div>
-      </div>
+    <div className="flex items-center gap-2.5 min-w-0">
+      <GlassSelect
+        variant="pill"
+        ariaLabel="Active Trip"
+        label="Active Trip"
+        value={String(activeTripId ?? '')}
+        onChange={(nextVal) => {
+          setSearchParams({ tripId: nextVal });
+          setSelectedPlaceId(null);
+        }}
+        options={trips.map((trip) => ({
+          value: String(trip.id ?? ''),
+          label: trip.name,
+        }))}
+        className="flex-1 min-w-0"
+        menuMaxWidth={240}
+      />
 
-      <GlassButton
+      <EL01Button
         variant="glass"
         startIcon={<List size={17} strokeWidth={2} />}
         onClick={() => navigate(`/trips/${activeTrip.id}`)}
       >
         Stops
-      </GlassButton>
+      </EL01Button>
     </div>
   );
 
   const dayTabsContent = (
-    <div className="tm-glass-surface rounded-[24px] p-1.5 max-w-full">
+    <div style={{ borderRadius: 'var(--r-tile)' }} className="glass p-1.5 max-w-full">
       <div
         role="tablist"
         aria-label="Select itinerary day"
@@ -495,20 +477,18 @@ export const MapPage: React.FC = () => {
                 setSelectedDay(dayNum);
                 setSelectedPlaceId(null);
               }}
-              style={
-                isSelected
+              style={{
+                borderRadius: 'var(--r-input)',
+                ...(isSelected
                   ? {
-                      backgroundColor: 'var(--tm-accent-tint)',
-                      borderColor: 'var(--tm-accent-tint-border)',
-                      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+                      background: 'var(--tint)',
+                      boxShadow: 'var(--hi)',
                     }
-                  : undefined
-              }
+                  : undefined),
+              }}
               className={[
-                'flex flex-col items-center justify-center min-w-[74px] min-h-[44px] px-3 py-1.5 rounded-[18px] border shrink-0 cursor-pointer transition-colors',
-                isSelected
-                  ? 'text-[var(--tm-accent)]'
-                  : 'border-transparent text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+                'flex flex-col items-center justify-center min-w-[74px] min-h-[44px] px-3 py-1.5 shrink-0 cursor-pointer transition-colors',
+                isSelected ? 'text-[var(--a)]' : 'text-[var(--t)] hover:bg-[var(--tint)]',
               ].join(' ')}
             >
               <span className="text-[12px] font-bold leading-tight whitespace-nowrap">
@@ -517,9 +497,7 @@ export const MapPage: React.FC = () => {
               <span
                 className={[
                   'text-[10px] font-medium tabular-nums whitespace-nowrap mt-0.5',
-                  isSelected
-                    ? 'text-[var(--tm-accent)]'
-                    : 'text-[var(--tm-text-secondary)]',
+                  isSelected ? 'text-[var(--a)]' : 'text-[var(--t2)]',
                 ].join(' ')}
               >
                 {dateLabel}
@@ -536,29 +514,25 @@ export const MapPage: React.FC = () => {
             setSelectedDay('all');
             setSelectedPlaceId(null);
           }}
-          style={
-            selectedDay === 'all'
+          style={{
+            borderRadius: 'var(--r-input)',
+            ...(selectedDay === 'all'
               ? {
-                  backgroundColor: 'var(--tm-accent-tint)',
-                  borderColor: 'var(--tm-accent-tint-border)',
-                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+                  background: 'var(--tint)',
+                  boxShadow: 'var(--hi)',
                 }
-              : undefined
-          }
+              : undefined),
+          }}
           className={[
-            'flex flex-col items-center justify-center min-w-[68px] min-h-[44px] px-3 py-1.5 rounded-[18px] border shrink-0 cursor-pointer transition-colors',
-            selectedDay === 'all'
-              ? 'text-[var(--tm-accent)]'
-              : 'border-transparent text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+            'flex flex-col items-center justify-center min-w-[68px] min-h-[44px] px-3 py-1.5 shrink-0 cursor-pointer transition-colors',
+            selectedDay === 'all' ? 'text-[var(--a)]' : 'text-[var(--t)] hover:bg-[var(--tint)]',
           ].join(' ')}
         >
           <span className="text-[12px] font-bold leading-tight">All</span>
           <span
             className={[
               'text-[10px] font-medium whitespace-nowrap mt-0.5',
-              selectedDay === 'all'
-                ? 'text-[var(--tm-accent)]'
-                : 'text-[var(--tm-text-secondary)]',
+              selectedDay === 'all' ? 'text-[var(--a)]' : 'text-[var(--t2)]',
             ].join(' ')}
           >
             Full trip
@@ -573,29 +547,25 @@ export const MapPage: React.FC = () => {
             setSelectedDay(0);
             setSelectedPlaceId(null);
           }}
-          style={
-            selectedDay === 0
+          style={{
+            borderRadius: 'var(--r-input)',
+            ...(selectedDay === 0
               ? {
-                  backgroundColor: 'var(--tm-accent-tint)',
-                  borderColor: 'var(--tm-accent-tint-border)',
-                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+                  background: 'var(--tint)',
+                  boxShadow: 'var(--hi)',
                 }
-              : undefined
-          }
+              : undefined),
+          }}
           className={[
-            'flex flex-col items-center justify-center min-w-[66px] min-h-[44px] px-3 py-1.5 rounded-[18px] border shrink-0 cursor-pointer transition-colors',
-            selectedDay === 0
-              ? 'text-[var(--tm-accent)]'
-              : 'border-transparent text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+            'flex flex-col items-center justify-center min-w-[66px] min-h-[44px] px-3 py-1.5 shrink-0 cursor-pointer transition-colors',
+            selectedDay === 0 ? 'text-[var(--a)]' : 'text-[var(--t)] hover:bg-[var(--tint)]',
           ].join(' ')}
         >
           <span className="text-[12px] font-bold leading-tight">Ideas</span>
           <span
             className={[
               'text-[10px] font-medium whitespace-nowrap mt-0.5',
-              selectedDay === 0
-                ? 'text-[var(--tm-accent)]'
-                : 'text-[var(--tm-text-secondary)]',
+              selectedDay === 0 ? 'text-[var(--a)]' : 'text-[var(--t2)]',
             ].join(' ')}
           >
             Saved
@@ -613,10 +583,10 @@ export const MapPage: React.FC = () => {
         {dayTabsContent}
       </div>
 
-      {/* Responsive Main Map Pane + Side Route Pane */}
-      <div className="flex flex-col gap-4 min-[700px]:grid min-[700px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[700px]:gap-5 min-[1101px]:gap-7 min-[700px]:h-[calc(100dvh-124px)] min-[700px]:min-h-[540px] flex-1 min-w-0">
-        {/* Main Pane: Rounded Glass Google Map Card */}
-        <GlassCard
+      {/* Responsive Main Map Pane + Side Route Pane (310px tablet / 380px desktop) */}
+      <div className="flex flex-col gap-4 min-[700px]:grid min-[700px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[700px]:gap-5 min-[1101px]:gap-[28px] min-[700px]:h-[calc(100dvh-124px)] min-[700px]:min-h-[540px] flex-1 min-w-0">
+        {/* Main Pane: Rounded Glass Google Map Card (EL-05) */}
+        <EL05Card
           padding="none"
           className="relative overflow-hidden h-[360px] sm:h-[410px] min-[700px]:h-full min-h-[340px]"
         >
@@ -628,18 +598,27 @@ export const MapPage: React.FC = () => {
           {placesLoading || isMapsChecking ? (
             <div className="flex h-full min-h-[340px] items-center justify-center">
               <div
-                className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--tm-accent)] border-t-transparent"
+                className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
                 role="status"
                 aria-label="Loading map"
               />
             </div>
           ) : !isMapsConfigured ? (
             <div className="flex h-full min-h-[340px] items-center justify-center p-6">
-              <Alert severity="info" sx={{ maxWidth: 440, borderRadius: '18px' }}>
-                Google Maps API key is not configured. Set <code>GOOGLE_MAPS_API_KEY</code>{' '}
-                (server runtime secret) or <code>VITE_GOOGLE_MAPS_API_KEY</code> to display
-                the interactive map.
-              </Alert>
+              <div
+                role="alert"
+                style={{ borderRadius: 'var(--r-tile)' }}
+                className="glass max-w-[440px] p-5 flex items-start gap-3"
+              >
+                <EL14IconTile>
+                  <Compass size={20} strokeWidth={2} />
+                </EL14IconTile>
+                <div className="text-[14px] text-[var(--t)] leading-relaxed">
+                  Google Maps API key is not configured. Set <code className="mono">GOOGLE_MAPS_API_KEY</code>{' '}
+                  (server runtime secret) or <code className="mono">VITE_GOOGLE_MAPS_API_KEY</code> to display
+                  the interactive map.
+                </div>
+              </div>
             </div>
           ) : (
             <GoogleMapView
@@ -651,36 +630,28 @@ export const MapPage: React.FC = () => {
               onSelectPlace={setSelectedPlaceId}
             />
           )}
-        </GlassCard>
+        </EL05Card>
 
-        {/* Side Pane (Tablet 310px / Desktop 380px) & Phone Bottom List */}
+        {/* Side Pane (Tablet 310px / Desktop 380px) & Phone Bottom Route List */}
         <div className="flex flex-col gap-3.5 min-h-0">
-          <div className="hidden min-[700px]:block shrink-0">
-            {tripSelectorAndStops}
-          </div>
+          <div className="hidden min-[700px]:block shrink-0">{tripSelectorAndStops}</div>
 
-          <GlassCard
-            padding="none"
-            className="flex flex-col overflow-hidden flex-1 min-h-0"
-          >
-            <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-2 shrink-0">
-              <span className="tm-label text-[var(--tm-text-secondary)]">
-                {routeHeaderTitle}
-              </span>
-              <GlassChip
+          <EL05Card padding="none" className="flex flex-col overflow-hidden flex-1 min-h-0">
+            <div className="px-[22px] pt-[22px] pb-3 flex items-center justify-between gap-2 shrink-0">
+              <span className="label">{routeHeaderTitle}</span>
+              <EL02Chip
                 tone="accent"
                 label={
                   <span className="tabular-nums">
-                    {filteredPlaces.length}{' '}
-                    {filteredPlaces.length === 1 ? 'stop' : 'stops'}
+                    {filteredPlaces.length} {filteredPlaces.length === 1 ? 'stop' : 'stops'}
                   </span>
                 }
               />
             </div>
 
             {filteredPlaces.length === 0 ? (
-              <div className="px-5 pb-6 pt-2 text-center">
-                <p className="text-[13px] font-medium text-[var(--tm-text-secondary)]">
+              <div className="px-[22px] pb-[22px] pt-2 text-center">
+                <p className="text-[13px] text-[var(--t2)]">
                   {selectedDay === 'all'
                     ? 'No mapped stops in this trip yet.'
                     : selectedDay === 0
@@ -691,8 +662,7 @@ export const MapPage: React.FC = () => {
             ) : (
               <div className="flex flex-col gap-1 px-3 pb-4 overflow-y-auto flex-1">
                 {filteredPlaces.map((place, index) => {
-                  const isSelected =
-                    place.id !== undefined && place.id === selectedPlaceId;
+                  const isSelected = place.id !== undefined && place.id === selectedPlaceId;
                   const subtitle = getPlaceSubtitle(place);
                   const rightMeta = place.time || getCategoryMeta(place.category).label;
 
@@ -705,41 +675,38 @@ export const MapPage: React.FC = () => {
                           setSelectedPlaceId(place.id);
                         }
                       }}
-                      style={
-                        isSelected
+                      style={{
+                        borderRadius: 'var(--r-input)',
+                        ...(isSelected
                           ? {
-                              backgroundColor: 'var(--tm-accent-tint)',
-                              borderColor: 'var(--tm-accent-tint-border)',
+                              background: 'var(--tint)',
+                              boxShadow: 'var(--hi)',
                             }
-                          : undefined
-                      }
+                          : undefined),
+                      }}
                       className={[
-                        'w-full text-left px-3 py-2.5 min-h-[52px] rounded-[20px] border flex items-center gap-3 cursor-pointer transition-colors',
-                        isSelected
-                          ? ''
-                          : 'border-transparent hover:bg-[var(--tm-glass-fill-hover)]',
+                        'w-full text-left px-3 py-2.5 min-h-[52px] flex items-center gap-3 cursor-pointer transition-colors',
+                        isSelected ? '' : 'hover:bg-[var(--tint)]',
                       ].join(' ')}
                     >
                       <span
                         className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[13px] font-bold tabular-nums shrink-0"
                         style={{
-                          backgroundColor: 'var(--tm-accent)',
-                          color: 'var(--tm-on-accent)',
+                          backgroundColor: 'var(--a)',
+                          color: 'var(--on-a)',
                         }}
                       >
                         {index + 1}
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-bold text-[var(--tm-text)] truncate leading-snug">
+                        <div className="text-[14px] font-bold text-[var(--t)] truncate leading-snug">
                           {place.name}
                         </div>
-                        <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] truncate">
-                          {subtitle}
-                        </div>
+                        <div className="text-[12px] text-[var(--t2)] truncate">{subtitle}</div>
                       </div>
 
-                      <span className="text-[12px] font-semibold text-[var(--tm-text-secondary)] tabular-nums shrink-0">
+                      <span className="text-[12px] font-semibold text-[var(--t2)] tabular-nums shrink-0">
                         {rightMeta}
                       </span>
                     </button>
@@ -747,7 +714,7 @@ export const MapPage: React.FC = () => {
                 })}
               </div>
             )}
-          </GlassCard>
+          </EL05Card>
         </div>
       </div>
 

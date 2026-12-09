@@ -1,29 +1,42 @@
 import React from 'react';
 
+/**
+ * EL-05 Card
+ * Uses tripmate-theme.css `.card` and `.card--theme` (with `--theme`).
+ */
 export interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
   padding?: 'none' | 'sm' | 'md' | 'lg';
   interactive?: boolean;
+  themeColor?: string;
 }
 
-const PADDING_CLASSES = {
-  none: '',
-  sm: 'p-4',
-  md: 'p-6',
-  lg: 'p-7',
-};
-
 export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
-  ({ padding = 'md', interactive = false, className = '', style, children, ...rest }, ref) => {
+  (
+    {
+      padding = 'md',
+      interactive = false,
+      themeColor,
+      className = '',
+      style,
+      children,
+      ...rest
+    },
+    ref
+  ) => {
+    const mergedStyle: React.CSSProperties = {
+      ...(themeColor ? ({ '--theme': themeColor } as React.CSSProperties) : {}),
+      ...(padding === 'none' ? { padding: 0 } : {}),
+      ...style,
+    };
+
     return (
       <div
         ref={ref}
-        style={style}
+        style={mergedStyle}
         className={[
-          'tm-glass-surface rounded-[32px]',
-          PADDING_CLASSES[padding],
-          interactive
-            ? 'cursor-pointer transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 active:scale-[0.985]'
-            : '',
+          'card',
+          themeColor ? 'card--theme' : '',
+          interactive ? 'cursor-pointer transition-transform duration-150 active:scale-[0.985]' : '',
           className,
         ]
           .filter(Boolean)
@@ -36,4 +49,5 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
   }
 );
 
-GlassCard.displayName = 'GlassCard';
+GlassCard.displayName = 'EL05Card';
+export const EL05Card = GlassCard;

@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Snackbar } from '@mui/material';
 import {
-  ChevronDown,
+  AlertCircle,
   Download,
   History,
   Table2,
   Upload,
+  X,
 } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, useTrips } from '../../db';
@@ -16,7 +16,15 @@ import {
   exportWayfarerBackupJSON,
   importWayfarerBackupJSON,
 } from './dataTransfer';
-import { GlassButton, GlassCard, GlassDialog } from '../../components/glass';
+import {
+  EL01Button,
+  EL05Card,
+  EL08IconButton,
+  EL14IconTile,
+  EL15GlassDialog,
+  EL16Toast,
+  GlassSelect,
+} from '../../components/glass';
 import { SettingsSplitLayout } from './SettingsMasterColumn';
 
 export const SettingsBackupContent: React.FC = () => {
@@ -121,42 +129,46 @@ export const SettingsBackupContent: React.FC = () => {
   return (
     <div className="flex flex-col gap-4 min-w-0">
       {errorMessage && (
-        <Alert
-          severity="error"
-          onClose={() => setErrorMessage(null)}
-          sx={{ borderRadius: '20px' }}
+        <div
+          role="alert"
+          className="glass rounded-[var(--r-tile)] p-3.5 flex items-center gap-3"
         >
-          {errorMessage}
-        </Alert>
+          <EL14IconTile
+            style={{ background: 'var(--danger)', color: '#FFFFFF' }}
+          >
+            <AlertCircle size={18} strokeWidth={2} />
+          </EL14IconTile>
+          <p className="min-w-0 flex-1 text-[13px] font-medium text-[var(--t)] leading-snug">
+            {errorMessage}
+          </p>
+          <EL08IconButton
+            variant="ghost"
+            aria-label="Dismiss error"
+            onClick={() => setErrorMessage(null)}
+          >
+            <X size={16} strokeWidth={2} />
+          </EL08IconButton>
+        </div>
       )}
 
-      <div className="grid grid-cols-1 min-[1101px]:grid-cols-2 gap-4 items-start min-w-0">
-        {/* JSON Full Backup Card */}
-        <GlassCard padding="lg" className="flex flex-col gap-4 min-w-0">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--tm-accent-tint)',
-                color: 'var(--tm-accent)',
-              }}
-            >
+      <div className="grid grid-cols-1 min-[1101px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
+        {/* JSON Full Backup Card (EL-05) */}
+        <EL05Card padding="lg" className="flex flex-col gap-4 min-w-0">
+          <div className="flex items-center gap-3">
+            <EL14IconTile>
               <History size={18} strokeWidth={2} />
-            </span>
-            <h2
-              className="text-[17px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)]"
-              style={{ fontFamily: 'var(--tm-font-heading)' }}
-            >
+            </EL14IconTile>
+            <h2 className="section text-[var(--t)]">
               JSON Full Backup
             </h2>
           </div>
 
-          <p className="text-[13px] text-[var(--tm-text-secondary)] leading-relaxed">
+          <p className="text-[13px] text-[var(--t2)] leading-relaxed">
             Download a complete snapshot of your trips, places, notes, documents, checklists, and expenses, or restore from a previous backup.
           </p>
 
           {counts && (
-            <div className="tm-glass-surface rounded-[16px] px-3.5 py-2.5 text-[12px] font-bold text-[var(--tm-text)] tabular-nums">
+            <div className="glass rounded-[var(--r-tile)] px-4 py-3 text-[13px] font-bold text-[var(--t)] tabular-nums">
               {counts.tripCount} {counts.tripCount === 1 ? 'trip' : 'trips'} ·{' '}
               {counts.placeCount} {counts.placeCount === 1 ? 'stop' : 'stops'} ·{' '}
               {counts.expenseCount} {counts.expenseCount === 1 ? 'expense' : 'expenses'}
@@ -164,23 +176,23 @@ export const SettingsBackupContent: React.FC = () => {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-            <GlassButton
+            <EL01Button
               variant="primary"
               fullWidth
               startIcon={<Download size={16} strokeWidth={2} />}
               onClick={handleExportJSON}
             >
               Export JSON
-            </GlassButton>
+            </EL01Button>
 
-            <GlassButton
+            <EL01Button
               variant="glass"
               fullWidth
               startIcon={<Upload size={16} strokeWidth={2} />}
               onClick={() => fileInputRef.current?.click()}
             >
               Import JSON
-            </GlassButton>
+            </EL01Button>
           </div>
 
           <input
@@ -190,68 +202,40 @@ export const SettingsBackupContent: React.FC = () => {
             onChange={handleFileChosen}
             className="hidden"
           />
-        </GlassCard>
+        </EL05Card>
 
-        {/* CSV Expense Export Card */}
-        <GlassCard padding="lg" className="flex flex-col gap-4 min-w-0">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--tm-accent-tint)',
-                color: 'var(--tm-accent)',
-              }}
-            >
+        {/* CSV Expense Export Card (EL-05) */}
+        <EL05Card padding="lg" className="flex flex-col gap-4 min-w-0">
+          <div className="flex items-center gap-3">
+            <EL14IconTile>
               <Table2 size={18} strokeWidth={2} />
-            </span>
-            <h2
-              className="text-[17px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)]"
-              style={{ fontFamily: 'var(--tm-font-heading)' }}
-            >
+            </EL14IconTile>
+            <h2 className="section text-[var(--t)]">
               CSV Expense Export
             </h2>
           </div>
 
-          <p className="text-[13px] text-[var(--tm-text-secondary)] leading-relaxed">
+          <p className="text-[13px] text-[var(--t2)] leading-relaxed">
             Export expenses with original and converted currencies for Excel or Google Sheets.
           </p>
 
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="csv-trip-scope-select"
-              className="tm-label text-[var(--tm-text-secondary)] px-1"
-            >
-              Trip Scope
-            </label>
-            <div className="tm-glass-surface rounded-[18px] px-3.5 min-h-[48px] flex items-center relative">
-              <select
-                id="csv-trip-scope-select"
-                value={selectedCsvTripId}
-                onChange={(e) => setSelectedCsvTripId(e.target.value)}
-                className="w-full appearance-none bg-transparent text-[14px] font-semibold text-[var(--tm-text)] pr-7 outline-none cursor-pointer truncate"
-              >
-                <option value="all" className="bg-[var(--tm-surface)] text-[var(--tm-text)]">
-                  All Trips
-                </option>
-                {trips.map((trip) => (
-                  <option
-                    key={trip.id}
-                    value={String(trip.id)}
-                    className="bg-[var(--tm-surface)] text-[var(--tm-text)]"
-                  >
-                    {trip.name} ({trip.currency})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={16}
-                strokeWidth={2}
-                className="pointer-events-none absolute right-3.5 text-[var(--tm-text-secondary)]"
-              />
-            </div>
-          </div>
+          <GlassSelect
+            variant="field"
+            id="csv-trip-scope-select"
+            label="Trip Scope"
+            value={selectedCsvTripId}
+            onChange={setSelectedCsvTripId}
+            options={[
+              { value: 'all', label: 'All Trips' },
+              ...trips.map((trip) => ({
+                value: String(trip.id),
+                label: `${trip.name} (${trip.currency})`,
+              })),
+            ]}
+            menuMaxWidth={280}
+          />
 
-          <GlassButton
+          <EL01Button
             variant="glass"
             fullWidth
             startIcon={<Download size={16} strokeWidth={2} />}
@@ -259,48 +243,47 @@ export const SettingsBackupContent: React.FC = () => {
             disabled={(counts?.expenseCount ?? 0) === 0}
           >
             Download Expenses CSV
-          </GlassButton>
-        </GlassCard>
+          </EL01Button>
+        </EL05Card>
       </div>
 
-      {/* Restore JSON Backup GlassDialog */}
-      <GlassDialog
+      {/* Restore JSON Backup (EL-15 GlassDialog) */}
+      <EL15GlassDialog
         open={Boolean(pendingFile)}
         onClose={() => setPendingFile(null)}
         title="Restore JSON Backup"
         subtitle={pendingFile ? `Selected file: ${pendingFile.name}` : undefined}
         footer={
           <div className="flex flex-wrap items-center justify-end gap-2 w-full">
-            <GlassButton variant="glass" onClick={() => setPendingFile(null)}>
+            <EL01Button variant="glass" onClick={() => setPendingFile(null)}>
               Cancel
-            </GlassButton>
-            <GlassButton
+            </EL01Button>
+            <EL01Button
               variant="danger"
               onClick={() => handleConfirmImport('replace')}
             >
               Replace All
-            </GlassButton>
-            <GlassButton
+            </EL01Button>
+            <EL01Button
               variant="primary"
               onClick={() => handleConfirmImport('merge')}
             >
               Merge Data
-            </GlassButton>
+            </EL01Button>
           </div>
         }
       >
-        <p className="text-[14px] text-[var(--tm-text-secondary)] leading-relaxed py-2">
-          Choose whether to <strong className="text-[var(--tm-text)]">Merge</strong> matching records into your existing trips or{' '}
-          <strong className="text-[var(--tm-text)]">Replace All</strong> data with this backup.
+        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-2">
+          Choose whether to <strong className="text-[var(--t)]">Merge</strong> matching records into your existing trips or{' '}
+          <strong className="text-[var(--t)]">Replace All</strong> data with this backup.
         </p>
-      </GlassDialog>
+      </EL15GlassDialog>
 
-      <Snackbar
+      <EL16Toast
         open={Boolean(toastMessage)}
-        autoHideDuration={3500}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 } }}
+        autoHideDuration={3500}
       />
     </div>
   );

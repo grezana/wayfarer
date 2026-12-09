@@ -1,13 +1,7 @@
 import React from 'react';
-import {
-  Clock,
-  ExternalLink,
-  ListChecks,
-  MapPin,
-  Wallet,
-} from 'lucide-react';
+import { Clock, ExternalLink, ListChecks, MapPin, Wallet } from 'lucide-react';
 import type { Expense, Place } from '../../db';
-import { GlassButton, GlassChip, GlassDialog } from '../../components/glass';
+import { EL01Button, EL02Chip, EL15GlassDialog } from '../../components/glass';
 import { formatCurrency } from '../trips/tripCovers';
 import {
   getCategoryLucideIcon,
@@ -27,6 +21,21 @@ interface PlaceDetailSheetProps {
   onOpenItinerary: (tripId: number) => void;
 }
 
+function getCategoryColorToken(category: Place['category'], fallbackColor: string): string {
+  switch (category) {
+    case 'flights':
+      return 'var(--cat-flights)';
+    case 'lodging':
+      return 'var(--cat-lodging)';
+    case 'transit':
+      return 'var(--cat-transit)';
+    case 'food':
+      return 'var(--cat-food)';
+    default:
+      return fallbackColor;
+  }
+}
+
 export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
   place,
   linkedExpense,
@@ -36,6 +45,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
   onOpenItinerary,
 }) => {
   const meta = place ? getCategoryMeta(place.category) : null;
+  const catColor = place && meta ? getCategoryColorToken(place.category, meta.color) : 'var(--a)';
   const showStatus = place ? supportsPlaceStatus(place.category) : false;
   const statusMeta = place ? getPlaceStatusMeta(place.status ?? 'plan') : null;
 
@@ -44,14 +54,14 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
     : '#';
 
   return (
-    <GlassDialog
+    <EL15GlassDialog
       open={Boolean(place)}
       onClose={onClose}
       ariaLabel={place?.name ?? 'Place details'}
       footer={
         place ? (
           <div className="grid grid-cols-2 gap-3 w-full">
-            <GlassButton
+            <EL01Button
               variant="glass"
               fullWidth
               startIcon={<ListChecks size={16} strokeWidth={2} />}
@@ -61,16 +71,12 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
               }}
             >
               Itinerary
-            </GlassButton>
+            </EL01Button>
             <a
               href={externalMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full text-[14px] font-bold transition-transform duration-150 active:scale-[0.97]"
-              style={{
-                backgroundColor: 'var(--tm-accent)',
-                color: 'var(--tm-on-accent)',
-              }}
+              className="btn btn--primary w-full no-underline"
             >
               <ExternalLink size={16} strokeWidth={2} />
               <span>Open Map</span>
@@ -84,17 +90,17 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
           <div className="flex items-start gap-3">
             <span
               className="w-10 h-10 rounded-full text-[15px] font-extrabold text-white flex items-center justify-center shrink-0 mt-0.5 tabular-nums"
-              style={{ backgroundColor: meta.color }}
+              style={{ backgroundColor: catColor }}
             >
               {stopIndex + 1}
             </span>
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                <GlassChip
+                <EL02Chip
                   tone="neutral"
                   icon={
-                    <span style={{ color: meta.color }}>
+                    <span style={{ color: catColor }}>
                       {getCategoryLucideIcon(place.category, 14)}
                     </span>
                   }
@@ -102,7 +108,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 />
 
                 {showStatus && statusMeta && (
-                  <GlassChip
+                  <EL02Chip
                     tone={
                       place.status === 'completed'
                         ? 'success'
@@ -115,7 +121,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                   />
                 )}
 
-                <GlassChip
+                <EL02Chip
                   tone="neutral"
                   label={
                     place.day === 0
@@ -125,7 +131,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 />
 
                 {place.time && (
-                  <GlassChip
+                  <EL02Chip
                     tone="neutral"
                     icon={<Clock size={13} strokeWidth={2} />}
                     label={<span className="tabular-nums">{place.time}</span>}
@@ -133,7 +139,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 )}
 
                 {linkedExpense && linkedExpense.amount > 0 && (
-                  <GlassChip
+                  <EL02Chip
                     tone="accent"
                     icon={<Wallet size={13} strokeWidth={2} />}
                     label={
@@ -145,40 +151,31 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 )}
               </div>
 
-              <h3
-                className="text-[20px] font-extrabold text-[var(--tm-text)] leading-snug"
-                style={{ fontFamily: 'var(--tm-font-heading)' }}
-              >
-                {place.name}
-              </h3>
+              <h3 className="section text-[var(--t)] leading-snug">{place.name}</h3>
             </div>
           </div>
 
           {place.lodgingDetails && (
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="tm-glass-surface rounded-[18px] p-3">
-                <div className="tm-label text-[var(--tm-text-secondary)] mb-1">
-                  Check-in
-                </div>
-                <div className="text-[14px] font-bold text-[var(--tm-text)] tabular-nums">
+              <div className="glass tile">
+                <div className="label mb-1">Check-in</div>
+                <div className="text-[14px] font-bold text-[var(--t)] tabular-nums">
                   {place.lodgingDetails.checkInDate || '—'}
                 </div>
                 {place.lodgingDetails.checkInTime && (
-                  <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] tabular-nums mt-0.5">
+                  <div className="text-[12px] text-[var(--t2)] tabular-nums mt-0.5">
                     {place.lodgingDetails.checkInTime}
                   </div>
                 )}
               </div>
 
-              <div className="tm-glass-surface rounded-[18px] p-3">
-                <div className="tm-label text-[var(--tm-text-secondary)] mb-1">
-                  Check-out
-                </div>
-                <div className="text-[14px] font-bold text-[var(--tm-text)] tabular-nums">
+              <div className="glass tile">
+                <div className="label mb-1">Check-out</div>
+                <div className="text-[14px] font-bold text-[var(--t)] tabular-nums">
                   {place.lodgingDetails.checkOutDate || '—'}
                 </div>
                 {place.lodgingDetails.checkOutTime && (
-                  <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] tabular-nums mt-0.5">
+                  <div className="text-[12px] text-[var(--t2)] tabular-nums mt-0.5">
                     {place.lodgingDetails.checkOutTime}
                   </div>
                 )}
@@ -187,24 +184,20 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
           )}
 
           {place.notes && (
-            <div className="tm-glass-surface rounded-[18px] p-3.5">
-              <div className="tm-label text-[var(--tm-text-secondary)] mb-1">
-                Notes
-              </div>
-              <p className="text-[13px] font-medium text-[var(--tm-text)] whitespace-pre-line">
-                {place.notes}
-              </p>
+            <div style={{ borderRadius: 'var(--r-input)' }} className="glass p-3.5">
+              <div className="label mb-1">Notes</div>
+              <p className="text-[13px] text-[var(--t)] whitespace-pre-line">{place.notes}</p>
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 text-[var(--tm-text-secondary)] px-1">
-            <MapPin size={15} strokeWidth={2} className="text-[var(--tm-accent)]" />
+          <div className="flex items-center gap-1.5 text-[var(--t2)] px-1">
+            <MapPin size={15} strokeWidth={2} className="text-[var(--a)]" />
             <span className="text-[12px] font-semibold tabular-nums">
               {place.lat.toFixed(5)}, {place.lng.toFixed(5)}
             </span>
           </div>
         </div>
       )}
-    </GlassDialog>
+    </EL15GlassDialog>
   );
 };

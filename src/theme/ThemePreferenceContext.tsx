@@ -161,6 +161,7 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
 
   useLayoutEffect(() => {
     applyThemeCssVariables({
+      themeMode,
       mode: resolvedMode,
       darkStyle: darkThemeStyle,
       fontStyleId,
@@ -173,7 +174,7 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     if (metaTheme) {
       metaTheme.setAttribute('content', bgHex);
     }
-  }, [resolvedMode, darkThemeStyle, fontStyleId, materialYouEnabled, systemAccentHex]);
+  }, [themeMode, resolvedMode, darkThemeStyle, fontStyleId, materialYouEnabled, systemAccentHex]);
 
   const value = useMemo<ThemePreferenceContextValue>(
     () => ({

@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Snackbar } from '@mui/material';
 import {
   Compass,
   Plus,
   Search,
   Sparkles,
+  Trash2,
   TrendingUp,
   Wallet,
   X,
@@ -27,17 +27,18 @@ import { firestoreDb } from '../../firebase/config';
 import { writeTripBundleCloud } from '../../firebase/syncService';
 import { convertToTripCurrency } from '../expenses/expenseCategories';
 import {
-  GlassButton,
-  GlassCard,
-  GlassFab,
-  GlassIconButton,
-  GlassInput,
-  GlassSegmentedControl,
-  GlassStatTile,
+  EL01Button,
+  EL03Input,
+  EL04Segmented,
+  EL05Card,
+  EL06StatTile,
+  EL08Fab,
+  EL08IconButton,
+  EL16Toast,
 } from '../../components/glass';
 import { TripCard } from './TripCard';
 import { TripFormDialog } from './TripFormDialog';
-import { formatCurrency } from './tripCovers';
+import { splitFormattedCurrency } from './tripCovers';
 
 interface DeletedTripSnapshot {
   trip: Trip;
@@ -121,12 +122,17 @@ export const TripsPage: React.FC = () => {
     const hasMixedCurrencies = uniqueCurrencies.size > 1;
     const pct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
 
+    const budgetParts = splitFormattedCurrency(totalBudget, primaryCurrency);
+    const spentParts = splitFormattedCurrency(totalSpent, primaryCurrency);
+
     return {
       upcomingCount: upcomingList.length,
       nextTripName: upcomingList[0]?.name ?? 'No upcoming dates',
       primaryCurrency,
       totalBudget,
       totalSpent,
+      budgetParts,
+      spentParts,
       hasMixedCurrencies,
       pct,
     };
@@ -305,7 +311,7 @@ export const TripsPage: React.FC = () => {
     return (
       <div className="flex flex-1 items-center justify-center py-16">
         <div
-          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--tm-accent)] border-t-transparent"
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
           role="status"
           aria-label="Loading trips"
         />
@@ -316,43 +322,38 @@ export const TripsPage: React.FC = () => {
   return (
     <div className="flex flex-1 flex-col gap-5">
       {trips.length === 0 ? (
-        <GlassCard className="mt-2 border-dashed border-2 border-[var(--tm-accent-tint-border)] p-8 text-center flex flex-col items-center gap-3.5">
+        <EL05Card className="mt-2 border-dashed border-2 text-center flex flex-col items-center gap-3.5 py-8">
           <div
-            className="w-16 h-16 rounded-full flex items-center justify-center shadow-sm"
+            className="w-16 h-16 rounded-full flex items-center justify-center"
             style={{
-              backgroundColor: 'var(--tm-accent)',
-              color: 'var(--tm-on-accent)',
+              backgroundColor: 'var(--a)',
+              color: 'var(--on-a)',
             }}
           >
             <Compass size={30} strokeWidth={2} />
           </div>
-          <h2
-            className="text-[22px] font-extrabold text-[var(--tm-text)] tracking-[-0.02em]"
-            style={{ fontFamily: 'var(--tm-font-heading)' }}
-          >
-            No trips yet
-          </h2>
-          <p className="max-w-[340px] text-[14px] font-medium text-[var(--tm-text-secondary)]">
+          <h2 className="card-title text-[var(--t)]">No trips yet</h2>
+          <p className="max-w-[340px] text-[15px] text-[var(--t2)]">
             Start planning your next getaway with day-by-day itineraries, offline maps, and expense tracking.
           </p>
           <div className="mt-1 flex flex-col items-center gap-2.5">
-            <GlassButton
+            <EL01Button
               variant="primary"
               startIcon={<Plus size={18} strokeWidth={2} />}
               onClick={handleOpenCreate}
             >
               Plan a trip
-            </GlassButton>
+            </EL01Button>
 
             <button
               type="button"
               onClick={() => navigate('/settings/backup')}
-              className="text-[13px] font-semibold text-[var(--tm-accent)] hover:underline px-3 py-1.5 min-h-[44px] inline-flex items-center cursor-pointer"
+              className="text-[13px] font-bold text-[var(--a)] hover:underline px-3 py-1.5 min-h-[44px] inline-flex items-center cursor-pointer"
             >
               or restore from a JSON backup
             </button>
 
-            <GlassButton
+            <EL01Button
               variant="glass"
               size="sm"
               startIcon={<Sparkles size={15} strokeWidth={2} />}
@@ -360,25 +361,23 @@ export const TripsPage: React.FC = () => {
               loading={seeding}
             >
               Load Sample Trips
-            </GlassButton>
+            </EL01Button>
           </div>
-        </GlassCard>
+        </EL05Card>
       ) : (
         <>
-          {/* Tablet & Desktop: 3 Top Stat Tiles */}
+          {/* Tablet & Desktop: 3 Top Stat Tiles (EL-06) */}
           <div className="hidden min-[700px]:grid min-[700px]:grid-cols-3 gap-4">
-            <GlassStatTile
+            <EL06StatTile
               label="Upcoming"
               value={portfolioStats.upcomingCount}
               subtitle={portfolioStats.nextTripName}
               icon={<Compass size={18} strokeWidth={2} />}
             />
-            <GlassStatTile
+            <EL06StatTile
               label="Total budget"
-              value={formatCurrency(
-                portfolioStats.totalBudget,
-                portfolioStats.primaryCurrency
-              )}
+              prefix={portfolioStats.budgetParts.currencyLabel}
+              value={portfolioStats.budgetParts.numberText}
               subtitle={
                 portfolioStats.hasMixedCurrencies
                   ? `Across ${trips.length} trips (mixed)`
@@ -386,22 +385,20 @@ export const TripsPage: React.FC = () => {
               }
               icon={<Wallet size={18} strokeWidth={2} />}
             />
-            <GlassStatTile
+            <EL06StatTile
               label="Spent so far"
-              value={formatCurrency(
-                portfolioStats.totalSpent,
-                portfolioStats.primaryCurrency
-              )}
+              prefix={portfolioStats.spentParts.currencyLabel}
+              value={portfolioStats.spentParts.numberText}
               subtitle={`${portfolioStats.pct}% of total budget`}
               icon={<TrendingUp size={18} strokeWidth={2} />}
             />
           </div>
 
-          {/* Filter Row + Phone Search Button */}
+          {/* Filter Row (EL-04) + Phone Search Button (EL-08) */}
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2.5">
               <div className="flex-1 min-w-0 min-[700px]:max-w-[420px]">
-                <GlassSegmentedControl
+                <EL04Segmented
                   ariaLabel="Filter trips by date"
                   value={dateFilter}
                   onChange={setDateFilter}
@@ -414,7 +411,7 @@ export const TripsPage: React.FC = () => {
               </div>
 
               <div className="min-[700px]:hidden shrink-0">
-                <GlassIconButton
+                <EL08IconButton
                   variant={searchOpen || normalizedQuery ? 'tinted' : 'glass'}
                   aria-label={searchOpen ? 'Close search' : 'Search trips'}
                   aria-expanded={searchOpen}
@@ -432,13 +429,13 @@ export const TripsPage: React.FC = () => {
                   ) : (
                     <Search size={19} strokeWidth={2} />
                   )}
-                </GlassIconButton>
+                </EL08IconButton>
               </div>
             </div>
 
             {searchOpen && (
               <div className="min-[700px]:hidden">
-                <GlassInput
+                <EL03Input
                   ref={searchInputRef}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -454,7 +451,7 @@ export const TripsPage: React.FC = () => {
                           setSearchQuery('');
                           searchInputRef.current?.focus();
                         }}
-                        className="inline-flex items-center justify-center w-7 h-7 rounded-full text-[var(--tm-text-secondary)] hover:text-[var(--tm-text)] cursor-pointer"
+                        className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-full text-[var(--t2)] hover:text-[var(--t)] cursor-pointer"
                       >
                         <X size={16} strokeWidth={2} />
                       </button>
@@ -467,22 +464,22 @@ export const TripsPage: React.FC = () => {
 
           {/* Count Label */}
           <div className="flex items-center justify-between px-1">
-            <span className="tm-label text-[var(--tm-text-secondary)]">
+            <span className="label">
               {filteredTrips.length} {filteredTrips.length === 1 ? 'TRIP' : 'TRIPS'}
             </span>
           </div>
 
           {/* Trip Cards Grid or Empty Filter Card */}
           {filteredTrips.length === 0 ? (
-            <GlassCard className="border-dashed border-2 border-[var(--tm-accent-tint-border)] p-8 text-center flex flex-col items-center gap-3">
-              <h3 className="text-[17px] font-bold text-[var(--tm-text)]">
+            <EL05Card className="border-dashed border-2 text-center flex flex-col items-center gap-3 py-8">
+              <h3 className="section text-[var(--t)]">
                 {normalizedQuery
                   ? `No trips matching "${searchQuery.trim()}"`
                   : dateFilter === 'completed'
                     ? 'No completed trips yet'
                     : 'No upcoming trips'}
               </h3>
-              <p className="max-w-[320px] text-[14px] font-medium text-[var(--tm-text-secondary)]">
+              <p className="max-w-[320px] text-[15px] text-[var(--t2)]">
                 {normalizedQuery
                   ? 'Try a different trip name or destination, or switch date filters.'
                   : dateFilter === 'completed'
@@ -491,25 +488,25 @@ export const TripsPage: React.FC = () => {
               </p>
               <div className="mt-1 flex items-center gap-2.5">
                 {normalizedQuery && (
-                  <GlassButton
+                  <EL01Button
                     variant="glass"
                     size="sm"
                     onClick={() => setSearchQuery('')}
                   >
                     Clear Search
-                  </GlassButton>
+                  </EL01Button>
                 )}
                 {dateFilter !== 'all' && (
-                  <GlassButton
+                  <EL01Button
                     variant="tinted"
                     size="sm"
                     onClick={() => setDateFilter('all')}
                   >
                     Show All Trips
-                  </GlassButton>
+                  </EL01Button>
                 )}
               </div>
-            </GlassCard>
+            </EL05Card>
           ) : (
             <div className="grid grid-cols-1 min-[700px]:grid-cols-2 min-[1101px]:grid-cols-3 gap-4 min-[1101px]:gap-5 items-stretch">
               {filteredTrips.map((trip) => (
@@ -526,23 +523,23 @@ export const TripsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenCreate}
-                className="hidden min-[700px]:flex flex-col items-center justify-center gap-3 min-h-[218px] rounded-[32px] border-2 border-dashed border-[var(--tm-accent-tint-border)] p-6 text-center cursor-pointer transition-all duration-200 hover:bg-[var(--tm-accent-tint)] active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tm-accent)]"
+                style={{ borderRadius: 'var(--r-card)', borderColor: 'var(--glass-b)' }}
+                className="hidden min-[700px]:flex flex-col items-center justify-center gap-3 min-h-[218px] border-2 border-dashed p-[22px] text-center cursor-pointer transition-colors duration-150 hover:bg-[var(--tint)]"
               >
                 <span
                   className="inline-flex items-center justify-center w-12 h-12 rounded-full"
                   style={{
-                    backgroundColor: 'var(--tm-accent-tint)',
-                    color: 'var(--tm-accent)',
-                    border: '1px solid var(--tm-accent-tint-border)',
+                    backgroundColor: 'var(--tint)',
+                    color: 'var(--a)',
                   }}
                 >
                   <Plus size={22} strokeWidth={2} />
                 </span>
                 <div>
-                  <div className="text-[16px] font-bold text-[var(--tm-text)]">
+                  <div className="text-[16px] font-bold text-[var(--t)]">
                     Plan a new trip
                   </div>
-                  <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] mt-0.5">
+                  <div className="text-[12px] text-[var(--t2)] mt-0.5">
                     Add destination, dates &amp; budget
                   </div>
                 </div>
@@ -552,9 +549,9 @@ export const TripsPage: React.FC = () => {
         </>
       )}
 
-      {/* Floating Action Button (Phone bottom-right above tab bar, also accessible on desktop/tablet) */}
-      <div className="fixed bottom-[calc(108px+env(safe-area-inset-bottom))] right-[20px] min-[700px]:bottom-7 min-[700px]:right-8 z-30">
-        <GlassFab
+      {/* Floating Action Button (EL-08) */}
+      <div className="fixed bottom-[calc(108px+env(safe-area-inset-bottom))] right-[20px] min-[700px]:bottom-7 min-[700px]:right-[28px] z-30">
+        <EL08Fab
           aria-label="New Trip"
           title="New Trip"
           icon={<Plus size={24} strokeWidth={2} />}
@@ -572,30 +569,19 @@ export const TripsPage: React.FC = () => {
         onSave={handleSaveTrip}
       />
 
-      <Snackbar
+      {/* Delete Undo Toast (EL-16) */}
+      <EL16Toast
         open={Boolean(deletedSnapshot)}
+        onClose={() => setDeletedSnapshot(null)}
         autoHideDuration={5000}
-        onClose={(_, reason) => {
-          if (reason === 'clickaway') return;
-          setDeletedSnapshot(null);
-        }}
-        sx={{
-          bottom: { xs: 'calc(108px + env(safe-area-inset-bottom))', md: 28 },
-        }}
-      >
-        <Alert
-          severity="info"
-          icon={false}
-          action={
-            <Button color="primary" size="small" onClick={handleUndoDelete}>
-              Undo
-            </Button>
-          }
-          sx={{ borderRadius: '18px' }}
-        >
-          {deletedSnapshot ? `Deleted "${deletedSnapshot.trip.name}"` : ''}
-        </Alert>
-      </Snackbar>
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        message={deletedSnapshot ? `Deleted "${deletedSnapshot.trip.name}"` : ''}
+        action={
+          <EL01Button variant="tinted" size="sm" onClick={handleUndoDelete}>
+            Undo
+          </EL01Button>
+        }
+      />
     </div>
   );
 };

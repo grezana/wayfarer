@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import type { NewTrip, Trip } from '../../db';
 import { COVER_PRESETS } from './tripCovers';
 import { GlassCurrencyField } from '../../components/GlassCurrencyField';
-import { GlassButton, GlassDialog, GlassInput } from '../../components/glass';
+import { EL01Button, EL03Input, EL15GlassDialog } from '../../components/glass';
 
 interface TripFormDialogProps {
   open: boolean;
@@ -31,7 +31,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   const [startDate, setStartDate] = useState(getTodayISO());
   const [endDate, setEndDate] = useState(getPlusDaysISO(4));
   const [currency, setCurrency] = useState('SGD');
-  const [budget, setBudget] = useState('1500');
+  const [budget, setBudget] = useState('');
   const [cover, setCover] = useState(COVER_PRESETS[0].id);
   const [submitting, setSubmitting] = useState(false);
 
@@ -51,7 +51,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       setStartDate(getTodayISO());
       setEndDate(getPlusDaysISO(4));
       setCurrency('SGD');
-      setBudget('1500');
+      setBudget('');
       setCover(COVER_PRESETS[0].id);
     }
   }, [open, initialTrip]);
@@ -95,12 +95,13 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   const formId = 'trip-form-dialog';
 
   return (
-    <GlassDialog
+    <EL15GlassDialog
       open={open}
       onClose={onClose}
+      compact
       title={initialTrip ? 'Edit Trip' : 'Plan a New Trip'}
       footer={
-        <GlassButton
+        <EL01Button
           variant="primary"
           type="submit"
           form={formId}
@@ -109,16 +110,14 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
           loading={submitting}
         >
           {initialTrip ? 'Save Changes' : 'Create Trip'}
-        </GlassButton>
+        </EL01Button>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 py-1">
-        {/* 6 Card Theme Swatches */}
-        <div className="flex flex-col gap-2">
-          <span className="tm-label text-[var(--tm-text-secondary)] px-1">
-            Card Theme
-          </span>
-          <div className="flex items-center gap-2.5 flex-wrap">
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-2.5 py-0.5">
+        {/* 6 Card Theme Swatches (THM-01..06) in a single compact row */}
+        <div className="flex flex-col gap-1.5">
+          <span className="label px-1">Card Theme</span>
+          <div className="grid grid-cols-6 gap-2">
             {COVER_PRESETS.map((preset) => {
               const selected = cover === preset.id;
               return (
@@ -128,40 +127,46 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
                   onClick={() => setCover(preset.id)}
                   aria-label={preset.label}
                   aria-pressed={selected}
-                  style={{ background: preset.gradient }}
+                  style={{
+                    background: preset.gradient,
+                    outlineColor: selected ? 'var(--a)' : undefined,
+                  }}
                   className={[
-                    'w-11 h-11 rounded-[14px] flex items-center justify-center transition-transform duration-150 cursor-pointer',
+                    'h-10 w-full rounded-[12px] flex items-center justify-center transition-transform duration-150 cursor-pointer',
                     selected
-                      ? 'ring-2 ring-[var(--tm-accent)] ring-offset-2 ring-offset-transparent scale-105'
+                      ? 'ring-2 ring-[var(--a)] ring-offset-2 ring-offset-transparent scale-[1.03]'
                       : 'opacity-85 hover:opacity-100',
                   ].join(' ')}
                 >
-                  {selected && <Check size={19} strokeWidth={2.5} className="text-white" />}
+                  {selected && <Check size={18} strokeWidth={2.5} className="text-white" />}
                 </button>
               );
             })}
           </div>
         </div>
 
-        <GlassInput
-          label="Trip Name"
-          placeholder="e.g., Kyoto Autumn Escape"
+        <EL03Input
+          compact
+          aria-label="Trip Name"
+          placeholder="Trip Name *"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
         />
 
-        <GlassInput
-          label="Destination"
-          placeholder="e.g., Kyoto & Osaka, Japan"
+        <EL03Input
+          compact
+          aria-label="Destination"
+          placeholder="Destination *"
           value={destination}
           onChange={(e) => setDestination(e.target.value)}
           required
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <GlassInput
-            label="Start Date"
+        <div className="grid grid-cols-2 gap-2.5">
+          <EL03Input
+            compact
+            aria-label="Start Date"
             type="date"
             value={startDate}
             onChange={(e) => {
@@ -173,36 +178,42 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
             }}
             required
           />
-          <GlassInput
-            label="End Date"
+          <EL03Input
+            compact
+            aria-label="End Date"
             type="date"
             value={endDate}
             min={startDate}
             onChange={(e) => setEndDate(e.target.value)}
             error={dateInvalid}
-            helperText={dateInvalid ? 'Must be on or after start date' : undefined}
+            helperText={dateInvalid ? 'After start date' : undefined}
             required
           />
         </div>
 
-        <div className="grid grid-cols-[118px_minmax(0,1fr)] gap-3 items-start">
+        <div className="grid grid-cols-[100px_minmax(0,1fr)] gap-2.5 items-start">
           <GlassCurrencyField
+            compact
+            label=""
             value={currency}
             onChange={setCurrency}
             extraCodes={initialTrip ? Object.keys(initialTrip.exchangeRates ?? {}) : []}
           />
 
-          <GlassInput
-            label="Total Budget"
+          <EL03Input
+            compact
+            aria-label="Amount"
+            placeholder="Amount"
             type="number"
             min={0}
             step="any"
+            inputMode="decimal"
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
-            className="tabular-nums font-bold"
+            className="tabular-nums font-bold placeholder:font-medium"
           />
         </div>
       </form>
-    </GlassDialog>
+    </EL15GlassDialog>
   );
 };

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, CircularProgress, Snackbar } from '@mui/material';
 import {
+  AlertCircle,
+  AlertTriangle,
   Check,
-  ChevronDown,
   Filter,
+  Info,
   Pencil,
   Plus,
   RefreshCw,
@@ -22,15 +23,18 @@ import {
   type Place,
 } from '../../db';
 import {
-  GlassButton,
-  GlassCard,
-  GlassChip,
-  GlassFab,
-  GlassIconButton,
+  EL01Button,
+  EL02Chip,
+  EL05Card,
+  EL07ProgressBar,
+  EL08Fab,
+  EL08IconButton,
+  EL14IconTile,
+  EL16Toast,
   GlassMenuPortal,
-  GlassProgressBar,
+  GlassSelect,
 } from '../../components/glass';
-import { formatCurrency, getTripDurationDays } from '../trips/tripCovers';
+import { formatCurrency, getTripDurationDays, splitFormattedCurrency } from '../trips/tripCovers';
 import {
   EXPENSE_CATEGORIES,
   convertToTripCurrency,
@@ -53,6 +57,25 @@ import {
   type DailyChartDatum,
 } from './BudgetCharts';
 
+function getCategoryColor(category: ExpenseCategory, fallbackColor: string): string {
+  switch (category) {
+    case 'flights':
+      return 'var(--cat-flights)';
+    case 'lodging':
+      return 'var(--cat-lodging)';
+    case 'transit':
+      return 'var(--cat-transit)';
+    case 'food':
+      return 'var(--cat-food)';
+    default:
+      return fallbackColor;
+  }
+}
+
+/**
+ * SCR-04 Budget
+ * Uses tripmate-theme.css classes/tokens and EL-01, EL-02, EL-05, EL-07, EL-08, EL-14, EL-16.
+ */
 export const BudgetPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -187,7 +210,7 @@ export const BudgetPage: React.FC = () => {
       category: meta.value,
       label: meta.label,
       value: Number((catTotals[meta.value] ?? 0).toFixed(2)),
-      color: meta.color,
+      color: getCategoryColor(meta.value, meta.color),
     }))
       .filter((d) => d.value > 0)
       .sort((a, b) => b.value - a.value);
@@ -221,9 +244,9 @@ export const BudgetPage: React.FC = () => {
   const budget = activeTrip?.budget ?? 0;
   const remaining = budget - totalSpent;
   const ratio = budget > 0 ? totalSpent / budget : 0;
-  const progressPercent = Math.min(ratio * 100, 100);
-  const isOverBudget = budget > 0 && ratio >= 1;
-  const isNearBudget = budget > 0 && ratio >= 0.8 && ratio < 1;
+  const rawPct = budget > 0 ? ratio * 100 : 0;
+  const isOverBudget = budget > 0 && totalSpent > budget;
+  const isNearBudget = budget > 0 && rawPct >= 80 && !isOverBudget;
 
   const handleSaveExpense = async (data: NewExpense, existingId?: number) => {
     if (existingId !== undefined) {
@@ -297,39 +320,32 @@ export const BudgetPage: React.FC = () => {
   if (tripsLoading) {
     return (
       <div className="flex justify-center items-center flex-1 py-16">
-        <CircularProgress />
+        <div
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
+          role="status"
+          aria-label="Loading budget"
+        />
       </div>
     );
   }
 
   if (trips.length === 0 || !activeTrip) {
     return (
-      <GlassCard
-        padding="lg"
-        className="mt-4 border-dashed border-[var(--tm-accent-tint-border)] text-center flex flex-col items-center gap-3 py-12"
+      <EL05Card
+        style={{ borderColor: 'var(--glass-b)' }}
+        className="mt-4 border-dashed border-2 text-center flex flex-col items-center gap-3"
       >
-        <span
-          className="inline-flex items-center justify-center w-14 h-14 rounded-[20px]"
-          style={{
-            backgroundColor: 'var(--tm-accent-tint)',
-            color: 'var(--tm-accent)',
-          }}
-        >
-          <Wallet size={28} strokeWidth={2} />
-        </span>
-        <h2
-          className="text-[20px] font-extrabold text-[var(--tm-text)]"
-          style={{ fontFamily: 'var(--tm-font-heading)' }}
-        >
-          No trips to budget yet
-        </h2>
-        <p className="text-[14px] text-[var(--tm-text-secondary)] max-w-[280px] leading-relaxed">
+        <EL14IconTile>
+          <Wallet size={22} strokeWidth={2} />
+        </EL14IconTile>
+        <h2 className="section text-[var(--t)]">No trips to budget yet</h2>
+        <p className="text-[14px] text-[var(--t2)] max-w-[280px] leading-relaxed">
           Create a trip first to set a spending budget and log multi-currency expenses.
         </p>
-        <GlassButton variant="primary" onClick={() => navigate('/trips')} className="mt-1">
+        <EL01Button variant="primary" onClick={() => navigate('/trips')} className="mt-1">
           Go to Trips
-        </GlassButton>
-      </GlassCard>
+        </EL01Button>
+      </EL05Card>
     );
   }
 
@@ -337,54 +353,35 @@ export const BudgetPage: React.FC = () => {
     <div className="flex flex-col gap-4 flex-1 min-w-0 w-full">
       {/* Top Bar: Trip Selector + FX Rates Button */}
       <div className="flex flex-col gap-2.5 min-w-0">
-        <div className="flex items-stretch gap-2.5 min-w-0">
-          <div className="tm-glass-surface rounded-full flex-1 min-w-0 px-4 py-2 flex flex-col justify-center relative">
-            <label
-              htmlFor="budget-active-trip-select"
-              className="tm-label text-[var(--tm-text-secondary)] leading-none mb-0.5"
-            >
-              Active Trip
-            </label>
-            <div className="relative flex items-center">
-              <select
-                id="budget-active-trip-select"
-                value={activeTripId ?? ''}
-                onChange={(e) => setSearchParams({ tripId: String(e.target.value) })}
-                className="w-full appearance-none bg-transparent text-[14px] font-bold text-[var(--tm-text)] pr-6 outline-none cursor-pointer truncate"
-              >
-                {trips.map((trip) => (
-                  <option
-                    key={trip.id}
-                    value={trip.id}
-                    className="bg-[var(--tm-surface)] text-[var(--tm-text)]"
-                  >
-                    {trip.name} ({trip.currency})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown
-                size={16}
-                strokeWidth={2}
-                className="pointer-events-none absolute right-0 text-[var(--tm-text-secondary)]"
-              />
-            </div>
-          </div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <GlassSelect
+            variant="pill"
+            id="budget-active-trip-select"
+            label="Active Trip"
+            value={String(activeTripId ?? '')}
+            onChange={(nextVal) => setSearchParams({ tripId: nextVal })}
+            options={trips.map((trip) => ({
+              value: String(trip.id ?? ''),
+              label: `${trip.name} (${trip.currency})`,
+            }))}
+            className="flex-1 min-w-0"
+            menuMaxWidth={248}
+          />
 
-          <GlassButton
+          <EL01Button
             variant="glass"
             onClick={() => setRatesDialogOpen(true)}
             startIcon={<RefreshCw size={16} strokeWidth={2} />}
-            className="shrink-0"
           >
             FX Rates
-          </GlassButton>
+          </EL01Button>
         </div>
 
-        {/* Phone/Mobile quick rate pills */}
+        {/* Phone/Tablet quick rate chips (Desktop shows dedicated FX card) */}
         {configuredRateEntries.length > 0 && (
           <div className="flex flex-wrap gap-1.5 min-[1101px]:hidden">
             {configuredRateEntries.map(([code, rate]) => (
-              <GlassChip
+              <EL02Chip
                 key={code}
                 tone="neutral"
                 onClick={() => setRatesDialogOpen(true)}
@@ -401,54 +398,102 @@ export const BudgetPage: React.FC = () => {
 
       {/* Budget Alerts */}
       {isOverBudget && (
-        <Alert severity="error" sx={{ borderRadius: '20px', fontWeight: 500, wordBreak: 'break-word' }}>
-          <strong>Over budget!</strong> You have exceeded your{' '}
-          {formatCurrency(budget, activeTrip.currency)} budget by{' '}
-          {formatCurrency(Math.abs(remaining), activeTrip.currency)} (
-          {Math.round(ratio * 100)}%).
-        </Alert>
+        <div
+          role="alert"
+          style={{
+            borderRadius: 'var(--r-tile)',
+            borderColor: 'var(--danger)',
+          }}
+          className="glass px-4 py-3 flex items-center gap-3 text-[14px] text-[var(--t)]"
+        >
+          <EL14IconTile
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--danger) 18%, transparent)',
+              color: 'var(--danger)',
+            }}
+          >
+            <AlertCircle size={20} strokeWidth={2} />
+          </EL14IconTile>
+          <div className="min-w-0 flex-1 break-words">
+            <strong>Over budget!</strong> You have exceeded your{' '}
+            {formatCurrency(budget, activeTrip.currency)} budget by{' '}
+            {formatCurrency(Math.abs(remaining), activeTrip.currency)} (
+            {Math.round(rawPct)}%).
+          </div>
+        </div>
       )}
 
       {isNearBudget && (
-        <Alert severity="warning" sx={{ borderRadius: '20px', fontWeight: 500, wordBreak: 'break-word' }}>
-          <strong>Heads up — {Math.round(ratio * 100)}% of budget used.</strong> Only{' '}
-          {formatCurrency(remaining, activeTrip.currency)} remaining.
-        </Alert>
+        <div
+          role="status"
+          style={{
+            borderRadius: 'var(--r-tile)',
+            borderColor: 'var(--warn)',
+          }}
+          className="glass px-4 py-3 flex items-center gap-3 text-[14px] text-[var(--t)]"
+        >
+          <EL14IconTile
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--warn) 18%, transparent)',
+              color: 'var(--warn)',
+            }}
+          >
+            <AlertTriangle size={20} strokeWidth={2} />
+          </EL14IconTile>
+          <div className="min-w-0 flex-1 break-words">
+            <strong>Heads up — {Math.round(rawPct)}% of budget used.</strong> Only{' '}
+            {formatCurrency(remaining, activeTrip.currency)} remaining.
+          </div>
+        </div>
       )}
 
       {unconfiguredCurrencies.length > 0 && (
-        <Alert
-          severity="info"
-          sx={{ borderRadius: '20px', wordBreak: 'break-word' }}
-          action={
-            <GlassButton
-              variant="tinted"
-              size="sm"
-              onClick={() => setRatesDialogOpen(true)}
-            >
-              Set Rate
-            </GlassButton>
-          }
+        <div
+          role="status"
+          style={{ borderRadius: 'var(--r-tile)' }}
+          className="glass px-4 py-3 flex items-center justify-between gap-3 flex-wrap text-[14px] text-[var(--t)]"
         >
-          Missing exchange rate for {unconfiguredCurrencies.join(', ')} (currently counted 1:1).
-        </Alert>
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <EL14IconTile>
+              <Info size={20} strokeWidth={2} />
+            </EL14IconTile>
+            <span className="min-w-0 break-words">
+              Missing exchange rate for {unconfiguredCurrencies.join(', ')} (currently counted 1:1).
+            </span>
+          </div>
+          <EL01Button variant="tinted" size="sm" onClick={() => setRatesDialogOpen(true)}>
+            Set Rate
+          </EL01Button>
+        </div>
       )}
 
       {/* Row 1: Total Card (+ Desktop FX Card; Tablet hides FX Card) */}
       <div className="grid grid-cols-1 min-[1101px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-4 items-stretch min-w-0">
-        {/* Total Spent Liquid Glass Card */}
-        <GlassCard padding="lg" className="min-w-0 flex flex-col justify-between gap-4">
+        {/* Total Spent Card (EL-05) */}
+        <EL05Card className="min-w-0 flex flex-col justify-between gap-4">
           <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div>
-              <span className="tm-label text-[var(--tm-text-secondary)] block mb-1.5">
-                Total Spent
-              </span>
+            <div className="min-w-0 max-w-full">
+              <span className="label block mb-1.5">Total Spent</span>
               <div className="flex items-baseline gap-2.5 flex-wrap">
-                <span className="tm-numeral-hero text-[var(--tm-text)]">
-                  {formatCurrency(totalSpent, activeTrip.currency)}
-                </span>
+                {(() => {
+                  const totalParts = splitFormattedCurrency(totalSpent, activeTrip.currency);
+                  const heroSize =
+                    totalParts.numberText.length >= 10
+                      ? 'clamp(26px, 6.8vw, 38px)'
+                      : 'clamp(30px, 8.2vw, 44px)';
+                  return (
+                    <span className="num-xl tabular-nums text-[var(--t)] inline-flex items-baseline gap-1.5 max-w-full min-w-0 leading-none">
+                      <span className="text-[14px] min-[700px]:text-[18px] font-bold text-[var(--t2)] tracking-[0.02em] shrink-0">
+                        {totalParts.currencyLabel}
+                      </span>
+                      <span style={{ fontSize: heroSize }} className="truncate">
+                        {totalParts.numberText}
+                      </span>
+                    </span>
+                  );
+                })()}
                 {budget > 0 && (
-                  <span className="text-[14px] font-semibold text-[var(--tm-text-secondary)] tabular-nums">
+                  <span className="text-[13px] min-[700px]:text-[14px] font-semibold text-[var(--t2)] tabular-nums">
                     of budget {formatCurrency(budget, activeTrip.currency)}
                   </span>
                 )}
@@ -456,7 +501,7 @@ export const BudgetPage: React.FC = () => {
             </div>
 
             {budget > 0 && (
-              <GlassChip
+              <EL02Chip
                 tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
                 label={
                   <span className="tabular-nums">
@@ -470,47 +515,37 @@ export const BudgetPage: React.FC = () => {
           </div>
 
           <div>
-            <GlassProgressBar
-              value={progressPercent}
+            <EL07ProgressBar
+              value={rawPct}
+              max={100}
               tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
-              height="md"
             />
-            <div className="flex items-center justify-between mt-2.5 text-[12px] font-semibold text-[var(--tm-text-secondary)] tabular-nums">
-              <span>
-                {budget > 0 ? `${Math.round(ratio * 100)}% used` : 'No budget cap set'}
-              </span>
+            <div className="flex items-center justify-between mt-2.5 text-[12px] font-semibold text-[var(--t2)] tabular-nums">
+              <span>{budget > 0 ? `${Math.round(rawPct)}% used` : 'No budget cap set'}</span>
               <span>
                 {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
               </span>
             </div>
           </div>
-        </GlassCard>
+        </EL05Card>
 
         {/* Desktop-only FX Card in Row 1 (Hidden on Tablet 700-1100px & Phone) */}
-        <GlassCard
-          padding="lg"
-          className="hidden min-[1101px]:flex flex-col justify-between gap-4 min-w-0"
-        >
+        <EL05Card className="hidden min-[1101px]:flex flex-col justify-between gap-4 min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <span className="tm-label text-[var(--tm-text-secondary)] block mb-1">
-                FX Rates
-              </span>
-              <h3
-                className="text-[18px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)] truncate"
-                style={{ fontFamily: 'var(--tm-font-heading)' }}
-              >
+              <span className="label block mb-1">FX Rates</span>
+              <h3 className="section text-[var(--t)] truncate">
                 Base currency: {activeTrip.currency}
               </h3>
             </div>
-            <GlassButton
+            <EL01Button
               variant="tinted"
               size="sm"
               startIcon={<RefreshCw size={14} strokeWidth={2} />}
               onClick={() => setRatesDialogOpen(true)}
             >
               Manage
-            </GlassButton>
+            </EL01Button>
           </div>
 
           {configuredRateEntries.length > 0 ? (
@@ -520,31 +555,36 @@ export const BudgetPage: React.FC = () => {
                   key={code}
                   type="button"
                   onClick={() => setRatesDialogOpen(true)}
-                  className="tm-glass-surface rounded-[20px] px-3.5 py-2.5 text-left hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+                  className="glass tile text-left hover:bg-[var(--tint)] transition-colors cursor-pointer"
                 >
-                  <div className="tm-label text-[var(--tm-text-secondary)]">{code}</div>
-                  <div className="tm-numeral text-[18px] font-semibold text-[var(--tm-text)] mt-0.5 truncate">
+                  <div className="label">{code}</div>
+                  <b
+                    style={{ fontSize: 'clamp(16px, 1.9vw, 24px)' }}
+                    className="tabular-nums text-[var(--t)] mt-1 block truncate"
+                  >
                     {rate}
-                  </div>
+                  </b>
                 </button>
               ))}
             </div>
           ) : (
-            <div className="tm-glass-surface rounded-[22px] p-4 flex items-center justify-between gap-3">
-              <p className="text-[13px] font-medium text-[var(--tm-text-secondary)] leading-snug">
+            <div
+              style={{ borderRadius: 'var(--r-tile)' }}
+              className="glass p-4 flex items-center justify-between gap-3"
+            >
+              <p className="text-[13px] text-[var(--t2)] leading-snug">
                 Add manual exchange rates to convert foreign spend automatically.
               </p>
-              <GlassButton
+              <EL01Button
                 variant="glass"
                 size="sm"
                 onClick={() => setRatesDialogOpen(true)}
-                className="shrink-0"
               >
                 Set Rates
-              </GlassButton>
+              </EL01Button>
             </div>
           )}
-        </GlassCard>
+        </EL05Card>
       </div>
 
       {/* Row 2: Donut + Daily Spending Bars */}
@@ -558,12 +598,10 @@ export const BudgetPage: React.FC = () => {
       {/* Row 3: Expenses List (Phone) / Table (Tablet 3 rows & Desktop) */}
       <section className="flex flex-col gap-3 min-w-0">
         <div className="flex items-center justify-between gap-2 px-1">
-          <span className="tm-label text-[var(--tm-text-secondary)]">
-            Recent Expenses ({filteredExpenses.length})
-          </span>
+          <span className="label">Recent Expenses ({filteredExpenses.length})</span>
 
           <div ref={filterMenuRef} className="relative">
-            <GlassButton
+            <EL01Button
               variant={selectedCategory === 'all' ? 'glass' : 'tinted'}
               size="sm"
               startIcon={<Filter size={15} strokeWidth={2} />}
@@ -572,7 +610,7 @@ export const BudgetPage: React.FC = () => {
               {selectedCategory === 'all'
                 ? 'Filter'
                 : getExpenseCategoryMeta(selectedCategory).label}
-            </GlassButton>
+            </EL01Button>
 
             <GlassMenuPortal
               open={filterMenuOpen}
@@ -593,20 +631,23 @@ export const BudgetPage: React.FC = () => {
                 className={[
                   'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold transition-colors cursor-pointer',
                   selectedCategory === 'all'
-                    ? 'bg-[var(--tm-accent-tint)] text-[var(--tm-accent)]'
-                    : 'text-[var(--tm-text)] hover:bg-[var(--tm-accent-tint)]',
+                    ? 'bg-[var(--tint)] text-[var(--a)]'
+                    : 'text-[var(--t)] hover:bg-[var(--tint)]',
                 ].join(' ')}
               >
                 <span>All Categories</span>
-                <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--tm-text-secondary)] tabular-nums">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--t2)] tabular-nums">
                   {expenses.length}
-                  {selectedCategory === 'all' && <Check size={13} strokeWidth={2.5} className="text-[var(--tm-accent)]" />}
+                  {selectedCategory === 'all' && (
+                    <Check size={13} strokeWidth={2.5} className="text-[var(--a)]" />
+                  )}
                 </span>
               </button>
 
               {EXPENSE_CATEGORIES.map((cat) => {
                 const count = categoryCounts[cat.value] ?? 0;
                 const isSelected = selectedCategory === cat.value;
+                const catColor = getCategoryColor(cat.value, cat.color);
                 return (
                   <button
                     key={cat.value}
@@ -619,19 +660,21 @@ export const BudgetPage: React.FC = () => {
                     className={[
                       'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold transition-colors cursor-pointer',
                       isSelected
-                        ? 'bg-[var(--tm-accent-tint)] text-[var(--tm-accent)]'
-                        : 'text-[var(--tm-text)] hover:bg-[var(--tm-accent-tint)]',
+                        ? 'bg-[var(--tint)] text-[var(--a)]'
+                        : 'text-[var(--t)] hover:bg-[var(--tint)]',
                     ].join(' ')}
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
-                      <span style={{ color: cat.color }} className="shrink-0">
+                      <span style={{ color: catColor }} className="shrink-0">
                         {getExpenseCategoryLucideIcon(cat.value, 14)}
                       </span>
                       <span className="truncate">{cat.label}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--tm-text-secondary)] tabular-nums shrink-0">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--t2)] tabular-nums shrink-0">
                       {count}
-                      {isSelected && <Check size={13} strokeWidth={2.5} className="text-[var(--tm-accent)]" />}
+                      {isSelected && (
+                        <Check size={13} strokeWidth={2.5} className="text-[var(--a)]" />
+                      )}
                     </span>
                   </button>
                 );
@@ -642,23 +685,22 @@ export const BudgetPage: React.FC = () => {
 
         {expensesLoading ? (
           <div className="flex justify-center py-8">
-            <CircularProgress size={28} />
+            <div
+              className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
+              role="status"
+              aria-label="Loading expenses"
+            />
           </div>
         ) : expenses.length === 0 ? (
-          <GlassCard
-            padding="lg"
-            className="border-dashed border-[var(--tm-accent-tint-border)] text-center flex flex-col items-center gap-3 py-8"
+          <EL05Card
+            style={{ borderColor: 'var(--glass-b)' }}
+            className="border-dashed border-2 text-center flex flex-col items-center gap-3"
           >
-            <h3
-              className="text-[17px] font-extrabold text-[var(--tm-text)]"
-              style={{ fontFamily: 'var(--tm-font-heading)' }}
-            >
-              No expenses recorded yet
-            </h3>
-            <p className="text-[13px] text-[var(--tm-text-secondary)] max-w-[300px]">
+            <h3 className="section text-[var(--t)]">No expenses recorded yet</h3>
+            <p className="text-[13px] text-[var(--t2)] max-w-[300px]">
               Tap the + button to log meals, flights, transit, or shopping in any currency.
             </p>
-            <GlassButton
+            <EL01Button
               variant="tinted"
               startIcon={<Plus size={16} strokeWidth={2} />}
               onClick={() => {
@@ -667,34 +709,35 @@ export const BudgetPage: React.FC = () => {
               }}
             >
               Add First Expense
-            </GlassButton>
-          </GlassCard>
+            </EL01Button>
+          </EL05Card>
         ) : filteredExpenses.length === 0 ? (
-          <GlassCard
-            padding="lg"
-            className="border-dashed border-[var(--tm-accent-tint-border)] text-center flex flex-col items-center gap-2.5 py-7"
+          <EL05Card
+            style={{ borderColor: 'var(--glass-b)' }}
+            className="border-dashed border-2 text-center flex flex-col items-center gap-2.5"
           >
-            <h3 className="text-[16px] font-bold text-[var(--tm-text)]">
+            <h3 className="section text-[var(--t)]">
               No {getExpenseCategoryMeta(selectedCategory as ExpenseCategory).label} expenses
             </h3>
-            <p className="text-[13px] text-[var(--tm-text-secondary)]">
+            <p className="text-[13px] text-[var(--t2)]">
               Try selecting another category or view all trip expenses.
             </p>
-            <GlassButton
+            <EL01Button
               variant="glass"
               size="sm"
               onClick={() => setSelectedCategory('all')}
               className="mt-1"
             >
               Show All Expenses
-            </GlassButton>
-          </GlassCard>
+            </EL01Button>
+          </EL05Card>
         ) : (
           <>
-            {/* Phone (< 700px): Card List */}
+            {/* Phone (< 700px): Expense Card List */}
             <div className="flex flex-col gap-2.5 min-[700px]:hidden">
               {filteredExpenses.map((expense) => {
                 const meta = getExpenseCategoryMeta(expense.category);
+                const catColor = getCategoryColor(expense.category, meta.color);
                 const isForeign = expense.currency !== activeTrip.currency;
                 const converted = convertToTripCurrency(
                   expense.amount,
@@ -703,100 +746,78 @@ export const BudgetPage: React.FC = () => {
                 );
 
                 return (
-                  <GlassCard
+                  <EL05Card
                     key={expense.id}
-                    padding="sm"
                     interactive
                     onClick={() => handleOpenEditExpense(expense)}
                     className="flex items-center gap-3"
                   >
-                    <span
-                      className="w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 border"
+                    <EL14IconTile
                       style={{
-                        backgroundColor: `${meta.color}20`,
-                        borderColor: `${meta.color}40`,
-                        color: meta.color,
+                        backgroundColor: `color-mix(in srgb, ${catColor} 18%, transparent)`,
+                        color: catColor,
                       }}
                     >
                       {getExpenseCategoryLucideIcon(expense.category, 17)}
-                    </span>
+                    </EL14IconTile>
 
                     <div className="flex-1 min-w-0">
-                      <div className="text-[14px] font-bold text-[var(--tm-text)] truncate">
+                      <div className="text-[15px] font-bold text-[var(--t)] truncate">
                         {expense.note || meta.label}
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5 min-w-0">
-                        <span
-                          className="text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0"
-                          style={{
-                            backgroundColor: `${meta.color}1C`,
-                            color: meta.color,
-                          }}
-                        >
-                          {meta.label}
-                        </span>
-                        <span className="text-[11px] font-medium text-[var(--tm-text-secondary)] tabular-nums truncate">
+                      <div className="flex items-center gap-2 mt-1 min-w-0">
+                        <EL02Chip tone="neutral" label={meta.label} />
+                        <span className="text-[12px] text-[var(--t2)] tabular-nums truncate">
                           {expense.date}
                         </span>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className="text-[14px] font-bold text-[var(--tm-text)] tabular-nums">
+                      <div className="text-[15px] font-bold text-[var(--t)] tabular-nums">
                         {formatCurrency(expense.amount, expense.currency)}
                       </div>
                       {isForeign && (
-                        <div className="text-[11px] font-medium text-[var(--tm-text-secondary)] tabular-nums">
+                        <div className="text-[11px] font-medium text-[var(--t2)] tabular-nums">
                           ≈ {formatCurrency(converted, activeTrip.currency)}
                         </div>
                       )}
                     </div>
 
-                    <GlassIconButton
+                    <EL08IconButton
                       variant="ghost"
                       aria-label={`Delete ${expense.note || meta.label}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         void handleDeleteExpense(expense);
                       }}
-                      className="shrink-0 text-[var(--tm-text-secondary)] hover:text-rose-500"
+                      className="text-[var(--t2)] hover:text-[var(--danger)]"
                     >
                       <Trash2 size={16} strokeWidth={2} />
-                    </GlassIconButton>
-                  </GlassCard>
+                    </EL08IconButton>
+                  </EL05Card>
                 );
               })}
             </div>
 
             {/* Tablet & Desktop (>= 700px): Structured Glass Expenses Table */}
-            <GlassCard padding="none" className="hidden min-[700px]:block overflow-hidden">
+            <EL05Card padding="none" className="hidden min-[700px]:block overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[var(--tm-glass-border)]">
-                      <th className="tm-label text-[var(--tm-text-secondary)] px-5 py-3.5">
-                        Expense
-                      </th>
-                      <th className="tm-label text-[var(--tm-text-secondary)] px-3 py-3.5">
-                        Category
-                      </th>
-                      <th className="tm-label text-[var(--tm-text-secondary)] px-3 py-3.5">
-                        Date
-                      </th>
-                      <th className="tm-label text-[var(--tm-text-secondary)] px-3 py-3.5 text-right">
-                        Original
-                      </th>
-                      <th className="tm-label text-[var(--tm-text-secondary)] px-3 py-3.5 text-right">
-                        Converted
-                      </th>
-                      <th className="tm-label text-[var(--tm-text-secondary)] px-5 py-3.5 text-right">
-                        Actions
-                      </th>
+                    <tr className="border-b border-[var(--glass-b)]">
+                      <th className="label px-[22px] py-3.5">Expense</th>
+                      <th className="label px-3 py-3.5">Category</th>
+                      <th className="label px-3 py-3.5">Date</th>
+                      <th className="label px-3 py-3.5 text-right">Original</th>
+                      <th className="label px-3 py-3.5 text-right">Converted</th>
+                      <th className="label px-[22px] py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--tm-glass-border)]/50">
+                  <tbody className="divide-y divide-[var(--glass-b)]">
                     {visibleTableExpenses.map((expense) => {
                       const meta = getExpenseCategoryMeta(expense.category);
+                      const catColor = getCategoryColor(expense.category, meta.color);
                       const isForeign = expense.currency !== activeTrip.currency;
                       const converted = convertToTripCurrency(
                         expense.amount,
@@ -808,51 +829,48 @@ export const BudgetPage: React.FC = () => {
                         <tr
                           key={expense.id}
                           onClick={() => handleOpenEditExpense(expense)}
-                          className="hover:bg-[var(--tm-accent-tint)]/45 transition-colors cursor-pointer"
+                          className="hover:bg-[var(--tint)] transition-colors cursor-pointer"
                         >
-                          <td className="px-5 py-3">
+                          <td className="px-[22px] py-3">
                             <div className="flex items-center gap-3 min-w-0">
-                              <span
-                                className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0 border"
+                              <EL14IconTile
                                 style={{
-                                  backgroundColor: `${meta.color}20`,
-                                  borderColor: `${meta.color}40`,
-                                  color: meta.color,
+                                  backgroundColor: `color-mix(in srgb, ${catColor} 18%, transparent)`,
+                                  color: catColor,
                                 }}
                               >
                                 {getExpenseCategoryLucideIcon(expense.category, 16)}
-                              </span>
-                              <span className="text-[14px] font-bold text-[var(--tm-text)] truncate max-w-[240px]">
+                              </EL14IconTile>
+                              <span className="text-[15px] font-bold text-[var(--t)] truncate max-w-[240px]">
                                 {expense.note || meta.label}
                               </span>
                             </div>
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap">
-                            <span
-                              className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[12px] font-semibold"
-                              style={{
-                                backgroundColor: `${meta.color}1C`,
-                                color: meta.color,
-                              }}
-                            >
-                              {getExpenseCategoryLucideIcon(expense.category, 13)}
-                              <span>{meta.label}</span>
-                            </span>
+                            <EL02Chip
+                              tone="neutral"
+                              icon={
+                                <span style={{ color: catColor }}>
+                                  {getExpenseCategoryLucideIcon(expense.category, 13)}
+                                </span>
+                              }
+                              label={meta.label}
+                            />
                           </td>
-                          <td className="px-3 py-3 text-[13px] font-medium text-[var(--tm-text-secondary)] tabular-nums whitespace-nowrap">
+                          <td className="px-3 py-3 text-[13px] font-medium text-[var(--t2)] tabular-nums whitespace-nowrap">
                             {expense.date}
                           </td>
-                          <td className="px-3 py-3 text-[14px] font-bold text-[var(--tm-text)] tabular-nums text-right whitespace-nowrap">
+                          <td className="px-3 py-3 text-[14px] font-bold text-[var(--t)] tabular-nums text-right whitespace-nowrap">
                             {formatCurrency(expense.amount, expense.currency)}
                           </td>
-                          <td className="px-3 py-3 text-[13px] font-semibold text-[var(--tm-text-secondary)] tabular-nums text-right whitespace-nowrap">
+                          <td className="px-3 py-3 text-[13px] font-semibold text-[var(--t2)] tabular-nums text-right whitespace-nowrap">
                             {isForeign
                               ? formatCurrency(converted, activeTrip.currency)
                               : formatCurrency(expense.amount, activeTrip.currency)}
                           </td>
-                          <td className="px-5 py-3 text-right whitespace-nowrap">
+                          <td className="px-[22px] py-3 text-right whitespace-nowrap">
                             <div className="inline-flex items-center justify-end gap-1">
-                              <GlassIconButton
+                              <EL08IconButton
                                 variant="ghost"
                                 aria-label="Edit expense"
                                 onClick={(e) => {
@@ -861,18 +879,18 @@ export const BudgetPage: React.FC = () => {
                                 }}
                               >
                                 <Pencil size={16} strokeWidth={2} />
-                              </GlassIconButton>
-                              <GlassIconButton
+                              </EL08IconButton>
+                              <EL08IconButton
                                 variant="ghost"
                                 aria-label="Delete expense"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   void handleDeleteExpense(expense);
                                 }}
-                                className="hover:text-rose-500"
+                                className="hover:text-[var(--danger)]"
                               >
                                 <Trash2 size={16} strokeWidth={2} />
-                              </GlassIconButton>
+                              </EL08IconButton>
                             </div>
                           </td>
                         </tr>
@@ -883,11 +901,11 @@ export const BudgetPage: React.FC = () => {
               </div>
 
               {isTabletRange && filteredExpenses.length > 3 && (
-                <div className="px-5 py-3 border-t border-[var(--tm-glass-border)] flex items-center justify-between">
-                  <span className="text-[12px] font-medium text-[var(--tm-text-secondary)] tabular-nums">
+                <div className="px-[22px] py-3 border-t border-[var(--glass-b)] flex items-center justify-between">
+                  <span className="text-[12px] font-medium text-[var(--t2)] tabular-nums">
                     Showing {visibleTableExpenses.length} of {filteredExpenses.length} expenses
                   </span>
-                  <GlassButton
+                  <EL01Button
                     variant="glass"
                     size="sm"
                     onClick={() => setShowAllTabletRows((prev) => !prev)}
@@ -895,24 +913,26 @@ export const BudgetPage: React.FC = () => {
                     {showAllTabletRows
                       ? 'Show 3 rows'
                       : `Show all ${filteredExpenses.length}`}
-                  </GlassButton>
+                  </EL01Button>
                 </div>
               )}
-            </GlassCard>
+            </EL05Card>
           </>
         )}
       </section>
 
-      {/* Add New Expense FAB */}
-      <GlassFab
-        aria-label="Add Expense"
-        icon={<Plus size={24} strokeWidth={2.2} />}
-        onClick={() => {
-          setEditingExpense(null);
-          setExpenseSheetOpen(true);
-        }}
-        className="fixed right-5 bottom-[calc(108px+env(safe-area-inset-bottom))] min-[700px]:bottom-7 min-[700px]:right-8 z-30"
-      />
+      {/* Add New Expense FAB (EL-08) */}
+      <div className="fixed right-[20px] bottom-[calc(108px+env(safe-area-inset-bottom))] min-[700px]:bottom-7 min-[700px]:right-[28px] z-30">
+        <EL08Fab
+          aria-label="Add Expense"
+          title="Add Expense"
+          icon={<Plus size={24} strokeWidth={2} />}
+          onClick={() => {
+            setEditingExpense(null);
+            setExpenseSheetOpen(true);
+          }}
+        />
+      </div>
 
       <QuickExpenseSheet
         open={expenseSheetOpen}
@@ -960,12 +980,11 @@ export const BudgetPage: React.FC = () => {
         }}
       />
 
-      <Snackbar
+      <EL16Toast
         open={Boolean(toastMessage)}
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
-        sx={{ bottom: { xs: 'calc(96px + env(safe-area-inset-bottom))', md: 28 } }}
       />
     </div>
   );

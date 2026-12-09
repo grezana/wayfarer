@@ -2,7 +2,12 @@ import React from 'react';
 import { Compass, Plus } from 'lucide-react';
 import { GlassButton } from './GlassButton';
 import { GlassIconButton } from './GlassIconButton';
+import { GlassIconTile } from './GlassIconTile';
 
+/**
+ * EL-12 Sidebar/Rail
+ * Uses tripmate-theme.css `.sidebar`, `.rail`, `.glass`, `.nav-item`, `.nav-item.on`.
+ */
 export interface GlassNavItem {
   id: string;
   label: string;
@@ -29,43 +34,31 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
     <aside
       aria-label="Sidebar navigation"
       className={[
-        'tm-glass-surface w-[240px] shrink-0 rounded-[32px] p-5 flex flex-col justify-between gap-6',
-        'h-[calc(100dvh-32px)] sticky top-4 self-start',
+        'sidebar glass shrink-0 flex flex-col justify-between gap-6',
+        'h-[calc(100dvh-56px)] sticky top-[28px] self-start',
         className,
       ].join(' ')}
     >
-      <div className="flex flex-col gap-6 min-w-0">
-        {/* Brand Logo */}
+      <div className="flex flex-col gap-5 min-w-0">
+        {/* Brand Header */}
         <button
           type="button"
           onClick={() => onSelect('/trips')}
-          className="flex items-center gap-3 px-2 py-1 text-left rounded-2xl min-h-[44px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tm-accent)]"
+          className="flex items-center gap-3 px-1.5 py-1 text-left min-h-[44px] cursor-pointer"
         >
-          <span
-            className="inline-flex items-center justify-center w-10 h-10 rounded-[14px] shrink-0"
-            style={{
-              backgroundColor: 'var(--tm-accent-tint)',
-              color: 'var(--tm-accent)',
-              border: '1px solid var(--tm-accent-tint-border)',
-              boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
-            }}
-          >
-            <Compass size={22} strokeWidth={2} />
-          </span>
-          <span
-            className="text-[20px] font-extrabold tracking-[-0.03em] text-[var(--tm-text)] whitespace-nowrap"
-            style={{ fontFamily: 'var(--tm-font-heading)' }}
-          >
+          <GlassIconTile>
+            <Compass size={20} strokeWidth={2} />
+          </GlassIconTile>
+          <span className="section tracking-[-0.02em] text-[var(--t)] whitespace-nowrap">
             Tripmate
           </span>
         </button>
 
-        {/* Primary Action */}
+        {/* Primary Action (EL-01) */}
         <GlassButton
           variant="primary"
-          size="md"
           fullWidth
-          startIcon={<Plus size={18} strokeWidth={2.25} />}
+          startIcon={<Plus size={18} strokeWidth={2} />}
           onClick={onNewTrip}
         >
           New trip
@@ -81,27 +74,9 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onSelect(item.path)}
-                style={
-                  isActive
-                    ? {
-                        backgroundColor: 'var(--tm-accent-tint)',
-                        color: 'var(--tm-accent)',
-                        border: '1px solid var(--tm-accent-tint-border)',
-                        boxShadow:
-                          'inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 4px 14px rgba(10, 15, 30, 0.06)',
-                      }
-                    : {
-                        border: '1px solid transparent',
-                      }
-                }
-                className={[
-                  'flex items-center gap-3.5 min-h-[46px] px-4 rounded-full text-[14px] whitespace-nowrap cursor-pointer',
-                  'transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98]',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tm-accent)]',
-                  isActive
-                    ? 'font-bold'
-                    : 'font-semibold text-[var(--tm-text-secondary)] hover:text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill)]',
-                ].join(' ')}
+                className={['nav-item w-full text-left cursor-pointer', isActive ? 'on' : '']
+                  .filter(Boolean)
+                  .join(' ')}
               >
                 <span className="inline-flex items-center justify-center shrink-0">
                   {item.icon}
@@ -113,9 +88,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
         </nav>
       </div>
 
-      <div className="px-2 text-[11px] font-semibold text-[var(--tm-text-secondary)] opacity-75">
-        Offline-ready PWA
-      </div>
+      <div className="label px-2">Offline-ready PWA</div>
     </aside>
   );
 };
@@ -139,40 +112,36 @@ export const GlassIconRail: React.FC<GlassIconRailProps> = ({
     <aside
       aria-label="Rail navigation"
       className={[
-        'tm-glass-surface w-[88px] shrink-0 rounded-[32px] py-5 px-2.5 flex flex-col items-center justify-between gap-6',
-        'h-[calc(100dvh-32px)] sticky top-4 self-start',
+        'sidebar rail glass shrink-0 flex flex-col items-center justify-between gap-5',
+        'h-[calc(100dvh-40px)] sticky top-[20px] self-start',
         className,
       ].join(' ')}
     >
-      <div className="flex flex-col items-center gap-5 w-full">
-        {/* Brand Emblem */}
+      <div className="flex flex-col items-center gap-4 w-full">
+        {/* Brand Emblem (EL-14) */}
         <button
           type="button"
           aria-label="Tripmate Trips"
           onClick={() => onSelect('/trips')}
-          className="inline-flex items-center justify-center w-[44px] h-[44px] rounded-[16px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tm-accent)]"
-          style={{
-            backgroundColor: 'var(--tm-accent-tint)',
-            color: 'var(--tm-accent)',
-            border: '1px solid var(--tm-accent-tint-border)',
-            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
-          }}
+          className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] cursor-pointer"
         >
-          <Compass size={22} strokeWidth={2} />
+          <GlassIconTile>
+            <Compass size={20} strokeWidth={2} />
+          </GlassIconTile>
         </button>
 
-        {/* New trip action */}
+        {/* New trip action (EL-08) */}
         <GlassIconButton
           variant="accent"
           aria-label="New trip"
           title="New trip"
           onClick={onNewTrip}
         >
-          <Plus size={22} strokeWidth={2.25} />
+          <Plus size={20} strokeWidth={2} />
         </GlassIconButton>
 
         {/* Rail Nav Items */}
-        <nav aria-label="Main navigation" className="flex flex-col items-center gap-2 w-full">
+        <nav aria-label="Main navigation" className="flex flex-col items-center gap-1.5 w-full">
           {items.map((item) => {
             const isActive = activePath.startsWith(item.path);
             return (
@@ -183,31 +152,15 @@ export const GlassIconRail: React.FC<GlassIconRailProps> = ({
                 aria-current={isActive ? 'page' : undefined}
                 title={item.label}
                 onClick={() => onSelect(item.path)}
-                style={
-                  isActive
-                    ? {
-                        backgroundColor: 'var(--tm-accent-tint)',
-                        color: 'var(--tm-accent)',
-                        border: '1px solid var(--tm-accent-tint-border)',
-                        boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
-                      }
-                    : {
-                        border: '1px solid transparent',
-                      }
-                }
                 className={[
-                  'flex flex-col items-center justify-center gap-1 w-full min-h-[54px] py-1.5 px-1 rounded-[20px] cursor-pointer',
-                  'transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.95]',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tm-accent)]',
-                  isActive
-                    ? 'font-bold'
-                    : 'font-semibold text-[var(--tm-text-secondary)] hover:text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill)]',
-                ].join(' ')}
+                  'nav-item w-full flex-col justify-center gap-1 text-center cursor-pointer',
+                  isActive ? 'on' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
               >
                 <span className="inline-flex items-center justify-center">{item.icon}</span>
-                <span className="text-[10px] leading-none tracking-[0.01em] whitespace-nowrap">
-                  {item.label}
-                </span>
+                <span className="text-[11px] leading-none whitespace-nowrap">{item.label}</span>
               </button>
             );
           })}
@@ -216,3 +169,6 @@ export const GlassIconRail: React.FC<GlassIconRailProps> = ({
     </aside>
   );
 };
+
+export const EL12Sidebar = GlassSidebar;
+export const EL12Rail = GlassIconRail;

@@ -3,6 +3,11 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { GlassIconButton } from './GlassIconButton';
 
+/**
+ * EL-15 GlassDialog
+ * Uses tripmate-theme.css `.backdrop`, `.behind`, and `.dialog`.
+ * Never exceeds viewport height/width; blurs shell behind `.backdrop`.
+ */
 export interface GlassDialogProps {
   open: boolean;
   onClose: () => void;
@@ -12,10 +17,29 @@ export interface GlassDialogProps {
   footer?: React.ReactNode;
   maxWidth?: number;
   phoneCentered?: boolean;
+  compact?: boolean;
+  headerIcon?: React.ReactNode;
   showCloseButton?: boolean;
   closeOnScrimClick?: boolean;
   triggerOrigin?: { x: number; y: number } | null;
   ariaLabel?: string;
+}
+
+let activeBackdropBlurCount = 0;
+
+function setShellBlurred(blurred: boolean) {
+  if (typeof document === 'undefined') return;
+  const shell = document.getElementById('tripmate-shell');
+  if (!shell) return;
+  if (blurred) {
+    activeBackdropBlurCount += 1;
+    shell.classList.add('behind');
+  } else {
+    activeBackdropBlurCount = Math.max(0, activeBackdropBlurCount - 1);
+    if (activeBackdropBlurCount === 0) {
+      shell.classList.remove('behind');
+    }
+  }
 }
 
 export const GlassDialog: React.FC<GlassDialogProps> = ({
@@ -25,11 +49,12 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
   subtitle,
   children,
   footer,
-  maxWidth = 480,
+  maxWidth,
   phoneCentered = false,
+  compact = false,
+  headerIcon,
   showCloseButton = true,
   closeOnScrimClick = true,
-  triggerOrigin = null,
   ariaLabel,
 }) => {
   const titleId = useId();
@@ -37,10 +62,26 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
   const [visible, setVisible] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const dragRef = useRef<{ pointerId: number; startY: number; startTime: number; captured: boolean } | null>(null);
+  const [isWideViewport, setIsWideViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 700px)').matches : false
+  );
+  const dragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startTime: number;
+    captured: boolean;
+  } | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const clampedWidth = Math.max(440, Math.min(520, maxWidth));
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 700px)');
+    const sync = () => setIsWideViewport(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -59,13 +100,14 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
       const timer = window.setTimeout(() => {
         setRendered(false);
         setDragY(0);
-      }, 240);
+      }, 200);
       return () => window.clearTimeout(timer);
     }
   }, [open]);
 
   useEffect(() => {
     if (!open) return;
+    setShellBlurred(true);
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onCloseRef.current();
@@ -75,6 +117,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      setShellBlurred(false);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -142,98 +185,118 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     }
   };
 
-  const transformOrigin = triggerOrigin
-    ? `${triggerOrigin.x}px ${triggerOrigin.y}px`
-    : '50% 65%';
+  const isPhoneCentered = !isWideViewport && phoneCentered;
+
+  const desktopWidthStyle =
+    maxWidth && isWideViewport
+      ? { width: `min(${Math.min(520, maxWidth)}px, calc(100vw - 28px))` }
+      : undefined;
+
+  const positioningStyle: React.CSSProperties = isPhoneCentered
+    ? {
+        top: '50%',
+        bottom: 'auto',
+        transform:
+          dragY > 0
+            ? `translate3d(0, calc(-50% + ${dragY}px), 0)`
+            : 'translate3d(0, -50%, 0)',
+      }
+    : dragY > 0
+      ? { transform: `translate3d(0, ${dragY}px, 0)` }
+      : {};
+
+  const maxHeightValue =
+    isWideViewport || phoneCentered
+      ? 'calc(100dvh - 28px - env(safe-area-inset-bottom))'
+      : 'calc(100dvh - 42px - env(safe-area-inset-bottom))';
 
   return createPortal(
-    <div
-      className={[
-        'fixed inset-0 z-[1300] flex justify-center',
-        phoneCentered ? 'items-center' : 'items-end min-[700px]:items-center',
-      ].join(' ')}
-      role="presentation"
-    >
-      {/* Blurred Scrim */}
+    <>
+      {/* Scrim Backdrop (.backdrop from tripmate-theme.css) */}
       <div
         aria-hidden="true"
         onClick={() => {
           if (closeOnScrimClick) onClose();
         }}
         style={{
-          backgroundColor: 'var(--tm-dialog-scrim)',
-          backdropFilter: 'blur(14px)',
-          WebkitBackdropFilter: 'blur(14px)',
+          zIndex: 1300,
           opacity: visible ? 1 : 0,
-          transition: 'opacity 220ms ease-out',
+          transition: 'opacity 180ms ease-out',
         }}
-        className="fixed inset-0"
+        className="backdrop"
       />
 
-      {/* Contained Floating Glass Card */}
+      {/* Dialog Surface (.dialog from tripmate-theme.css) */}
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         aria-label={!title ? ariaLabel : undefined}
-        style={
-          {
-            '--tm-dialog-w': `${clampedWidth}px`,
-            transformOrigin,
-            transform: visible
-              ? `translate3d(0, ${dragY}px, 0) scale(1)`
-              : 'translate3d(0, 22px, 0) scale(0.92)',
-            opacity: visible ? Math.max(0.2, 1 - dragY / 260) : 0,
-            transition: isDragging
-              ? 'none'
-              : 'transform 300ms cubic-bezier(0.22, 1.18, 0.36, 1), opacity 200ms ease-out',
-          } as React.CSSProperties
-        }
+        style={{
+          zIndex: 1301,
+          maxHeight: maxHeightValue,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+          ...positioningStyle,
+          ...desktopWidthStyle,
+          opacity: visible ? Math.max(0.25, 1 - dragY / 260) : 0,
+          transition: isDragging ? 'none' : 'opacity 180ms ease-out',
+        }}
         className={[
-          'tm-glass-dialog relative z-10 flex flex-col overflow-hidden rounded-[44px]',
-          // Phone (< 700px): inset 14px from sides; 28px from bottom unless phoneCentered
-          phoneCentered
-            ? 'w-[calc(100vw-28px)] mx-[14px] my-4 max-h-[calc(100dvh-48px)]'
-            : 'w-[calc(100vw-28px)] mx-[14px] mb-[calc(28px+env(safe-area-inset-bottom))] max-h-[calc(100dvh-56px-env(safe-area-inset-bottom))]',
-          // Tablet/Desktop (>= 700px): centered, 440-520px wide
-          'min-[700px]:w-[min(var(--tm-dialog-w),calc(100vw-48px))] min-[700px]:mx-6 min-[700px]:my-0 min-[700px]:mb-0 min-[700px]:max-h-[calc(100dvh-48px)]',
-        ].join(' ')}
+          'dialog',
+          compact ? 'max-[699px]:!px-[18px] max-[699px]:!pt-3.5 max-[699px]:!pb-[18px]' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
-        {/* Phone swipe-down handle */}
+        {/* Header / Phone swipe-down handle */}
         <div
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          className={[
-            'flex flex-col px-6 shrink-0 touch-none min-[700px]:pt-6',
-            phoneCentered ? 'pt-5' : 'pt-3',
-          ].join(' ')}
+          className="flex flex-col shrink-0 touch-none"
         >
           {!phoneCentered && (
             <div
               aria-hidden="true"
-              className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-[var(--tm-text-secondary)]/35 min-[700px]:hidden"
+              className={[
+                'mx-auto h-1 w-10 rounded-full bg-[var(--t2)]/40 min-[700px]:hidden',
+                compact ? 'mb-2' : 'mb-3',
+              ].join(' ')}
             />
           )}
 
           {(title || showCloseButton) && (
-            <div className="flex items-start justify-between gap-4 pb-3">
-              <div className="min-w-0 flex-1 pt-1">
-                {title && (
-                  <h2
-                    id={titleId}
-                    className="text-[20px] font-extrabold tracking-[-0.02em] text-[var(--tm-text)] leading-snug"
-                    style={{ fontFamily: 'var(--tm-font-heading)' }}
-                  >
-                    {title}
-                  </h2>
-                )}
-                {subtitle && (
-                  <p className="mt-1 text-[13px] font-medium text-[var(--tm-text-secondary)] leading-relaxed">
-                    {subtitle}
-                  </p>
-                )}
+            <div
+              className={[
+                'flex items-start justify-between gap-3',
+                compact ? 'pb-2' : 'pb-3',
+              ].join(' ')}
+            >
+              <div className="flex items-center gap-3 min-w-0 flex-1 pt-0.5">
+                {headerIcon && <div className="shrink-0">{headerIcon}</div>}
+                <div className="min-w-0 flex-1">
+                  {title && (
+                    <h2
+                      id={titleId}
+                      className={[
+                        'section text-[var(--t)] leading-snug truncate',
+                        compact ? 'max-[699px]:!text-[18px]' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    >
+                      {title}
+                    </h2>
+                  )}
+                  {subtitle && (
+                    <p className="mt-0.5 text-[12.5px] text-[var(--t2)] leading-snug truncate">
+                      {subtitle}
+                    </p>
+                  )}
+                </div>
               </div>
               {showCloseButton && (
                 <GlassIconButton
@@ -244,29 +307,45 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
                     e.stopPropagation();
                     onClose();
                   }}
-                  className="-mr-1 relative z-10"
+                  className={[
+                    '-mr-1 relative z-10',
+                    compact ? 'max-[699px]:!w-9 max-[699px]:!h-9' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 >
-                  <X size={20} strokeWidth={2} />
+                  <X size={17} strokeWidth={2} />
                 </GlassIconButton>
               )}
             </div>
           )}
         </div>
 
-        {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-6 py-2 text-[var(--tm-text)]">
+        {/* Scrollable body bounded to viewport */}
+        <div
+          className={[
+            'flex-1 min-h-0 overflow-y-auto text-[var(--t)]',
+            compact ? 'py-0.5' : 'py-1',
+          ].join(' ')}
+        >
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-2.5 px-6 pt-3 pb-6 shrink-0">
+          <div
+            className={[
+              'flex items-center justify-end gap-2.5 shrink-0',
+              compact ? 'pt-3' : 'pt-4',
+            ].join(' ')}
+          >
             {footer}
           </div>
         )}
-        {!footer && <div className="h-5 shrink-0" />}
       </div>
-    </div>,
+    </>,
     document.body
   );
 };
+
+export const EL15GlassDialog = GlassDialog;

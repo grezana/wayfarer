@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, MapPin, Search } from 'lucide-react';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
-import { GlassInput, GlassMenuPortal } from '../../components/glass';
+import { EL03Input, GlassMenuPortal } from '../../components/glass';
 import {
   isQuotaError,
   notifyGoogleMapsQuotaExceeded,
@@ -25,7 +25,9 @@ export interface ResolvedPlaceSelection {
 
 interface PlaceSearchAutocompleteProps {
   open: boolean;
-  label: string;
+  label?: string;
+  ariaLabel?: string;
+  compact?: boolean;
   placeholder: string;
   value: string;
   initialName?: string;
@@ -38,6 +40,8 @@ interface PlaceSearchAutocompleteProps {
 const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
   open,
   label,
+  ariaLabel,
+  compact = false,
   placeholder,
   value,
   initialName,
@@ -194,8 +198,10 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
 
   return (
     <div ref={containerRef} className="relative">
-      <GlassInput
+      <EL03Input
         label={label}
+        aria-label={ariaLabel || label || placeholder}
+        compact={compact}
         placeholder={placeholder}
         value={value}
         required
@@ -212,7 +218,7 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
             <Loader2
               size={17}
               strokeWidth={2}
-              className="animate-spin text-[var(--tm-accent)]"
+              className="animate-spin text-[var(--a)]"
             />
           ) : undefined
         }
@@ -237,19 +243,19 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
               e.preventDefault();
               void handleOptionSelect(option);
             }}
-            className="flex items-start gap-2 w-full min-h-[38px] px-2.5 py-1.5 rounded-[12px] text-left hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+            className="flex items-start gap-2 w-full min-h-[38px] px-2.5 py-1.5 rounded-[12px] text-left hover:bg-[var(--tint)] transition-colors cursor-pointer"
           >
             <MapPin
               size={14}
               strokeWidth={2}
-              className="text-[var(--tm-accent)] shrink-0 mt-0.5"
+              className="text-[var(--a)] shrink-0 mt-0.5"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[12.5px] font-bold text-[var(--tm-text)] truncate">
+              <div className="text-[12.5px] font-bold text-[var(--t)] truncate">
                 {option.mainText}
               </div>
               {option.secondaryText && (
-                <div className="text-[11px] font-medium text-[var(--tm-text-secondary)] line-clamp-2 leading-snug">
+                <div className="text-[11px] font-medium text-[var(--t2)] line-clamp-2 leading-snug">
                   {option.secondaryText}
                 </div>
               )}
@@ -268,8 +274,10 @@ export const PlaceSearchAutocomplete: React.FC<PlaceSearchAutocompleteProps> = (
 
   if (!isMapsConfigured) {
     return (
-      <GlassInput
+      <EL03Input
         label={props.label}
+        aria-label={props.ariaLabel || props.label || props.placeholder}
+        compact={props.compact}
         placeholder={props.placeholder}
         value={props.value}
         onChange={(e) => props.onInputChange(e.target.value)}

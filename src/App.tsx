@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { Box, CircularProgress, CssBaseline, Link, ThemeProvider } from '@mui/material';
+import { CssBaseline, ThemeProvider } from '@mui/material';
+import { Loader2 } from 'lucide-react';
 import { getAppTheme } from './theme/theme';
 import {
   ThemePreferenceProvider,
@@ -49,13 +50,18 @@ const SettingsAboutPage = lazy(() =>
 );
 
 const RouteFallback: React.FC = () => (
-  <Box
+  <div
     role="status"
     aria-label="Loading view"
-    sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1, py: 8 }}
+    className="flex justify-center items-center flex-1 py-16"
   >
-    <CircularProgress />
-  </Box>
+    <Loader2
+      size={28}
+      strokeWidth={2}
+      className="animate-spin text-[var(--a)]"
+      aria-hidden="true"
+    />
+  </div>
 );
 
 const ThemedAppContent: React.FC = () => {
@@ -86,40 +92,31 @@ const ThemedAppContent: React.FC = () => {
       <CssBaseline />
       <ErrorBoundary>
         {mapsQuotaExceeded && (
-          <Box
+          <div
             role="alert"
-            sx={{
-              bgcolor: '#fffbeb',
-              borderBottom: '1px solid #fde68a',
-              color: '#78350f',
-              px: 2,
-              py: 1.25,
-              fontSize: { xs: '0.75rem', md: '0.875rem' },
-              textAlign: 'center',
-              position: 'sticky',
-              top: 0,
-              zIndex: 1400,
-              boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+            style={{
+              background: 'var(--dlg)',
+              borderBottom: '1px solid var(--warn)',
+              WebkitBackdropFilter: 'var(--blur-dlg)',
+              backdropFilter: 'var(--blur-dlg)',
+              color: 'var(--t)',
             }}
+            className="px-4 py-3 text-[12px] min-[700px]:text-[13px] text-center sticky top-0 z-[1400]"
           >
             <span>
               Google Maps Platform quota reached. If you are the app owner, visit{' '}
-              <Link
+              <a
                 href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
                 target="_blank"
                 rel="noopener noreferrer"
-                sx={{
-                  fontWeight: 700,
-                  color: '#451a03',
-                  textDecoration: 'underline',
-                  '&:hover': { color: '#92400e' },
-                }}
+                className="font-bold underline"
+                style={{ color: 'var(--a)' }}
               >
                 maps developer site
-              </Link>{' '}
+              </a>{' '}
               for instructions to update your account.
             </span>
-          </Box>
+          </div>
         )}
         <AuthProvider>
           <GoogleMapsProvider>

@@ -1,7 +1,6 @@
 import React from 'react';
-import { Box, Button, Card, CardContent, Typography } from '@mui/material';
-import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
-import RefreshIcon from '@mui/icons-material/Refresh';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { EL01Button, EL05Card, EL14IconTile } from './glass';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -41,39 +40,35 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <Box
-          sx={{
-            minHeight: '100dvh',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            p: 2.5,
-            bgcolor: 'background.default',
-          }}
+        <div
+          className="min-h-dvh flex items-center justify-center p-5"
+          style={{ background: 'var(--bg)', color: 'var(--t)' }}
         >
-          <Card sx={{ maxWidth: 420, width: '100%' }}>
-            <CardContent sx={{ p: 3.5, textAlign: 'center' }}>
-              <ErrorOutlineIcon color="error" sx={{ fontSize: 42, mb: 1 }} />
-              <Typography variant="h6" fontWeight={700} gutterBottom>
+          <EL05Card padding="lg" className="max-w-[420px] w-full text-center flex flex-col items-center gap-4">
+            <EL14IconTile
+              className="w-12 h-12 rounded-[16px]"
+              style={{ background: 'var(--danger)', color: '#FFFFFF' }}
+            >
+              <AlertTriangle size={22} strokeWidth={2} />
+            </EL14IconTile>
+            <div className="flex flex-col gap-1.5">
+              <h1 className="section text-[var(--t)]">
                 Something went wrong
-              </Typography>
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ mb: 2.5, wordBreak: 'break-word' }}
-              >
+              </h1>
+              <p className="text-[14px] text-[var(--t2)] break-words leading-relaxed">
                 {this.state.message}
-              </Typography>
-              <Button
-                variant="contained"
-                startIcon={<RefreshIcon />}
-                onClick={() => window.location.reload()}
-              >
-                Reload App
-              </Button>
-            </CardContent>
-          </Card>
-        </Box>
+              </p>
+            </div>
+            <EL01Button
+              variant="primary"
+              fullWidth
+              startIcon={<RefreshCw size={16} strokeWidth={2} />}
+              onClick={() => window.location.reload()}
+            >
+              Reload App
+            </EL01Button>
+          </EL05Card>
+        </div>
       );
     }
 

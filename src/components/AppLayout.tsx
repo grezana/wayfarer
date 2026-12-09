@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Snackbar } from '@mui/material';
 import {
+  AlertCircle,
   Bell,
   Calendar,
   ChevronLeft,
@@ -26,19 +26,22 @@ import {
   usePwaInstall,
   usePwaUpdate,
 } from './PwaPrompts';
+import { AndroidBackExitGuard } from './AndroidBackExitGuard';
 import { useAuth } from '../firebase/AuthContext';
 import { useTrips, type NewTrip } from '../db';
 import { TripFormDialog } from '../features/trips/TripFormDialog';
 import {
-  GlassButton,
-  GlassChip,
-  GlassDialog,
-  GlassIconButton,
-  GlassIconRail,
-  GlassInput,
+  EL01Button,
+  EL02Chip,
+  EL03Input,
+  EL08IconButton,
+  EL09TabBar,
+  EL12Rail,
+  EL12Sidebar,
+  EL14IconTile,
+  EL15GlassDialog,
+  EL16Toast,
   GlassMenuPortal,
-  GlassSidebar,
-  GlassTabBar,
   type GlassNavItem,
 } from './glass';
 
@@ -203,26 +206,37 @@ const ShellContent: React.FC = () => {
     navigate(`/trips/${id}`);
   };
 
+  const handleRootTabSelect = (path: string) => {
+    const isAndroidOrCompact =
+      typeof window !== 'undefined' &&
+      (/Android/i.test(navigator.userAgent) ||
+        window.matchMedia('(max-width: 1100px)').matches);
+    navigate(path, isAndroidOrCompact ? { replace: true } : undefined);
+  };
+
   return (
-    <div className="min-h-[100dvh] w-full bg-[var(--tm-bg)] text-[var(--tm-text)] flex flex-col min-[700px]:flex-row min-[700px]:gap-5 min-[700px]:p-4 min-[1101px]:gap-7 min-[1101px]:p-5 max-w-[1680px] mx-auto">
+    <div
+      id="tripmate-shell"
+      className="min-h-[100dvh] w-full bg-[var(--bg)] text-[var(--t)] flex flex-col min-[700px]:flex-row min-[700px]:gap-5 min-[700px]:p-5 min-[1101px]:gap-[28px] min-[1101px]:p-[28px] max-w-[1680px] mx-auto"
+    >
       <PwaUpdatePrompt />
 
-      {/* Tablet (700-1100px): 88px glass icon rail */}
+      {/* CON-02 Tablet (700-1100px): 88px rail (EL-12) */}
       <div className="hidden min-[700px]:flex min-[1101px]:hidden">
-        <GlassIconRail
+        <EL12Rail
           items={NAV_ITEMS}
           activePath={location.pathname}
-          onSelect={(path) => navigate(path)}
+          onSelect={handleRootTabSelect}
           onNewTrip={() => setNewTripOpen(true)}
         />
       </div>
 
-      {/* Desktop (> 1100px): 240px glass sidebar */}
+      {/* CON-03 Desktop (> 1100px): 240px sidebar (EL-12) */}
       <div className="hidden min-[1101px]:flex">
-        <GlassSidebar
+        <EL12Sidebar
           items={NAV_ITEMS}
           activePath={location.pathname}
-          onSelect={(path) => navigate(path)}
+          onSelect={handleRootTabSelect}
           onNewTrip={() => setNewTripOpen(true)}
         />
       </div>
@@ -236,8 +250,7 @@ const ShellContent: React.FC = () => {
           }}
           className={[
             'sticky top-0 z-30 flex items-center justify-between gap-4 px-5 pb-3',
-            'min-[700px]:px-2 min-[700px]:pt-1 min-[700px]:pb-4',
-            'min-[1101px]:px-[28px] min-[1101px]:pt-2 min-[1101px]:pb-3',
+            'min-[700px]:px-0 min-[700px]:pt-0 min-[700px]:pb-5',
             isTripDetail ? 'min-[700px]:relative max-[699px]:fixed max-[699px]:inset-x-0 max-[699px]:top-0' : '',
           ].join(' ')}
         >
@@ -245,44 +258,31 @@ const ShellContent: React.FC = () => {
           <div className="flex items-center gap-3 min-w-0">
             {fallbackBackPath ? (
               <div className={location.pathname.startsWith('/settings/') ? 'min-[700px]:hidden' : ''}>
-                <GlassIconButton
+                <EL08IconButton
                   variant="glass"
                   aria-label="Back"
                   onClick={handleBack}
                 >
                   <ChevronLeft size={20} strokeWidth={2} />
-                </GlassIconButton>
+                </EL08IconButton>
               </div>
             ) : (
               <div className="flex items-center gap-2.5 min-[700px]:hidden">
-                <span
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-[14px] shrink-0"
-                  style={{
-                    backgroundColor: 'var(--tm-accent-tint)',
-                    color: 'var(--tm-accent)',
-                    border: '1px solid var(--tm-accent-tint-border)',
-                    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
-                  }}
-                >
+                <EL14IconTile>
                   <Compass size={20} strokeWidth={2} />
-                </span>
+                </EL14IconTile>
               </div>
             )}
 
             {!isTripDetail && (
-              <h1
-                className="text-[22px] min-[1101px]:text-[26px] font-extrabold tracking-[-0.03em] text-[var(--tm-text)] truncate"
-                style={{ fontFamily: 'var(--tm-font-heading)' }}
-              >
-                {pageTitle}
-              </h1>
+              <h1 className="title text-[var(--t)] truncate">{pageTitle}</h1>
             )}
           </div>
 
-          {/* Right Zone: Search (Tablet 190px / Desktop 300px), Offline/Install, Bell, Profile */}
+          {/* Right Zone: Search, Offline/Install, Bell, Profile */}
           <div className="flex items-center gap-2.5 shrink-0">
             {!isOnline && (
-              <GlassChip
+              <EL02Chip
                 tone="warning"
                 icon={<CloudOff size={14} strokeWidth={2} />}
                 label="Offline"
@@ -290,7 +290,7 @@ const ShellContent: React.FC = () => {
             )}
 
             {canInstall && (
-              <GlassButton
+              <EL01Button
                 variant="glass"
                 size="sm"
                 startIcon={<Download size={16} strokeWidth={2} />}
@@ -298,15 +298,15 @@ const ShellContent: React.FC = () => {
                 className="hidden sm:inline-flex"
               >
                 Install
-              </GlassButton>
+              </EL01Button>
             )}
 
-            {/* Tablet (190px) & Desktop (300px) Search */}
+            {/* Tablet (190px) & Desktop (300px) Search (EL-03) */}
             <div
               ref={searchContainerRef}
               className="relative hidden min-[700px]:block w-[190px] min-[1101px]:w-[300px]"
             >
-              <GlassInput
+              <EL03Input
                 value={searchQuery}
                 onFocus={() => setSearchFocused(true)}
                 onChange={(e) => {
@@ -335,7 +335,7 @@ const ShellContent: React.FC = () => {
                       type="button"
                       aria-label="Clear search"
                       onClick={() => setSearchQuery('')}
-                      className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--tm-text-secondary)] hover:text-[var(--tm-text)] cursor-pointer"
+                      className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-full text-[var(--t2)] hover:text-[var(--t)] cursor-pointer"
                     >
                       <X size={15} strokeWidth={2} />
                     </button>
@@ -355,7 +355,7 @@ const ShellContent: React.FC = () => {
                 className="p-1.5 rounded-[20px]"
               >
                 {matchingTrips.length === 0 ? (
-                  <div className="px-2.5 py-2 text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                  <div className="px-2.5 py-2 text-[12px] font-medium text-[var(--t2)]">
                     No trips matching &ldquo;{searchQuery.trim()}&rdquo;
                   </div>
                 ) : (
@@ -373,12 +373,12 @@ const ShellContent: React.FC = () => {
                             setSearchFocused(false);
                           }
                         }}
-                        className="flex flex-col items-start text-left px-2.5 py-1.5 min-h-[38px] rounded-[12px] hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+                        className="flex flex-col items-start text-left px-2.5 py-1.5 min-h-[38px] rounded-[12px] hover:bg-[var(--tint)] transition-colors cursor-pointer"
                       >
-                        <span className="text-[13px] font-bold text-[var(--tm-text)] truncate w-full">
+                        <span className="text-[13px] font-bold text-[var(--t)] truncate w-full">
                           {trip.name}
                         </span>
-                        <span className="text-[11px] font-medium text-[var(--tm-text-secondary)] truncate w-full">
+                        <span className="text-[11px] font-medium text-[var(--t2)] truncate w-full">
                           {trip.destination} · {trip.startDate}
                         </span>
                       </button>
@@ -390,7 +390,7 @@ const ShellContent: React.FC = () => {
 
             {/* Bell Notifications Popover */}
             <div ref={bellContainerRef} className="relative">
-              <GlassIconButton
+              <EL08IconButton
                 variant="glass"
                 aria-label="Notifications and alerts"
                 aria-expanded={bellOpen}
@@ -401,7 +401,7 @@ const ShellContent: React.FC = () => {
                 }}
               >
                 <Bell size={20} strokeWidth={2} />
-              </GlassIconButton>
+              </EL08IconButton>
 
               <GlassMenuPortal
                 open={bellOpen}
@@ -414,67 +414,63 @@ const ShellContent: React.FC = () => {
                 className="p-3 rounded-[22px] gap-2.5"
               >
                 <div className="flex items-center justify-between">
-                  <span className="tm-label text-[var(--tm-text-secondary)]">
-                    Activity &amp; Status
-                  </span>
+                  <span className="label">Activity &amp; Status</span>
                   <button
                     type="button"
                     aria-label="Close notifications"
                     onClick={() => setBellOpen(false)}
-                    className="inline-flex items-center justify-center min-h-[30px] px-2 -mr-1 rounded-full text-[11.5px] font-bold text-[var(--tm-accent)] hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-2.5 -mr-1.5 -my-1.5 rounded-full text-[12px] font-bold text-[var(--a)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
                   >
                     Close
                   </button>
                 </div>
 
                 {needRefresh && (
-                  <div className="tm-glass-surface rounded-[16px] p-2.5 flex items-center justify-between gap-2">
+                  <div className="glass rounded-[16px] p-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-[12.5px] font-bold text-[var(--tm-text)]">
+                      <div className="text-[12.5px] font-bold text-[var(--t)]">
                         App update ready
                       </div>
-                      <div className="text-[11px] font-medium text-[var(--tm-text-secondary)]">
+                      <div className="text-[11px] text-[var(--t2)]">
                         Reload to apply the latest version
                       </div>
                     </div>
-                    <GlassButton
+                    <EL01Button
                       variant="primary"
                       size="sm"
                       startIcon={<RefreshCw size={13} strokeWidth={2} />}
                       onClick={() => updateServiceWorker(true)}
                     >
                       Update
-                    </GlassButton>
+                    </EL01Button>
                   </div>
                 )}
 
                 {user && unmigratedLocalCount > 0 && (
-                  <div className="tm-glass-surface rounded-[16px] p-2.5 flex items-center justify-between gap-2">
+                  <div className="glass rounded-[16px] p-2.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-[12.5px] font-bold text-[var(--tm-text)]">
+                      <div className="text-[12.5px] font-bold text-[var(--t)]">
                         {unmigratedLocalCount} local{' '}
                         {unmigratedLocalCount === 1 ? 'trip' : 'trips'}
                       </div>
-                      <div className="text-[11px] font-medium text-[var(--tm-text-secondary)]">
+                      <div className="text-[11px] text-[var(--t2)]">
                         Ready to upload to cloud sync
                       </div>
                     </div>
-                    <GlassButton
+                    <EL01Button
                       variant="tinted"
                       size="sm"
                       loading={syncing}
                       onClick={handleMigrateClick}
                     >
                       Upload
-                    </GlassButton>
+                    </EL01Button>
                   </div>
                 )}
 
                 {upcomingTrips.length > 0 ? (
                   <div className="flex flex-col gap-1">
-                    <span className="tm-label text-[var(--tm-text-secondary)] px-1">
-                      Upcoming Trips
-                    </span>
+                    <span className="label px-1">Upcoming Trips</span>
                     {upcomingTrips.map((trip) => (
                       <button
                         key={trip.id}
@@ -486,22 +482,16 @@ const ShellContent: React.FC = () => {
                             setBellOpen(false);
                           }
                         }}
-                        className="flex items-center gap-2.5 px-2 py-1.5 min-h-[38px] rounded-[12px] text-left hover:bg-[var(--tm-accent-tint)] transition-colors cursor-pointer"
+                        className="flex items-center gap-2.5 px-2 py-1.5 min-h-[38px] rounded-[12px] text-left hover:bg-[var(--tint)] transition-colors cursor-pointer"
                       >
-                        <span
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0"
-                          style={{
-                            backgroundColor: 'var(--tm-accent-tint)',
-                            color: 'var(--tm-accent)',
-                          }}
-                        >
+                        <EL14IconTile>
                           <Calendar size={14} strokeWidth={2} />
-                        </span>
+                        </EL14IconTile>
                         <div className="min-w-0 flex-1">
-                          <div className="text-[12.5px] font-bold text-[var(--tm-text)] truncate">
+                          <div className="text-[12.5px] font-bold text-[var(--t)] truncate">
                             {trip.name}
                           </div>
-                          <div className="text-[11px] font-medium text-[var(--tm-text-secondary)] truncate">
+                          <div className="text-[11px] text-[var(--t2)] truncate">
                             {trip.destination} · {trip.startDate}
                           </div>
                         </div>
@@ -511,7 +501,7 @@ const ShellContent: React.FC = () => {
                 ) : (
                   !needRefresh &&
                   !(user && unmigratedLocalCount > 0) && (
-                    <div className="py-2 text-center text-[12px] font-medium text-[var(--tm-text-secondary)]">
+                    <div className="py-2 text-center text-[12px] text-[var(--t2)]">
                       No upcoming alerts.
                     </div>
                   )
@@ -521,7 +511,7 @@ const ShellContent: React.FC = () => {
 
             {/* Profile / Auth Button */}
             {authReady && !user && (
-              <GlassIconButton
+              <EL08IconButton
                 variant="glass"
                 aria-label="Sign in with Google"
                 title="Sign in with Google"
@@ -533,12 +523,12 @@ const ShellContent: React.FC = () => {
                 ) : (
                   <User size={20} strokeWidth={2} />
                 )}
-              </GlassIconButton>
+              </EL08IconButton>
             )}
 
             {user && (
               <div ref={accountContainerRef} className="relative">
-                <GlassIconButton
+                <EL08IconButton
                   variant="glass"
                   aria-label="Account and cloud sync menu"
                   aria-expanded={accountOpen}
@@ -558,14 +548,14 @@ const ShellContent: React.FC = () => {
                     <span
                       className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[12px] font-bold"
                       style={{
-                        backgroundColor: 'var(--tm-accent)',
-                        color: 'var(--tm-on-accent)',
+                        backgroundColor: 'var(--a)',
+                        color: 'var(--on-a)',
                       }}
                     >
                       {(user.displayName || user.email || 'T')[0].toUpperCase()}
                     </span>
                   )}
-                </GlassIconButton>
+                </EL08IconButton>
 
                 <GlassMenuPortal
                   open={accountOpen}
@@ -578,14 +568,12 @@ const ShellContent: React.FC = () => {
                   className="p-3 rounded-[22px] gap-2.5"
                 >
                   <div className="flex flex-col gap-0.5 min-w-0">
-                    <div className="text-[13px] font-bold text-[var(--tm-text)] truncate">
+                    <div className="text-[13px] font-bold text-[var(--t)] truncate">
                       {user.displayName || 'Tripmate Account'}
                     </div>
-                    <div className="text-[11.5px] font-medium text-[var(--tm-text-secondary)] truncate">
-                      {user.email}
-                    </div>
+                    <div className="text-[11.5px] text-[var(--t2)] truncate">{user.email}</div>
                     <div className="pt-1.5">
-                      <GlassChip
+                      <EL02Chip
                         tone="success"
                         icon={<Cloud size={12} strokeWidth={2} />}
                         label="Cloud Sync Active"
@@ -593,11 +581,11 @@ const ShellContent: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="h-px bg-[var(--tm-glass-border)] opacity-60" />
+                  <div className="h-px bg-[var(--glass-b)] opacity-60" />
 
                   <div className="flex flex-col gap-1">
                     {unmigratedLocalCount > 0 && (
-                      <GlassButton
+                      <EL01Button
                         variant="tinted"
                         size="sm"
                         fullWidth
@@ -607,13 +595,13 @@ const ShellContent: React.FC = () => {
                       >
                         Upload {unmigratedLocalCount} Local{' '}
                         {unmigratedLocalCount === 1 ? 'Trip' : 'Trips'}
-                      </GlassButton>
+                      </EL01Button>
                     )}
                     <button
                       type="button"
                       role="menuitem"
                       onClick={handleSignOutClick}
-                      className="flex items-center gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/12 transition-colors cursor-pointer"
+                      className="flex items-center gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--danger)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
                     >
                       <LogOut size={14} strokeWidth={2} className="shrink-0" />
                       <span>Sign out</span>
@@ -630,21 +618,21 @@ const ShellContent: React.FC = () => {
           className={[
             'flex-1 min-w-0 flex flex-col w-full',
             isTripDetail
-              ? 'px-4 sm:px-6 min-[700px]:px-2 min-[1101px]:px-[28px]'
-              : 'px-4 sm:px-6 pt-2 min-[700px]:px-2 min-[1101px]:px-[28px]',
-            'pb-[calc(112px+env(safe-area-inset-bottom))] min-[700px]:pb-7',
+              ? 'px-5 min-[700px]:px-0'
+              : 'px-5 pt-2 min-[700px]:px-0 min-[700px]:pt-0',
+            'pb-[calc(112px+env(safe-area-inset-bottom))] min-[700px]:pb-0',
           ].join(' ')}
         >
           <Outlet />
         </main>
       </div>
 
-      {/* Phone (< 700px): Floating bottom glass tab bar */}
+      {/* CON-01 Phone (< 700px): Floating bottom glass tab bar (EL-09) */}
       <div className="min-[700px]:hidden">
-        <GlassTabBar
+        <EL09TabBar
           items={NAV_ITEMS}
           activePath={location.pathname}
-          onSelect={(path) => navigate(path)}
+          onSelect={handleRootTabSelect}
         />
       </div>
 
@@ -656,63 +644,60 @@ const ShellContent: React.FC = () => {
         onSave={handleCreateTripFromShell}
       />
 
-      {/* Cloud Migration Prompt using GlassDialog */}
-      <GlassDialog
+      {/* Cloud Migration Prompt (EL-15) */}
+      <EL15GlassDialog
         open={migrationPromptOpen}
         onClose={dismissMigrationPrompt}
         title="Sync Local Trips to Cloud?"
         subtitle="Keep your itineraries and expenses synced across devices."
         footer={
           <>
-            <GlassButton
+            <EL01Button
               variant="glass"
               onClick={dismissMigrationPrompt}
               disabled={syncing}
             >
               Skip
-            </GlassButton>
-            <GlassButton
+            </EL01Button>
+            <EL01Button
               variant="primary"
               loading={syncing}
               startIcon={<CloudUpload size={17} strokeWidth={2} />}
               onClick={handleMigrateClick}
             >
               Upload &amp; Sync
-            </GlassButton>
+            </EL01Button>
           </>
         }
       >
-        <p className="text-[14px] text-[var(--tm-text-secondary)] leading-relaxed py-2">
-          You have <strong className="text-[var(--tm-text)]">{unmigratedLocalCount}</strong>{' '}
+        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-2">
+          You have <strong className="text-[var(--t)]">{unmigratedLocalCount}</strong>{' '}
           {unmigratedLocalCount === 1 ? 'trip' : 'trips'} saved locally on this device. Would
           you like to upload {unmigratedLocalCount === 1 ? 'it' : 'them'} to{' '}
-          <strong className="text-[var(--tm-text)]">{user?.email}</strong>?
+          <strong className="text-[var(--t)]">{user?.email}</strong>?
         </p>
-      </GlassDialog>
+      </EL15GlassDialog>
 
       <IosInstallHelpDialog
         open={iosGuideOpen}
         onClose={() => setIosGuideOpen(false)}
       />
 
-      <Snackbar
+      <EL16Toast
         open={Boolean(syncToast)}
-        autoHideDuration={4000}
         onClose={() => setSyncToast(null)}
+        icon={<Cloud size={18} strokeWidth={2} />}
         message={syncToast ?? ''}
-        sx={{ bottom: { xs: 'calc(108px + env(safe-area-inset-bottom))', md: 28 } }}
       />
 
-      <Snackbar
+      <EL16Toast
         open={Boolean(authError)}
-        autoHideDuration={5000}
         onClose={clearAuthError}
-        sx={{ bottom: { xs: 'calc(108px + env(safe-area-inset-bottom))', md: 28 } }}
-      >
-        <Alert severity="error" onClose={clearAuthError} sx={{ borderRadius: '18px' }}>
-          {authError}
-        </Alert>
-      </Snackbar>
+        icon={<AlertCircle size={18} strokeWidth={2} style={{ color: 'var(--danger)' }} />}
+        message={authError ?? ''}
+      />
+
+      <AndroidBackExitGuard />
     </div>
   );
 };

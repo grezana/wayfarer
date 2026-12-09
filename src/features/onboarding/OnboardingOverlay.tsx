@@ -19,7 +19,11 @@ import {
   Utensils,
   Wallet,
 } from 'lucide-react';
-import { GlassButton, GlassCard } from '../../components/glass';
+import {
+  EL01Button,
+  EL05Card,
+  EL14IconTile,
+} from '../../components/glass';
 
 interface OnboardingStep {
   id: string;
@@ -275,7 +279,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
   };
 
   const renderHeroCard = (compactPhone = false) => (
-    <GlassCard
+    <EL05Card
       padding="lg"
       className={[
         'relative flex items-center justify-center overflow-hidden',
@@ -284,32 +288,32 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
     >
       {/* Accent circle icon */}
       <span
-        className="w-24 h-24 rounded-full flex items-center justify-center shadow-lg transition-transform duration-300"
+        className="w-24 h-24 rounded-full flex items-center justify-center transition-transform duration-300"
         style={{
-          backgroundColor: 'var(--tm-accent)',
-          color: 'var(--tm-on-accent)',
-          boxShadow: '0 16px 40px var(--tm-accent-tint)',
+          backgroundColor: 'var(--a)',
+          color: 'var(--on-a)',
+          boxShadow: 'var(--shadow)',
         }}
       >
         {step.heroIcon}
       </span>
 
-      {/* Four floating glass icon chips */}
+      {/* Four floating glass icon chips (EL-02) */}
       {step.chips.map((chip) => (
         <span
           key={chip.label}
           className={[
-            'tm-glass-surface absolute inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12px] font-bold text-[var(--tm-text)] whitespace-nowrap',
+            'chip glass absolute text-[var(--t)] whitespace-nowrap',
             chip.positionClass,
           ].join(' ')}
         >
-          <span className="text-[var(--tm-accent)] inline-flex items-center">
+          <span className="text-[var(--a)] inline-flex items-center">
             {chip.icon}
           </span>
           <span>{chip.label}</span>
         </span>
       ))}
-    </GlassCard>
+    </EL05Card>
   );
 
   const renderDots = () => (
@@ -334,8 +338,8 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
               className={[
                 'h-2 rounded-full transition-all duration-200',
                 active
-                  ? 'w-7 bg-[var(--tm-accent)]'
-                  : 'w-2 bg-[var(--tm-text-secondary)]/35 hover:bg-[var(--tm-text-secondary)]/55',
+                  ? 'w-7 bg-[var(--a)]'
+                  : 'w-2 bg-[var(--t2)]/35 hover:bg-[var(--t2)]/55',
               ].join(' ')}
             />
           </button>
@@ -350,16 +354,18 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
       aria-modal="true"
       aria-label={step.title}
       style={{
+        backgroundColor: 'var(--bg)',
+        color: 'var(--t)',
         paddingTop: 'max(16px, env(safe-area-inset-top))',
         paddingBottom: 'max(24px, env(safe-area-inset-bottom))',
       }}
-      className="fixed inset-0 z-[1350] bg-[var(--tm-bg)] text-[var(--tm-text)] flex flex-col overflow-y-auto px-5 min-[700px]:px-8"
+      className="fixed inset-0 z-[1350] flex flex-col overflow-y-auto px-5 min-[700px]:px-8"
     >
       {/* Top Row: Skip Pill Top Right */}
       <div className="w-full max-w-[980px] mx-auto flex items-center justify-end pt-1 pb-3 shrink-0">
-        <GlassButton variant="glass" size="sm" onClick={onComplete}>
+        <EL01Button variant="glass" size="sm" onClick={onComplete}>
           Skip
-        </GlassButton>
+        </EL01Button>
       </div>
 
       {/* Phone Layout (< 700px) */}
@@ -368,13 +374,10 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
           {renderHeroCard(true)}
 
           <div className="flex flex-col gap-3 px-1">
-            <h1
-              className="text-[32px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--tm-text)]"
-              style={{ fontFamily: 'var(--tm-font-heading)' }}
-            >
+            <h1 className="title leading-[1.12] tracking-[-0.03em] text-[var(--t)]">
               {step.title}
             </h1>
-            <p className="text-[15px] font-medium text-[var(--tm-text-secondary)] leading-relaxed">
+            <p className="text-[15px] font-medium text-[var(--t2)] leading-relaxed">
               {step.description}
             </p>
           </div>
@@ -382,9 +385,9 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
 
         <div className="flex flex-col gap-5 pt-2">
           {renderDots()}
-          <GlassButton variant="primary" fullWidth onClick={handleContinue}>
+          <EL01Button variant="primary" fullWidth onClick={handleContinue}>
             {step.ctaLabel}
-          </GlassButton>
+          </EL01Button>
         </div>
       </div>
 
@@ -397,16 +400,13 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
           {/* Right: Step N of 4, Title, Description, 3 Feature Rows, Dots, Back / Continue */}
           <div className="flex flex-col gap-5 min-w-0">
             <div className="flex flex-col gap-2">
-              <span className="tm-label text-[var(--tm-accent)]">
+              <span className="label" style={{ color: 'var(--a)' }}>
                 Step {stepIndex + 1} of {ONBOARDING_STEPS.length}
               </span>
-              <h1
-                className="text-[32px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[var(--tm-text)]"
-                style={{ fontFamily: 'var(--tm-font-heading)' }}
-              >
+              <h1 className="title leading-[1.12] tracking-[-0.03em] text-[var(--t)]">
                 {step.title}
               </h1>
-              <p className="text-[15px] font-medium text-[var(--tm-text-secondary)] leading-relaxed">
+              <p className="text-[15px] font-medium text-[var(--t2)] leading-relaxed">
                 {step.description}
               </p>
             </div>
@@ -415,23 +415,14 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
               {step.features.map((feat) => (
                 <div
                   key={feat.title}
-                  className="tm-glass-surface rounded-[20px] px-4 py-3 flex items-center gap-3.5"
+                  className="glass rounded-[var(--r-tile)] px-4 py-3 flex items-center gap-3.5"
                 >
-                  <span
-                    className="w-10 h-10 rounded-[14px] flex items-center justify-center shrink-0 border"
-                    style={{
-                      backgroundColor: 'var(--tm-accent-tint)',
-                      borderColor: 'var(--tm-accent-tint-border)',
-                      color: 'var(--tm-accent)',
-                    }}
-                  >
-                    {feat.icon}
-                  </span>
+                  <EL14IconTile>{feat.icon}</EL14IconTile>
                   <div className="min-w-0">
-                    <div className="text-[14px] font-bold text-[var(--tm-text)] leading-snug">
+                    <div className="text-[14px] font-bold text-[var(--t)] leading-snug">
                       {feat.title}
                     </div>
-                    <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] leading-snug mt-0.5">
+                    <div className="text-[12px] font-medium text-[var(--t2)] leading-snug mt-0.5">
                       {feat.detail}
                     </div>
                   </div>
@@ -443,17 +434,17 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
               {renderDots()}
               <div className="flex items-center gap-3">
                 {!isFirst && (
-                  <GlassButton variant="glass" onClick={handleBack}>
+                  <EL01Button variant="glass" onClick={handleBack}>
                     Back
-                  </GlassButton>
+                  </EL01Button>
                 )}
-                <GlassButton
+                <EL01Button
                   variant="primary"
                   onClick={handleContinue}
                   className="flex-1"
                 >
                   {step.ctaLabel}
-                </GlassButton>
+                </EL01Button>
               </div>
             </div>
           </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Expense } from '../../db';
-import { GlassChip } from '../../components/glass';
+import { EL02Chip } from '../../components/glass';
 import { formatCurrency } from '../trips/tripCovers';
 
 interface ExpenseBadgeProps {
@@ -13,7 +13,7 @@ export const ExpenseBadge: React.FC<ExpenseBadgeProps> = ({ expense }) => {
   }
 
   return (
-    <GlassChip
+    <EL02Chip
       tone="accent"
       label={
         <span className="tabular-nums">

@@ -12,11 +12,13 @@ import {
 } from 'lucide-react';
 import type { DocumentType, Trip, TripDocument } from '../../db';
 import {
-  GlassButton,
-  GlassCard,
-  GlassDialog,
-  GlassIconButton,
-  GlassInput,
+  EL01Button,
+  EL03Input,
+  EL05Card,
+  EL08IconButton,
+  EL14IconTile,
+  EL15GlassDialog,
+  GlassSelect,
 } from '../../components/glass';
 
 interface TripNotesDocsSectionProps {
@@ -38,35 +40,39 @@ const DOC_TYPES: Array<{
   {
     value: 'flight',
     label: 'Flight',
-    color: '#006493',
+    color: 'var(--cat-flights)',
     icon: <Plane size={18} strokeWidth={2} />,
   },
   {
     value: 'hotel',
     label: 'Hotel / Stay',
-    color: '#5B4B8A',
+    color: 'var(--cat-lodging)',
     icon: <Hotel size={18} strokeWidth={2} />,
   },
   {
     value: 'ticket',
     label: 'Ticket / Pass',
-    color: '#2E6B3E',
+    color: 'var(--cat-transit)',
     icon: <Ticket size={18} strokeWidth={2} />,
   },
   {
     value: 'id',
     label: 'ID / Insurance',
-    color: '#006A6A',
+    color: 'var(--cat-food)',
     icon: <ShieldCheck size={18} strokeWidth={2} />,
   },
   {
     value: 'other',
     label: 'Document',
-    color: '#4A6363',
+    color: 'var(--a)',
     icon: <FileText size={18} strokeWidth={2} />,
   },
 ];
 
+/**
+ * SCR-02C Notes & Docs
+ * Uses EL-01, EL-02 (.chip + .mono), EL-03, EL-05, EL-08, EL-14, EL-15.
+ */
 export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   trip,
   compact = false,
@@ -138,33 +144,23 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   };
 
   return (
-    <div
-      className={[
-        'grid gap-4 items-start',
-        compact ? 'grid-cols-1' : 'grid-cols-1 min-[700px]:grid-cols-1',
-      ].join(' ')}
-    >
-      {/* Bookings & Documents Card */}
-      <GlassCard padding={compact ? 'sm' : 'md'}>
+    <div className="grid grid-cols-1 gap-4 items-start">
+      {/* Bookings & Documents Card (EL-05) */}
+      <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3.5">
-          <h3
-            className="text-[17px] font-bold text-[var(--tm-text)]"
-            style={{ fontFamily: 'var(--tm-font-heading)' }}
-          >
-            Bookings &amp; Documents
-          </h3>
-          <GlassButton
+          <h3 className="section text-[var(--t)]">Bookings &amp; Documents</h3>
+          <EL01Button
             size="sm"
             variant="tinted"
             startIcon={<Plus size={16} strokeWidth={2} />}
             onClick={() => setDocDialogOpen(true)}
           >
             Add
-          </GlassButton>
+          </EL01Button>
         </div>
 
         {documents.length === 0 ? (
-          <p className="text-[13px] font-medium text-[var(--tm-text-secondary)] leading-relaxed">
+          <p className="text-[13px] text-[var(--t2)] leading-relaxed">
             Save flight confirmation numbers, hotel check-in codes, eSIM details, or policy numbers for offline access.
           </p>
         ) : (
@@ -174,21 +170,20 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
               return (
                 <div
                   key={doc.id}
-                  className="tm-glass-surface rounded-[20px] p-3.5 flex items-start gap-3"
+                  style={{ borderRadius: 'var(--r-input)' }}
+                  className="glass p-3.5 flex items-start gap-3"
                 >
-                  <span
-                    className="inline-flex items-center justify-center w-10 h-10 rounded-[12px] shrink-0 mt-0.5"
+                  <EL14IconTile
                     style={{
-                      backgroundColor: 'var(--tm-accent-tint)',
-                      color: 'var(--tm-accent)',
-                      border: '1px solid var(--tm-accent-tint-border)',
+                      backgroundColor: `color-mix(in srgb, ${meta.color} 18%, transparent)`,
+                      color: meta.color,
                     }}
                   >
                     {meta.icon}
-                  </span>
+                  </EL14IconTile>
 
                   <div className="flex-1 min-w-0">
-                    <div className="text-[14px] font-bold text-[var(--tm-text)] leading-snug break-words">
+                    <div className="text-[15px] font-bold text-[var(--t)] leading-snug break-words">
                       {doc.title}
                     </div>
 
@@ -197,7 +192,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                         type="button"
                         onClick={() => void handleCopyRef(doc.reference!)}
                         aria-label={`Copy reference ${doc.reference}`}
-                        className="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-3 py-1 min-h-[28px] bg-[var(--tm-accent-tint)] border border-[var(--tm-accent-tint-border)] text-[var(--tm-accent)] font-mono text-[12px] font-semibold cursor-pointer transition-transform active:scale-95"
+                        className="chip chip--price mono mt-2 min-h-[44px] cursor-pointer transition-transform active:scale-95"
                       >
                         <span>Ref: {doc.reference}</span>
                         <Copy size={12} strokeWidth={2} />
@@ -205,48 +200,39 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                     )}
 
                     {doc.details && (
-                      <p className="mt-2 text-[13px] font-medium text-[var(--tm-text-secondary)] whitespace-pre-line break-words">
+                      <p className="mt-2 text-[13px] text-[var(--t2)] whitespace-pre-line break-words">
                         {doc.details}
                       </p>
                     )}
                   </div>
 
-                  <GlassIconButton
+                  <EL08IconButton
                     variant="ghost"
                     aria-label="Delete document"
                     onClick={() => void handleDeleteDocument(doc.id)}
                   >
-                    <Trash2
-                      size={16}
-                      strokeWidth={2}
-                      className="text-[var(--tm-text-secondary)]"
-                    />
-                  </GlassIconButton>
+                    <Trash2 size={16} strokeWidth={2} className="text-[var(--t2)]" />
+                  </EL08IconButton>
                 </div>
               );
             })}
           </div>
         )}
-      </GlassCard>
+      </EL05Card>
 
-      {/* Trip Notes Card */}
-      <GlassCard padding={compact ? 'sm' : 'md'}>
+      {/* Trip Notes Card (EL-05) */}
+      <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3">
-          <h3
-            className="text-[17px] font-bold text-[var(--tm-text)]"
-            style={{ fontFamily: 'var(--tm-font-heading)' }}
-          >
-            Trip Notes
-          </h3>
+          <h3 className="section text-[var(--t)]">Trip Notes</h3>
           {notesDirty && (
-            <GlassButton
+            <EL01Button
               size="sm"
               variant="primary"
               startIcon={<Check size={15} strokeWidth={2} />}
               onClick={() => void handleSaveNotes()}
             >
               Save
-            </GlassButton>
+            </EL01Button>
           )}
         </div>
 
@@ -260,34 +246,30 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             setNotesDirty(true);
           }}
           onBlur={() => void handleSaveNotes()}
-          style={{
-            background: 'var(--tm-glass-fill)',
-            backdropFilter: 'var(--tm-glass-blur)',
-            WebkitBackdropFilter: 'var(--tm-glass-blur)',
-          }}
-          className="w-full rounded-[18px] p-3.5 text-[14px] font-medium text-[var(--tm-text)] placeholder:text-[var(--tm-text-secondary)] placeholder:opacity-75 border border-[var(--tm-glass-border)] focus:outline-none focus:ring-2 focus:ring-[var(--tm-accent)] resize-y min-h-[132px]"
+          className="input w-full py-3.5 resize-y min-h-[132px] h-auto"
+          style={{ height: 'auto' }}
         />
-      </GlassCard>
+      </EL05Card>
 
-      {/* Add Document GlassDialog */}
-      <GlassDialog
+      {/* Add Document GlassDialog (EL-15) */}
+      <EL15GlassDialog
         open={docDialogOpen}
         onClose={() => setDocDialogOpen(false)}
         title="Add Booking or Document"
         subtitle="Stored offline with your trip for quick access."
         footer={
           <>
-            <GlassButton variant="glass" onClick={() => setDocDialogOpen(false)}>
+            <EL01Button variant="glass" onClick={() => setDocDialogOpen(false)}>
               Cancel
-            </GlassButton>
-            <GlassButton
+            </EL01Button>
+            <EL01Button
               type="submit"
               form="add-doc-form"
               variant="primary"
               disabled={!docTitle.trim()}
             >
               Save
-            </GlassButton>
+            </EL01Button>
           </>
         }
       >
@@ -296,33 +278,21 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
           onSubmit={handleAddDocument}
           className="flex flex-col gap-3.5 pt-1"
         >
-          <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="doc-type-select"
-              className="tm-label px-1 text-[var(--tm-text-secondary)]"
-            >
-              Type
-            </label>
-            <select
-              id="doc-type-select"
-              value={docType}
-              onChange={(e) => setDocType(e.target.value as DocumentType)}
-              style={{
-                background: 'var(--tm-glass-fill)',
-                backdropFilter: 'var(--tm-glass-blur)',
-                WebkitBackdropFilter: 'var(--tm-glass-blur)',
-              }}
-              className="w-full min-h-[44px] rounded-[18px] px-3.5 text-[14px] font-semibold text-[var(--tm-text)] border border-[var(--tm-glass-border)] focus:outline-none focus:ring-2 focus:ring-[var(--tm-accent)]"
-            >
-              {DOC_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <GlassSelect
+            variant="field"
+            id="doc-type-select"
+            label="Type"
+            value={docType}
+            onChange={(val) => setDocType(val as DocumentType)}
+            options={DOC_TYPES.map((t) => ({
+              value: t.value,
+              label: t.label,
+              icon: <span style={{ color: t.color }}>{t.icon}</span>,
+            }))}
+            menuMaxWidth={220}
+          />
 
-          <GlassInput
+          <EL03Input
             label="Title"
             placeholder="e.g., SQ638 Outbound Flight, Hotel Check-in"
             value={docTitle}
@@ -331,7 +301,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             autoFocus
           />
 
-          <GlassInput
+          <EL03Input
             label="Booking / Reference Code (Optional)"
             placeholder="e.g., ABC123"
             value={docRef}
@@ -339,10 +309,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
           />
 
           <div className="flex flex-col gap-1.5">
-            <label
-              htmlFor="doc-details-textarea"
-              className="tm-label px-1 text-[var(--tm-text-secondary)]"
-            >
+            <label htmlFor="doc-details-textarea" className="label px-1">
               Details (Optional)
             </label>
             <textarea
@@ -351,16 +318,12 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
               placeholder="Terminal, check-in window, address, seat numbers..."
               value={docDetails}
               onChange={(e) => setDocDetails(e.target.value)}
-              style={{
-                background: 'var(--tm-glass-fill)',
-                backdropFilter: 'var(--tm-glass-blur)',
-                WebkitBackdropFilter: 'var(--tm-glass-blur)',
-              }}
-              className="w-full rounded-[18px] p-3.5 text-[14px] font-medium text-[var(--tm-text)] placeholder:text-[var(--tm-text-secondary)] placeholder:opacity-75 border border-[var(--tm-glass-border)] focus:outline-none focus:ring-2 focus:ring-[var(--tm-accent)] resize-y"
+              className="input w-full py-3 resize-y h-auto"
+              style={{ height: 'auto' }}
             />
           </div>
         </form>
-      </GlassDialog>
+      </EL15GlassDialog>
     </div>
   );
 };

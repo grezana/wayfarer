@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeftRight, ChevronDown, PlaneLanding, PlaneTakeoff } from 'lucide-react';
+import { ArrowLeftRight, PlaneLanding, PlaneTakeoff } from 'lucide-react';
 import type {
   Expense,
   FlightDetails,
@@ -13,10 +13,11 @@ import type {
 import { formatCurrency } from '../trips/tripCovers';
 import { GlassCurrencyField } from '../../components/GlassCurrencyField';
 import {
-  GlassButton,
-  GlassDialog,
-  GlassInput,
-  GlassSegmentedControl,
+  EL01Button,
+  EL03Input,
+  EL04Segmented,
+  EL15GlassDialog,
+  GlassSelect,
 } from '../../components/glass';
 import {
   convertToTripCurrency,
@@ -410,51 +411,34 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
   const formId = 'place-form-dialog';
 
-  const renderDaySelect = (labelText = 'Day') => (
-    <div className="flex flex-col gap-1.5">
-      <label
-        htmlFor="place-day-select"
-        className="tm-label text-[var(--tm-text-secondary)] px-1"
-      >
-        {labelText}
-      </label>
-      <div className="tm-glass-surface rounded-[18px] px-3.5 min-h-[48px] flex items-center relative">
-        <select
-          id="place-day-select"
-          value={day}
-          onChange={(e) => setDay(Number(e.target.value))}
-          className="w-full appearance-none bg-transparent text-[14px] font-semibold text-[var(--tm-text)] pr-7 outline-none cursor-pointer truncate"
-        >
-          <option value={0} className="bg-[var(--tm-surface)] text-[var(--tm-text)]">
-            Saved Ideas (Unscheduled)
-          </option>
-          {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => (
-            <option
-              key={d}
-              value={d}
-              className="bg-[var(--tm-surface)] text-[var(--tm-text)]"
-            >
-              Day {d} · {getDateForTripDay(tripStartDate, d)}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          size={16}
-          strokeWidth={2}
-          className="pointer-events-none absolute right-3.5 text-[var(--tm-text-secondary)]"
-        />
-      </div>
-    </div>
+  const renderDaySelect = (ariaLabelText = 'Day') => (
+    <GlassSelect
+      variant="field"
+      compact
+      id="place-day-select"
+      ariaLabel={ariaLabelText}
+      value={String(day)}
+      onChange={(nextVal) => setDay(Number(nextVal))}
+      options={[
+        { value: '0', label: 'Saved Ideas (Unscheduled)' },
+        ...Array.from({ length: totalDays }, (_, idx) => idx + 1).map((d) => ({
+          value: String(d),
+          label: `Day ${d} · ${getDateForTripDay(tripStartDate, d)}`,
+        })),
+      ]}
+      menuMaxWidth={280}
+    />
   );
 
   return (
-    <GlassDialog
+    <EL15GlassDialog
       open={open}
       onClose={onClose}
+      compact
       maxWidth={510}
       title={initialPlace ? 'Edit Stop' : 'Add Place to Itinerary'}
       footer={
-        <GlassButton
+        <EL01Button
           variant="primary"
           type="submit"
           form={formId}
@@ -463,16 +447,14 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
           loading={submitting}
         >
           {initialPlace ? 'Save Stop' : 'Add Stop'}
-        </GlassButton>
+        </EL01Button>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 py-1">
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-2.5 py-0.5">
         {/* Category Selector */}
-        <div className="flex flex-col gap-2">
-          <span className="tm-label text-[var(--tm-text-secondary)] px-1">
-            Category
-          </span>
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-1.5">
+          <span className="label px-1">Category</span>
+          <div className="flex flex-wrap gap-1.5">
             {PLACE_CATEGORIES.map((cat) => {
               const selected = category === cat.value;
               return (
@@ -491,14 +473,12 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                       : undefined
                   }
                   className={[
-                    'inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full text-[13px] font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97]',
-                    selected
-                      ? 'shadow-sm'
-                      : 'tm-glass-surface text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+                    'chip inline-flex items-center gap-1.5 min-h-[34px] !px-3 !py-1 text-[12px] font-bold transition-all duration-150 cursor-pointer active:scale-[0.97]',
+                    selected ? 'chip--status' : 'text-[var(--t)]',
                   ].join(' ')}
                 >
                   <span style={{ color: selected ? '#FFFFFF' : cat.color }}>
-                    {getCategoryLucideIcon(cat.value, 15)}
+                    {getCategoryLucideIcon(cat.value, 13)}
                   </span>
                   <span>{cat.label}</span>
                 </button>
@@ -509,64 +489,66 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
         {/* Category-Specific Fields */}
         {category === 'flights' && (
-          <div className="flex flex-col gap-3.5">
-            <div className="flex flex-col gap-1.5">
-              <span className="tm-label text-[var(--tm-text-secondary)] px-1">
-                Flight Leg
-              </span>
-              <GlassSegmentedControl
-                options={FLIGHT_LEG_OPTIONS}
-                value={flightDirection}
-                onChange={setFlightDirection}
-                fullWidth
-                aria-label="Flight leg"
-              />
-            </div>
+          <div className="flex flex-col gap-2.5">
+            <EL04Segmented
+              compact
+              options={FLIGHT_LEG_OPTIONS}
+              value={flightDirection}
+              onChange={setFlightDirection}
+              fullWidth
+              ariaLabel="Flight leg"
+            />
 
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_160px] gap-3">
-              <GlassInput
-                label="Airline"
-                placeholder="e.g., Emirates, SQ"
+            <div className="grid grid-cols-[minmax(0,1fr)_126px] gap-2.5">
+              <EL03Input
+                compact
+                aria-label="Airline"
+                placeholder="Airline *"
                 value={airline}
                 onChange={(e) => setAirline(e.target.value)}
                 required
               />
-              <GlassInput
-                label="Flight Number"
-                placeholder="e.g., EK 801"
+              <EL03Input
+                compact
+                aria-label="Flight Number"
+                placeholder="Flight # *"
                 value={flightNumber}
                 onChange={(e) => setFlightNumber(e.target.value)}
                 required
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <GlassInput
-                label="From"
-                placeholder="e.g., SIN"
+            <div className="grid grid-cols-2 gap-2.5">
+              <EL03Input
+                compact
+                aria-label="From airport"
+                placeholder="From (e.g. SIN) *"
                 value={flightFrom}
                 onChange={(e) => setFlightFrom(e.target.value)}
                 required
               />
-              <GlassInput
-                label="To"
-                placeholder="e.g., KIX"
+              <EL03Input
+                compact
+                aria-label="To airport"
+                placeholder="To (e.g. KIX) *"
                 value={flightTo}
                 onChange={(e) => setFlightTo(e.target.value)}
                 required
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <GlassInput
-                label="Departure Time"
+            <div className="grid grid-cols-2 gap-2.5">
+              <EL03Input
+                compact
+                aria-label="Departure Time"
                 type="time"
                 value={departureTime}
                 onChange={(e) => setDepartureTime(e.target.value)}
                 required
               />
-              <GlassInput
-                label="Arrival Time"
+              <EL03Input
+                compact
+                aria-label="Arrival Time"
                 type="time"
                 value={arrivalTime}
                 onChange={(e) => setArrivalTime(e.target.value)}
@@ -576,46 +558,46 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
             {renderDaySelect('Itinerary Day')}
 
-            <div className="flex flex-col gap-2">
-              <span className="tm-label text-[var(--tm-text-secondary)] px-1">
-                Optional Flight Details
-              </span>
-              <div className="grid grid-cols-2 gap-3">
-                <GlassInput
-                  label="PNR Number"
-                  placeholder="e.g., 6XYZ9A"
-                  value={pnr}
-                  onChange={(e) => setPnr(e.target.value)}
-                />
-                <GlassInput
-                  label="Booking Code"
-                  placeholder="e.g., Business / Ref"
-                  value={bookingCode}
-                  onChange={(e) => setBookingCode(e.target.value)}
-                />
-                <GlassInput
-                  label="Terminal"
-                  placeholder="e.g., T3"
-                  value={terminal}
-                  onChange={(e) => setTerminal(e.target.value)}
-                />
-                <GlassInput
-                  label="Gate"
-                  placeholder="e.g., B12"
-                  value={gate}
-                  onChange={(e) => setGate(e.target.value)}
-                />
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              <EL03Input
+                compact
+                aria-label="PNR Number"
+                placeholder="PNR (e.g., 6XYZ9A)"
+                value={pnr}
+                onChange={(e) => setPnr(e.target.value)}
+              />
+              <EL03Input
+                compact
+                aria-label="Booking Code"
+                placeholder="Booking / Cabin"
+                value={bookingCode}
+                onChange={(e) => setBookingCode(e.target.value)}
+              />
+              <EL03Input
+                compact
+                aria-label="Terminal"
+                placeholder="Terminal (e.g., T3)"
+                value={terminal}
+                onChange={(e) => setTerminal(e.target.value)}
+              />
+              <EL03Input
+                compact
+                aria-label="Gate"
+                placeholder="Gate (e.g., B12)"
+                value={gate}
+                onChange={(e) => setGate(e.target.value)}
+              />
             </div>
           </div>
         )}
 
         {category === 'lodging' && (
-          <div className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-2.5">
             <PlaceSearchAutocomplete
               open={open && category === 'lodging'}
-              label="Hotel / Stay"
-              placeholder="e.g., Hyatt Regency, Marriott, Airbnb..."
+              compact
+              ariaLabel="Hotel or Stay"
+              placeholder="Hotel / Stay (Google Maps) *"
               value={searchQuery}
               initialName={initialPlace?.lodgingDetails?.hotelName ?? initialPlace?.name}
               destinationHint={destinationHint}
@@ -629,32 +611,36 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
             {renderDaySelect('Itinerary Day')}
 
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_148px] gap-3">
-              <GlassInput
-                label="Check-in Date"
+            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
+              <EL03Input
+                compact
+                aria-label="Check-in Date"
                 type="date"
                 value={checkInDate}
                 onChange={(e) => setCheckInDate(e.target.value)}
                 required
               />
-              <GlassInput
-                label="Check-in Time"
+              <EL03Input
+                compact
+                aria-label="Check-in Time"
                 type="time"
                 value={checkInTime}
                 onChange={(e) => setCheckInTime(e.target.value)}
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_148px] gap-3">
-              <GlassInput
-                label="Check-out Date"
+            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
+              <EL03Input
+                compact
+                aria-label="Check-out Date"
                 type="date"
                 value={checkOutDate}
                 onChange={(e) => setCheckOutDate(e.target.value)}
                 required
               />
-              <GlassInput
-                label="Check-out Time"
+              <EL03Input
+                compact
+                aria-label="Check-out Time"
                 type="time"
                 value={checkOutTime}
                 onChange={(e) => setCheckOutTime(e.target.value)}
@@ -664,35 +650,39 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
         )}
 
         {category === 'transit' && (
-          <div className="flex flex-col gap-3.5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <GlassInput
-                label="From"
-                placeholder="e.g., Da Nang Airport"
+          <div className="flex flex-col gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5">
+              <EL03Input
+                compact
+                aria-label="From"
+                placeholder="From *"
                 value={transitFrom}
                 onChange={(e) => setTransitFrom(e.target.value)}
                 required
               />
-              <GlassInput
-                label="To"
-                placeholder="e.g., Hoi An Old Town"
+              <EL03Input
+                compact
+                aria-label="To"
+                placeholder="To *"
                 value={transitTo}
                 onChange={(e) => setTransitTo(e.target.value)}
                 required
               />
             </div>
 
-            <GlassInput
-              label="Transit Type / Line (Optional)"
-              placeholder="e.g., Grab Car, Shinkansen, Metro, Ferry"
+            <EL03Input
+              compact
+              aria-label="Transit Type or Line"
+              placeholder="Transit Type / Line (e.g. Shinkansen, Grab)"
               value={transitMode}
               onChange={(e) => setTransitMode(e.target.value)}
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_148px] gap-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
               {renderDaySelect('Day')}
-              <GlassInput
-                label="Time (Optional)"
+              <EL03Input
+                compact
+                aria-label="Time (Optional)"
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
@@ -702,11 +692,12 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
         )}
 
         {category !== 'flights' && category !== 'lodging' && category !== 'transit' && (
-          <div className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-2.5">
             <PlaceSearchAutocomplete
               open={open}
-              label="Search place (Google Maps)"
-              placeholder="e.g., Fushimi Inari Taisha, Café, Museum..."
+              compact
+              ariaLabel="Search place (Google Maps)"
+              placeholder="Search place (Google Maps) *"
               value={searchQuery}
               initialName={initialPlace?.name}
               destinationHint={destinationHint}
@@ -718,10 +709,11 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               onResolvingChange={setResolvingPlace}
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_148px] gap-3">
+            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
               {renderDaySelect('Day')}
-              <GlassInput
-                label="Time (Optional)"
+              <EL03Input
+                compact
+                aria-label="Time (Optional)"
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
@@ -729,41 +721,41 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
             </div>
 
             {supportsPlaceStatus(category) && (
-              <div className="flex flex-col gap-1.5">
-                <span className="tm-label text-[var(--tm-text-secondary)] px-1">
-                  Status
-                </span>
-                <GlassSegmentedControl
-                  options={PLACE_STATUS_OPTIONS.map((opt) => ({
-                    value: opt.value,
-                    label: opt.label,
-                    icon: getPlaceStatusLucideIcon(opt.value, 14),
-                  }))}
-                  value={status}
-                  onChange={setStatus}
-                  fullWidth
-                  aria-label="Place status"
-                />
-              </div>
+              <EL04Segmented
+                compact
+                options={PLACE_STATUS_OPTIONS.map((opt) => ({
+                  value: opt.value,
+                  label: opt.label,
+                  icon: getPlaceStatusLucideIcon(opt.value, 13),
+                }))}
+                value={status}
+                onChange={setStatus}
+                fullWidth
+                ariaLabel="Place status"
+              />
             )}
           </div>
         )}
 
         {/* Expense Section */}
-        <div className="flex flex-col gap-2">
-          <span className="tm-label text-[var(--tm-text-secondary)] px-1">
-            {expenseRequired ? 'Expense *' : 'Expense (Optional)'}
-          </span>
-          <div className="grid grid-cols-[118px_minmax(0,1fr)] gap-3 items-start">
+        <div className="flex flex-col gap-1">
+          <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-2.5 items-start">
             <GlassCurrencyField
+              compact
+              label=""
               value={expenseCurrency}
               onChange={setExpenseCurrency}
               extraCodes={Object.keys(tripExchangeRates ?? {})}
             />
-            <GlassInput
-              label="Cost / Expense"
+            <EL03Input
+              compact
+              aria-label="Cost or Expense"
               type="number"
-              placeholder="0.00"
+              placeholder={
+                expenseRequired
+                  ? `Cost / Expense (${tripCurrency}) *`
+                  : `Cost / Expense (${tripCurrency})`
+              }
               value={expenseAmount}
               onChange={(e) => setExpenseAmount(e.target.value)}
               required={expenseRequired}
@@ -778,10 +770,10 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               }
               trailingElement={
                 isForeignExpense && parsedExpense > 0 ? (
-                  <span className="text-[11px] font-semibold text-[var(--tm-text-secondary)] whitespace-nowrap tabular-nums">
+                  <span className="text-[11px] font-semibold text-[var(--t2)] whitespace-nowrap tabular-nums">
                     {hasConfiguredRate
                       ? `≈ ${formatCurrency(convertedExpense, tripCurrency)}`
-                      : '1:1 (Set rate)'}
+                      : '1:1'}
                   </span>
                 ) : undefined
               }
@@ -789,40 +781,32 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
           </div>
 
           {parsedExpense > 0 && (
-            <p className="text-[12px] font-medium text-[var(--tm-text-secondary)] px-1">
+            <p className="text-[11.5px] font-medium text-[var(--t2)] px-1">
               Syncs to Budget under{' '}
-              <strong className="text-[var(--tm-text)]">{mergedExpenseMeta.label}</strong>{' '}
-              expenses.
+              <strong className="text-[var(--t)]">{mergedExpenseMeta.label}</strong>.
             </p>
           )}
         </div>
 
-        {/* Notes & Address Field */}
-        <div className="flex flex-col gap-1.5">
-          <label
-            htmlFor="place-notes-textarea"
-            className="tm-label text-[var(--tm-text-secondary)] px-1"
-          >
-            {category === 'flights' || category === 'transit' ? 'Notes' : 'Notes & Address'}
-          </label>
-          <textarea
-            id="place-notes-textarea"
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder={
-              category === 'flights'
-                ? 'Baggage allowance, seat number, lounge access...'
-                : category === 'lodging'
-                  ? 'Booking confirmation, room type, early check-in request...'
-                  : category === 'transit'
-                    ? 'Platform number, ticket reference, pickup point...'
-                    : 'Booking confirmation, opening hours, must-try dishes...'
-            }
-            className="tm-glass-surface w-full rounded-[18px] px-4 py-3 text-[14px] font-medium text-[var(--tm-text)] placeholder:text-[var(--tm-text-secondary)]/70 outline-none focus:border-[var(--tm-accent)] resize-y min-h-[82px]"
-          />
-        </div>
+        {/* Compact Notes & Address Field */}
+        <textarea
+          id="place-notes-textarea"
+          aria-label={category === 'flights' || category === 'transit' ? 'Notes' : 'Notes & Address'}
+          rows={1}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder={
+            category === 'flights'
+              ? 'Notes (baggage, seat, lounge...)'
+              : category === 'lodging'
+                ? 'Notes & confirmation...'
+                : category === 'transit'
+                  ? 'Notes (platform, ticket ref...)'
+                  : 'Notes & address (optional)'
+          }
+          className="glass w-full rounded-[var(--r-input)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--t)] placeholder:text-[var(--t2)] outline-none focus:border-[var(--a)] resize-y min-h-[44px]"
+        />
       </form>
-    </GlassDialog>
+    </EL15GlassDialog>
   );
 };

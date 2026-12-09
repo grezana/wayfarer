@@ -113,3 +113,54 @@ export function formatCurrency(amount: number, currency: string): string {
     })}`;
   }
 }
+
+export function splitFormattedCurrency(
+  amount: number,
+  currency: string
+): { currencyLabel: string; numberText: string; fullText: string } {
+  const code = (currency || 'SGD').trim().toUpperCase();
+  try {
+    const formatter = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: code,
+      maximumFractionDigits:
+        code === 'JPY' || code === 'VND' || code === 'IDR' || code === 'KRW' ? 0 : 2,
+    });
+    const parts = formatter.formatToParts(amount);
+    let currencyLabel = code;
+    let sign = '';
+    let numberBuffer = '';
+
+    for (const part of parts) {
+      if (part.type === 'currency') {
+        currencyLabel = part.value;
+      } else if (part.type === 'minusSign' || part.type === 'plusSign') {
+        sign += part.value;
+      } else if (
+        part.type === 'integer' ||
+        part.type === 'group' ||
+        part.type === 'decimal' ||
+        part.type === 'fraction'
+      ) {
+        numberBuffer += part.value;
+      }
+    }
+
+    const numberText = `${sign}${numberBuffer}`;
+    return {
+      currencyLabel,
+      numberText,
+      fullText: `${currencyLabel} ${numberText}`.trim(),
+    };
+  } catch {
+    const numberText = amount.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return {
+      currencyLabel: code,
+      numberText,
+      fullText: `${code} ${numberText}`,
+    };
+  }
+}

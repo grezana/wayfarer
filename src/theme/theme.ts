@@ -197,8 +197,9 @@ export const getAppTheme = (
       MuiCssBaseline: {
         styleOverrides: {
           body: {
-            backgroundColor: backgroundDefault,
-            color: textPrimary,
+            backgroundColor: 'var(--bg)',
+            color: 'var(--t)',
+            fontFamily: 'var(--font)',
             WebkitTapHighlightColor: 'transparent',
             overscrollBehaviorY: 'none',
             WebkitFontSmoothing: 'antialiased',

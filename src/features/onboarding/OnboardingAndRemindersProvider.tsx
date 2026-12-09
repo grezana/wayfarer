@@ -36,11 +36,12 @@ import {
 } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
 import {
-  GlassButton,
-  GlassChip,
-  GlassDialog,
-  GlassIconButton,
-  GlassProgressBar,
+  EL01Button,
+  EL02Chip,
+  EL07ProgressBar,
+  EL08IconButton,
+  EL14IconTile,
+  EL15GlassDialog,
 } from '../../components/glass';
 import { exportWayfarerBackupJSON } from '../expenses/dataTransfer';
 import { formatCurrency } from '../trips/tripCovers';
@@ -403,45 +404,38 @@ export const OnboardingAndRemindersProvider: React.FC<{
       />
 
       {/* RMD-01: Allow reminders? */}
-      <GlassDialog
+      <EL15GlassDialog
         open={permissionDialogOpen}
         onClose={handlePermissionDecline}
         title="Allow reminders?"
         subtitle="Stay effortlessly ahead of flights, check-ins, packing, and trip budgets."
         footer={
           <>
-            <GlassButton variant="glass" onClick={handlePermissionDecline}>
+            <EL01Button variant="glass" onClick={handlePermissionDecline}>
               Not now
-            </GlassButton>
-            <GlassButton variant="primary" onClick={handlePermissionAllow}>
+            </EL01Button>
+            <EL01Button variant="primary" onClick={handlePermissionAllow}>
               Allow
-            </GlassButton>
+            </EL01Button>
           </>
         }
       >
         <div className="flex flex-col gap-3.5 py-2">
           <div className="flex items-center gap-3.5">
-            <span
-              className="w-12 h-12 rounded-[16px] flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--tm-accent-tint)',
-                border: '1px solid var(--tm-accent-tint-border)',
-                color: 'var(--tm-accent)',
-              }}
-            >
+            <EL14IconTile className="w-12 h-12 rounded-[16px]">
               <Bell size={22} strokeWidth={2} />
-            </span>
-            <p className="text-[13px] font-medium text-[var(--tm-text-secondary)] leading-relaxed">
+            </EL14IconTile>
+            <p className="text-[13px] font-medium text-[var(--t2)] leading-relaxed">
               Tripmate uses gentle local reminders only for upcoming check-ins, unpacked
               bags, 80% budget milestones, and JSON backups. Customize them anytime in
               Settings &gt; Reminders.
             </p>
           </div>
         </div>
-      </GlassDialog>
+      </EL15GlassDialog>
 
       {/* RMD-02 Check-in */}
-      <GlassDialog
+      <EL15GlassDialog
         open={activeDialogReminder?.type === 'checkin'}
         onClose={() =>
           activeDialogReminder &&
@@ -460,46 +454,39 @@ export const OnboardingAndRemindersProvider: React.FC<{
         footer={
           activeDialogReminder?.type === 'checkin' && (
             <>
-              <GlassButton
+              <EL01Button
                 variant="glass"
                 onClick={() =>
                   void handleSnoozeOrDismiss(activeDialogReminder, 'snooze-1h')
                 }
               >
                 Snooze 1h
-              </GlassButton>
-              <GlassButton
+              </EL01Button>
+              <EL01Button
                 variant="primary"
                 onClick={() => void handlePrimaryReminderAction(activeDialogReminder)}
               >
                 Open stay
-              </GlassButton>
+              </EL01Button>
             </>
           )
         }
       >
         {activeDialogReminder?.type === 'checkin' && (
           <div className="flex flex-col gap-3 py-2">
-            <div className="tm-glass-surface rounded-[22px] p-4 flex items-start gap-3.5">
-              <span
-                className="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0"
-                style={{
-                  backgroundColor: 'var(--tm-accent-tint)',
-                  border: '1px solid var(--tm-accent-tint-border)',
-                  color: 'var(--tm-accent)',
-                }}
-              >
+            <div className="glass rounded-[var(--r-tile)] p-4 flex items-start gap-3.5">
+              <EL14IconTile className="w-11 h-11 rounded-[14px]">
                 <Hotel size={20} strokeWidth={2} />
-              </span>
+              </EL14IconTile>
               <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-bold text-[var(--tm-text)] truncate">
+                <div className="text-[15px] font-bold text-[var(--t)] truncate">
                   {activeDialogReminder.hotelName}
                 </div>
-                <div className="text-[13px] font-medium text-[var(--tm-text-secondary)] mt-0.5">
+                <div className="text-[13px] font-medium text-[var(--t2)] mt-0.5">
                   Check-in starts at {activeDialogReminder.time12}
                 </div>
                 {activeDialogReminder.address && (
-                  <p className="text-[12px] text-[var(--tm-text-secondary)] mt-1.5 leading-snug">
+                  <p className="text-[12px] text-[var(--t2)] mt-1.5 leading-snug">
                     {activeDialogReminder.address}
                   </p>
                 )}
@@ -507,10 +494,10 @@ export const OnboardingAndRemindersProvider: React.FC<{
             </div>
           </div>
         )}
-      </GlassDialog>
+      </EL15GlassDialog>
 
       {/* RMD-03 Pack tonight */}
-      <GlassDialog
+      <EL15GlassDialog
         open={activeDialogReminder?.type === 'packing'}
         onClose={() =>
           activeDialogReminder &&
@@ -529,20 +516,20 @@ export const OnboardingAndRemindersProvider: React.FC<{
         footer={
           activeDialogReminder?.type === 'packing' && (
             <>
-              <GlassButton
+              <EL01Button
                 variant="glass"
                 onClick={() =>
                   void handleSnoozeOrDismiss(activeDialogReminder, 'snooze-12h')
                 }
               >
                 Later
-              </GlassButton>
-              <GlassButton
+              </EL01Button>
+              <EL01Button
                 variant="primary"
                 onClick={() => void handlePrimaryReminderAction(activeDialogReminder)}
               >
                 Review list
-              </GlassButton>
+              </EL01Button>
             </>
           )
         }
@@ -551,42 +538,35 @@ export const OnboardingAndRemindersProvider: React.FC<{
           <div className="flex flex-col gap-3.5 py-2">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span
-                  className="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0"
-                  style={{
-                    backgroundColor: 'var(--tm-accent-tint)',
-                    border: '1px solid var(--tm-accent-tint-border)',
-                    color: 'var(--tm-accent)',
-                  }}
-                >
+                <EL14IconTile className="w-11 h-11 rounded-[14px]">
                   <CheckSquare size={20} strokeWidth={2} />
-                </span>
+                </EL14IconTile>
                 <div>
-                  <div className="text-[15px] font-bold text-[var(--tm-text)] tabular-nums">
+                  <div className="text-[15px] font-bold text-[var(--t)] tabular-nums">
                     {activeDialogReminder.unpackedCount}{' '}
                     {activeDialogReminder.unpackedCount === 1 ? 'item' : 'items'} unpacked
                   </div>
-                  <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] tabular-nums">
+                  <div className="text-[12px] font-medium text-[var(--t2)] tabular-nums">
                     {activeDialogReminder.totalCount -
                       activeDialogReminder.unpackedCount}{' '}
                     of {activeDialogReminder.totalCount} packed
                   </div>
                 </div>
               </div>
-              <GlassChip
+              <EL02Chip
                 tone="warning"
                 label={`${activeDialogReminder.unpackedCount} left`}
               />
             </div>
 
             {activeDialogReminder.sampleItems.length > 0 && (
-              <div className="tm-glass-surface rounded-[20px] p-3.5 flex flex-col gap-1.5">
+              <div className="glass rounded-[var(--r-tile)] p-3.5 flex flex-col gap-1.5">
                 {activeDialogReminder.sampleItems.map((text, idx) => (
                   <div
                     key={`${text}-${idx}`}
-                    className="flex items-center gap-2 text-[13px] font-medium text-[var(--tm-text)]"
+                    className="flex items-center gap-2 text-[13px] font-medium text-[var(--t)]"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--tm-accent)] shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--a)] shrink-0" />
                     <span className="truncate">{text}</span>
                   </div>
                 ))}
@@ -594,10 +574,10 @@ export const OnboardingAndRemindersProvider: React.FC<{
             )}
           </div>
         )}
-      </GlassDialog>
+      </EL15GlassDialog>
 
       {/* RMD-04 80% of budget used */}
-      <GlassDialog
+      <EL15GlassDialog
         open={activeDialogReminder?.type === 'budget'}
         onClose={() =>
           activeDialogReminder &&
@@ -612,33 +592,35 @@ export const OnboardingAndRemindersProvider: React.FC<{
         footer={
           activeDialogReminder?.type === 'budget' && (
             <>
-              <GlassButton
+              <EL01Button
                 variant="glass"
                 onClick={() =>
                   void handleSnoozeOrDismiss(activeDialogReminder, 'dismiss')
                 }
               >
                 Dismiss
-              </GlassButton>
-              <GlassButton
+              </EL01Button>
+              <EL01Button
                 variant="primary"
                 onClick={() => void handlePrimaryReminderAction(activeDialogReminder)}
               >
                 View budget
-              </GlassButton>
+              </EL01Button>
             </>
           )
         }
       >
         {activeDialogReminder?.type === 'budget' && (
           <div className="flex flex-col gap-4 py-2">
-            <div className="tm-glass-surface rounded-[22px] p-4 flex flex-col gap-3">
+            <div className="glass rounded-[var(--r-tile)] p-4 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-9 h-9 rounded-[12px] flex items-center justify-center bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                  <EL14IconTile
+                    style={{ background: 'var(--warn)', color: '#FFFFFF' }}
+                  >
                     <Wallet size={18} strokeWidth={2} />
-                  </span>
-                  <span className="text-[14px] font-bold text-[var(--tm-text)] tabular-nums">
+                  </EL14IconTile>
+                  <span className="text-[14px] font-bold text-[var(--t)] tabular-nums">
                     {formatCurrency(
                       activeDialogReminder.spent,
                       activeDialogReminder.trip.currency
@@ -649,57 +631,79 @@ export const OnboardingAndRemindersProvider: React.FC<{
                     )}
                   </span>
                 </div>
-                <GlassChip
-                  tone="warning"
+                <EL02Chip
+                  tone={activeDialogReminder.isOverBudget ? 'danger' : 'warning'}
                   label={`${activeDialogReminder.pctUsed}% used`}
                 />
               </div>
 
-              <GlassProgressBar
-                tone="warning"
+              <EL07ProgressBar
+                tone={activeDialogReminder.isOverBudget ? 'danger' : 'warning'}
                 value={activeDialogReminder.spent}
                 max={activeDialogReminder.budget}
                 height="md"
               />
 
-              <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--tm-text-secondary)] tabular-nums">
+              <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--t2)] tabular-nums">
                 <span>
                   {activeDialogReminder.isOverBudget
                     ? 'Over budget pace'
                     : 'Remaining per-day allowance'}
                 </span>
-                <span className="text-amber-800 dark:text-amber-300 font-bold">
+                <span
+                  className="font-bold"
+                  style={{
+                    color: activeDialogReminder.isOverBudget
+                      ? 'var(--danger)'
+                      : 'var(--warn)',
+                  }}
+                >
                   {activeDialogReminder.perDayAmountFormatted} / day
                 </span>
               </div>
             </div>
           </div>
         )}
-      </GlassDialog>
+      </EL15GlassDialog>
 
-      {/* RMD-04 Tablet/Desktop 340px Glass Toast at top right */}
+      {/* RMD-04 Tablet/Desktop 340px Glass Toast (EL-16) at top right */}
       {toastBudgetReminder && toastBudgetReminder.type === 'budget' && (
         <div
           role="status"
           aria-live="polite"
-          className="hidden min-[700px]:flex fixed top-5 right-5 z-[1250] w-[340px] tm-glass-dialog rounded-[28px] p-4 flex-col gap-3"
+          style={{
+            background: 'var(--dlg)',
+            border: '1px solid var(--dlg-b)',
+            WebkitBackdropFilter: 'var(--blur-dlg)',
+            backdropFilter: 'var(--blur-dlg)',
+            boxShadow: 'var(--hi-dlg), var(--shadow-dlg)',
+            borderRadius: 'var(--r-card)',
+          }}
+          className="hidden min-[700px]:flex fixed top-5 right-5 z-[1250] w-[340px] max-w-[calc(100vw-28px)] p-4 flex-col gap-3"
         >
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-9 h-9 rounded-[12px] flex items-center justify-center bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+              <EL14IconTile
+                style={{
+                  background: toastBudgetReminder.isOverBudget
+                    ? 'var(--danger)'
+                    : 'var(--warn)',
+                  color: '#FFFFFF',
+                }}
+              >
                 <AlertTriangle size={18} strokeWidth={2} />
-              </span>
+              </EL14IconTile>
               <div className="min-w-0">
-                <div className="text-[14px] font-extrabold text-[var(--tm-text)] leading-snug">
+                <div className="text-[14px] font-extrabold text-[var(--t)] leading-snug">
                   80% of budget used
                 </div>
-                <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] truncate tabular-nums">
+                <div className="text-[12px] font-medium text-[var(--t2)] truncate tabular-nums">
                   {toastBudgetReminder.trip.name} ·{' '}
                   {toastBudgetReminder.perDayAmountFormatted}/day
                 </div>
               </div>
             </div>
-            <GlassIconButton
+            <EL08IconButton
               variant="ghost"
               aria-label="Close budget alert"
               onClick={() => {
@@ -711,18 +715,18 @@ export const OnboardingAndRemindersProvider: React.FC<{
               }}
             >
               <X size={16} strokeWidth={2} />
-            </GlassIconButton>
+            </EL08IconButton>
           </div>
 
-          <GlassProgressBar
-            tone="warning"
+          <EL07ProgressBar
+            tone={toastBudgetReminder.isOverBudget ? 'danger' : 'warning'}
             value={toastBudgetReminder.spent}
             max={toastBudgetReminder.budget}
             height="sm"
           />
 
           <div className="flex items-center justify-end gap-2">
-            <GlassButton
+            <EL01Button
               variant="glass"
               size="sm"
               onClick={() => {
@@ -734,8 +738,8 @@ export const OnboardingAndRemindersProvider: React.FC<{
               }}
             >
               Dismiss
-            </GlassButton>
-            <GlassButton
+            </EL01Button>
+            <EL01Button
               variant="primary"
               size="sm"
               onClick={() => {
@@ -748,13 +752,13 @@ export const OnboardingAndRemindersProvider: React.FC<{
               }}
             >
               View budget
-            </GlassButton>
+            </EL01Button>
           </div>
         </div>
       )}
 
       {/* RMD-05 Back up your trips */}
-      <GlassDialog
+      <EL15GlassDialog
         open={activeDialogReminder?.type === 'backup'}
         onClose={() =>
           activeDialogReminder &&
@@ -765,53 +769,46 @@ export const OnboardingAndRemindersProvider: React.FC<{
         footer={
           activeDialogReminder?.type === 'backup' && (
             <>
-              <GlassButton
+              <EL01Button
                 variant="glass"
                 onClick={() =>
                   void handleSnoozeOrDismiss(activeDialogReminder, 'snooze-24h')
                 }
               >
                 Remind me
-              </GlassButton>
-              <GlassButton
+              </EL01Button>
+              <EL01Button
                 variant="primary"
                 loading={exportingBackup}
                 startIcon={<Download size={16} strokeWidth={2} />}
                 onClick={() => void handlePrimaryReminderAction(activeDialogReminder)}
               >
                 Export JSON
-              </GlassButton>
+              </EL01Button>
             </>
           )
         }
       >
         {activeDialogReminder?.type === 'backup' && (
           <div className="flex flex-col gap-3 py-2">
-            <div className="tm-glass-surface rounded-[22px] p-4 flex items-center gap-3.5">
-              <span
-                className="w-11 h-11 rounded-[14px] flex items-center justify-center shrink-0"
-                style={{
-                  backgroundColor: 'var(--tm-accent-tint)',
-                  border: '1px solid var(--tm-accent-tint-border)',
-                  color: 'var(--tm-accent)',
-                }}
-              >
+            <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5">
+              <EL14IconTile className="w-11 h-11 rounded-[14px]">
                 <Download size={20} strokeWidth={2} />
-              </span>
+              </EL14IconTile>
               <div className="min-w-0">
-                <div className="text-[14px] font-bold text-[var(--tm-text)] tabular-nums">
+                <div className="text-[14px] font-bold text-[var(--t)] tabular-nums">
                   {activeDialogReminder.tripCount}{' '}
                   {activeDialogReminder.tripCount === 1 ? 'trip' : 'trips'} ready to
                   back up
                 </div>
-                <div className="text-[12px] font-medium text-[var(--tm-text-secondary)] mt-0.5">
+                <div className="text-[12px] font-medium text-[var(--t2)] mt-0.5">
                   {activeDialogReminder.lastBackupText}
                 </div>
               </div>
             </div>
           </div>
         )}
-      </GlassDialog>
+      </EL15GlassDialog>
     </OnboardingAndRemindersContext.Provider>
   );
 };

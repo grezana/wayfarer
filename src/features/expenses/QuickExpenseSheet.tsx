@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { Expense, ExpenseCategory, NewExpense, Trip } from '../../db';
 import { formatCurrency } from '../trips/tripCovers';
 import { GlassCurrencyField } from '../../components/GlassCurrencyField';
-import { GlassButton, GlassDialog, GlassInput } from '../../components/glass';
+import { EL01Button, EL03Input, EL15GlassDialog } from '../../components/glass';
 import {
   EXPENSE_CATEGORIES,
   convertToTripCurrency,
@@ -96,13 +96,13 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
   const formId = 'quick-expense-form';
 
   return (
-    <GlassDialog
+    <EL15GlassDialog
       open={open}
       onClose={onClose}
+      compact
       title={initialExpense ? 'Edit Expense' : 'Quick Add Expense'}
-      subtitle={trip.name}
       footer={
-        <GlassButton
+        <EL01Button
           variant="primary"
           type="submit"
           form={formId}
@@ -111,22 +111,25 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
           loading={submitting}
         >
           {initialExpense ? 'Save Expense' : 'Add Expense'}
-        </GlassButton>
+        </EL01Button>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4 py-1">
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-2.5 py-0.5">
         {/* Currency + Amount */}
-        <div className="grid grid-cols-[118px_minmax(0,1fr)] gap-3 items-start">
+        <div className="grid grid-cols-[98px_minmax(0,1fr)] gap-2.5 items-start">
           <GlassCurrencyField
+            compact
+            label=""
             value={currency}
             onChange={setCurrency}
             extraCodes={Object.keys(trip.exchangeRates ?? {})}
           />
 
-          <GlassInput
-            label="Amount"
+          <EL03Input
+            compact
+            aria-label="Amount"
             type="number"
-            placeholder="0.00"
+            placeholder="Amount *"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             required
@@ -134,13 +137,13 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
             min={0.01}
             step="any"
             inputMode="decimal"
-            className="text-[19px] font-bold tabular-nums"
+            className="text-[16px] font-bold tabular-nums"
             trailingElement={
               isForeign && isValid ? (
-                <span className="text-[11px] font-semibold text-[var(--tm-text-secondary)] whitespace-nowrap tabular-nums">
+                <span className="text-[11px] font-semibold text-[var(--t2)] whitespace-nowrap tabular-nums">
                   {hasConfiguredRate
                     ? `≈ ${formatCurrency(convertedAmount, trip.currency)}`
-                    : '1:1 (Set rate)'}
+                    : '1:1'}
                 </span>
               ) : undefined
             }
@@ -148,11 +151,9 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
         </div>
 
         {/* Category Chips */}
-        <div className="flex flex-col gap-2">
-          <span className="tm-label text-[var(--tm-text-secondary)] px-1">
-            Category
-          </span>
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-1.5">
+          <span className="label px-1">Category</span>
+          <div className="flex flex-wrap gap-1.5">
             {EXPENSE_CATEGORIES.map((cat) => {
               const selected = category === cat.value;
               return (
@@ -171,14 +172,12 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
                       : undefined
                   }
                   className={[
-                    'inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full text-[13px] font-semibold border transition-all duration-150 cursor-pointer active:scale-[0.97]',
-                    selected
-                      ? 'shadow-sm'
-                      : 'tm-glass-surface text-[var(--tm-text)] hover:bg-[var(--tm-glass-fill-hover)]',
+                    'chip inline-flex items-center gap-1.5 min-h-[34px] !px-3 !py-1 text-[12px] font-bold transition-all duration-150 cursor-pointer active:scale-[0.97]',
+                    selected ? 'chip--status' : 'text-[var(--t)]',
                   ].join(' ')}
                 >
                   <span style={{ color: selected ? '#FFFFFF' : cat.color }}>
-                    {getExpenseCategoryLucideIcon(cat.value, 15)}
+                    {getExpenseCategoryLucideIcon(cat.value, 13)}
                   </span>
                   <span>{cat.label}</span>
                 </button>
@@ -188,22 +187,24 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
         </div>
 
         {/* Date + Note */}
-        <div className="grid grid-cols-1 sm:grid-cols-[164px_minmax(0,1fr)] gap-3">
-          <GlassInput
-            label="Date"
+        <div className="grid grid-cols-1 sm:grid-cols-[156px_minmax(0,1fr)] gap-2.5">
+          <EL03Input
+            compact
+            aria-label="Date"
             type="date"
             value={date}
             onChange={(e) => setDate(e.target.value)}
             required
           />
-          <GlassInput
-            label="Note"
-            placeholder="e.g., Ramen lunch, Subway pass..."
+          <EL03Input
+            compact
+            aria-label="Note"
+            placeholder="Note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
       </form>
-    </GlassDialog>
+    </EL15GlassDialog>
   );
 };

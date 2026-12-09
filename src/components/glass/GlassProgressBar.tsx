@@ -1,5 +1,9 @@
 import React from 'react';
 
+/**
+ * EL-07 ProgressBar
+ * Uses tripmate-theme.css `.bar`, `.bar--warn` (--warn >= 80%), `.bar--over` (--danger over budget).
+ */
 export type GlassProgressTone = 'accent' | 'success' | 'warning' | 'danger';
 
 export interface GlassProgressBarProps {
@@ -12,32 +16,34 @@ export interface GlassProgressBarProps {
   className?: string;
 }
 
-const FILL_COLORS: Record<GlassProgressTone, string> = {
-  accent: 'var(--tm-accent)',
-  success: '#10B981',
-  warning: '#F59E0B',
-  danger: '#EF4444',
-};
-
 export const GlassProgressBar: React.FC<GlassProgressBarProps> = ({
   value,
   max = 100,
   label,
   valueText,
   tone = 'accent',
-  height = 'md',
   className = '',
 }) => {
   const safeMax = max > 0 ? max : 100;
-  const pct = Math.max(0, Math.min(100, (value / safeMax) * 100));
+  const rawPct = (value / safeMax) * 100;
+  const pct = Math.max(0, Math.min(100, rawPct));
+
+  const stateClass =
+    tone === 'danger' || rawPct > 100
+      ? 'bar--over'
+      : tone === 'warning' || rawPct >= 80
+        ? 'bar--warn'
+        : '';
 
   return (
     <div className={['flex flex-col gap-1.5 w-full', className].filter(Boolean).join(' ')}>
       {(label || valueText) && (
         <div className="flex items-center justify-between gap-2">
-          {label && <span className="tm-label text-[var(--tm-text-secondary)]">{label}</span>}
+          {label && <span className="label">{label}</span>}
           {valueText && (
-            <span className="tm-numeral text-[13px] text-[var(--tm-text)]">{valueText}</span>
+            <span className="tabular-nums text-[13px] font-bold text-[var(--t)]">
+              {valueText}
+            </span>
           )}
         </div>
       )}
@@ -47,25 +53,12 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = ({
         aria-valuemin={0}
         aria-valuemax={Math.round(safeMax)}
         aria-label={label}
-        style={{
-          background: 'var(--tm-glass-fill)',
-          border: '1px solid var(--tm-glass-border)',
-          boxShadow: 'inset 0 1px 2px rgba(10, 15, 30, 0.08)',
-        }}
-        className={[
-          'w-full overflow-hidden rounded-full',
-          height === 'sm' ? 'h-2' : 'h-3',
-        ].join(' ')}
+        className={['bar w-full overflow-hidden', stateClass].filter(Boolean).join(' ')}
       >
-        <div
-          className="h-full rounded-full transition-[width] duration-300 ease-out"
-          style={{
-            width: `${pct}%`,
-            backgroundColor: FILL_COLORS[tone],
-            boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.35)',
-          }}
-        />
+        <i style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
 };
+
+export const EL07ProgressBar = GlassProgressBar;

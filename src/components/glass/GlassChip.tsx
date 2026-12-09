@@ -1,5 +1,9 @@
 import React from 'react';
 
+/**
+ * EL-02 Chip
+ * Uses tripmate-theme.css `.chip`, `.chip--status`, `.chip--price`, `.chip--on`.
+ */
 export type GlassChipTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 
 export interface GlassChipProps {
@@ -13,18 +17,35 @@ export interface GlassChipProps {
   ariaLabel?: string;
 }
 
-const TONE_CLASSES: Record<GlassChipTone, string> = {
-  neutral:
-    'bg-[var(--tm-glass-fill)] text-[var(--tm-text)] border-[var(--tm-glass-border)]',
-  accent:
-    'bg-[var(--tm-accent-tint)] text-[var(--tm-accent)] border-[var(--tm-accent-tint-border)]',
-  success:
-    'bg-emerald-500/12 text-emerald-800 dark:text-emerald-300 border-emerald-500/25',
-  warning:
-    'bg-amber-500/14 text-amber-900 dark:text-amber-300 border-amber-500/28',
-  danger:
-    'bg-rose-500/14 text-rose-800 dark:text-rose-300 border-rose-500/28',
-};
+function getToneClassesAndStyle(
+  tone: GlassChipTone,
+  selected: boolean
+): { toneClass: string; style?: React.CSSProperties } {
+  if (selected) {
+    return { toneClass: 'chip--on' };
+  }
+  switch (tone) {
+    case 'accent':
+      return { toneClass: 'chip--price' };
+    case 'success':
+      return {
+        toneClass: 'chip--status',
+        style: { background: 'var(--cat-transit)' },
+      };
+    case 'warning':
+      return {
+        toneClass: 'chip--status',
+        style: { background: 'var(--warn)' },
+      };
+    case 'danger':
+      return {
+        toneClass: 'chip--status',
+        style: { background: 'var(--danger)' },
+      };
+    default:
+      return { toneClass: '' };
+  }
+}
 
 export const GlassChip: React.FC<GlassChipProps> = ({
   label,
@@ -32,16 +53,10 @@ export const GlassChip: React.FC<GlassChipProps> = ({
   tone = 'neutral',
   selected = false,
   onClick,
-  size = 'sm',
   className = '',
   ariaLabel,
 }) => {
-  const effectiveTone = selected ? 'accent' : tone;
-  const baseStyle: React.CSSProperties = {
-    backdropFilter: 'blur(24px) saturate(180%)',
-    WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
-  };
+  const { toneClass, style } = getToneClassesAndStyle(tone, selected);
 
   if (onClick) {
     return (
@@ -50,15 +65,14 @@ export const GlassChip: React.FC<GlassChipProps> = ({
         onClick={onClick}
         aria-pressed={selected}
         aria-label={ariaLabel}
-        style={baseStyle}
+        style={style}
         className={[
-          'inline-flex items-center justify-center gap-1.5 rounded-full border font-bold whitespace-nowrap shrink-0 cursor-pointer',
-          'min-h-[44px] px-4 text-[13px]',
-          'transition-[transform,background-color,border-color] duration-150 ease-out active:scale-[0.97]',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tm-accent)]',
-          TONE_CLASSES[effectiveTone],
+          'chip whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]',
+          toneClass,
           className,
-        ].join(' ')}
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         {icon && <span className="inline-flex items-center shrink-0">{icon}</span>}
         <span>{label}</span>
@@ -69,16 +83,15 @@ export const GlassChip: React.FC<GlassChipProps> = ({
   return (
     <span
       aria-label={ariaLabel}
-      style={baseStyle}
-      className={[
-        'inline-flex items-center gap-1.5 rounded-full border font-bold whitespace-nowrap shrink-0',
-        size === 'md' ? 'min-h-[34px] px-3.5 text-[12px]' : 'min-h-[28px] px-3 text-[11px]',
-        TONE_CLASSES[effectiveTone],
-        className,
-      ].join(' ')}
+      style={style}
+      className={['chip whitespace-nowrap shrink-0', toneClass, className]
+        .filter(Boolean)
+        .join(' ')}
     >
       {icon && <span className="inline-flex items-center shrink-0">{icon}</span>}
       <span>{label}</span>
     </span>
   );
 };
+
+export const EL02Chip = GlassChip;
