@@ -1,8 +1,8 @@
 import React from 'react';
-import { Check, Palette, Type } from 'lucide-react';
+import { Check, Palette, SunMoon } from 'lucide-react';
 import {
+  ACCENT_PALETTES,
   DARK_THEME_STYLES,
-  FONT_STYLES,
   type DarkThemeStyle,
   type ThemeModePreference,
 } from '../../theme/tokens';
@@ -27,41 +27,48 @@ export const SettingsAppearanceContent: React.FC = () => {
     setThemeMode,
     darkThemeStyle,
     setDarkThemeStyle,
-    fontStyleId,
-    setFontStyleId,
+    accentPaletteId,
+    setAccentPaletteId,
     materialYouEnabled,
     setMaterialYouEnabled,
+    resolvedMode,
   } = useThemePreference();
+
+  const activePalette =
+    ACCENT_PALETTES.find((p) => p.id === accentPaletteId) ?? ACCENT_PALETTES[0];
 
   return (
     <div className="grid grid-cols-1 min-[1101px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
-      {/* Theme & Color Mode Card (EL-05) */}
+      {/* Card 1: Color Mode (EL-05) */}
       <EL05Card padding="lg" className="flex flex-col gap-5 min-w-0">
         <div className="flex items-center gap-3">
           <EL14IconTile>
-            <Palette size={18} strokeWidth={2} />
+            <SunMoon size={18} strokeWidth={2} />
           </EL14IconTile>
-          <h2 className="section text-[var(--t)]">
-            Theme &amp; Color Mode
-          </h2>
+          <h2 className="section text-[var(--t)]">Color Mode</h2>
         </div>
 
-        {/* Color Mode Segment (EL-04) */}
-        <div className="flex flex-col gap-2">
-          <span className="label">Color Mode</span>
-          <EL04Segmented
-            options={COLOR_MODE_OPTIONS}
-            value={themeMode}
-            onChange={setThemeMode}
-            fullWidth
-            ariaLabel="Color mode"
-          />
-        </div>
+        {/* Auto / Light / Dark Segmented Control (EL-04) */}
+        <EL04Segmented
+          options={COLOR_MODE_OPTIONS}
+          value={themeMode}
+          onChange={setThemeMode}
+          fullWidth
+          ariaLabel="Color mode"
+        />
 
-        {/* Dark Theme Tiles: Dusk / AMOLED Black */}
+        {/* Compact Dusk & AMOLED Cards for Dark Mode */}
         <div className="flex flex-col gap-2">
-          <span className="label">Dark Theme</span>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="label">Dark Mode Style</span>
+            {themeMode === 'light' && (
+              <span className="text-[11px] font-medium text-[var(--t2)]">
+                Applies in Dark / Auto
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
             {DARK_THEME_STYLES.map((styleOption) => {
               const selected = darkThemeStyle === styleOption.id;
               return (
@@ -79,20 +86,20 @@ export const SettingsAppearanceContent: React.FC = () => {
                         }
                       : undefined
                   }
-                  className="glass rounded-[var(--r-tile)] p-3 min-h-[72px] flex items-center gap-3 text-left transition-all duration-150 cursor-pointer active:scale-[0.98]"
+                  className="glass rounded-[var(--r-tile)] p-2.5 min-h-[58px] flex items-center gap-2.5 text-left transition-all duration-150 cursor-pointer active:scale-[0.98]"
                 >
                   <div
-                    className="w-10 h-10 rounded-[14px] border border-[var(--glass-b)] flex items-center justify-center shrink-0"
+                    className="w-8 h-8 rounded-[11px] border border-[var(--glass-b)] flex items-center justify-center shrink-0"
                     style={{ backgroundColor: styleOption.bgHex }}
                   >
                     <div
-                      className="w-5 h-5 rounded-[7px] border border-[var(--glass-b)] flex items-center justify-center"
+                      className="w-4 h-4 rounded-[5px] border border-[var(--glass-b)] flex items-center justify-center"
                       style={{ backgroundColor: styleOption.surfaceHex }}
                     >
                       {selected && (
                         <Check
-                          size={12}
-                          strokeWidth={2.5}
+                          size={11}
+                          strokeWidth={2.75}
                           style={{ color: 'var(--a)' }}
                         />
                       )}
@@ -102,13 +109,13 @@ export const SettingsAppearanceContent: React.FC = () => {
                   <div className="min-w-0 flex-1">
                     <div
                       className={[
-                        'text-[14px] font-bold truncate leading-snug',
+                        'text-[13.5px] font-bold truncate leading-tight',
                         selected ? 'text-[var(--a)]' : 'text-[var(--t)]',
                       ].join(' ')}
                     >
                       {styleOption.name}
                     </div>
-                    <div className="text-[11px] font-medium text-[var(--t2)] truncate mt-0.5">
+                    <div className="text-[11px] font-medium text-[var(--t2)] truncate mt-0.5 leading-tight">
                       {styleOption.subtitle}
                     </div>
                   </div>
@@ -117,8 +124,85 @@ export const SettingsAppearanceContent: React.FC = () => {
             })}
           </div>
         </div>
+      </EL05Card>
 
-        {/* Material You Accent Switch (EL-10) */}
+      {/* Card 2: Themes — 6 Material You Palettes + Auto Material You Switch (EL-05) */}
+      <EL05Card padding="lg" className="flex flex-col gap-5 min-w-0">
+        <div className="flex items-center gap-3">
+          <EL14IconTile>
+            <Palette size={18} strokeWidth={2} />
+          </EL14IconTile>
+          <h2 className="section text-[var(--t)]">Themes</h2>
+        </div>
+
+        <div className="flex flex-col gap-2.5">
+          <span className="label">Material You Palettes</span>
+          <div className="grid grid-cols-3 gap-2.5">
+            {ACCENT_PALETTES.map((palette) => {
+              const selected = !materialYouEnabled && accentPaletteId === palette.id;
+              const primaryHex =
+                resolvedMode === 'light' ? palette.lightSwatch : palette.darkSwatch;
+
+              return (
+                <button
+                  key={palette.id}
+                  type="button"
+                  onClick={() => {
+                    setAccentPaletteId(palette.id);
+                    if (materialYouEnabled) {
+                      setMaterialYouEnabled(false);
+                    }
+                  }}
+                  aria-pressed={selected}
+                  style={
+                    selected
+                      ? {
+                          background: 'var(--tint)',
+                          borderColor: 'var(--a)',
+                          borderWidth: 2,
+                        }
+                      : undefined
+                  }
+                  className={[
+                    'glass rounded-[var(--r-tile)] px-2.5 py-3 min-h-[82px] flex flex-col items-center justify-center gap-2 text-center transition-all duration-150 cursor-pointer active:scale-[0.97]',
+                    materialYouEnabled ? 'opacity-65 hover:opacity-100' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                >
+                  {/* Material You tri-tone circular swatch */}
+                  <div className="relative w-9 h-9 rounded-full overflow-hidden border border-[var(--glass-b)] grid grid-cols-2 grid-rows-2 shrink-0">
+                    <span
+                      className="col-span-2"
+                      style={{ backgroundColor: primaryHex }}
+                    />
+                    <span style={{ backgroundColor: palette.containerHex }} />
+                    <span style={{ backgroundColor: palette.secondaryHex }} />
+                    {selected && (
+                      <span
+                        className="absolute inset-0 flex items-center justify-center"
+                        style={{ backgroundColor: 'rgba(0, 0, 0, 0.22)' }}
+                      >
+                        <Check size={15} strokeWidth={2.75} className="text-white" />
+                      </span>
+                    )}
+                  </div>
+
+                  <span
+                    className={[
+                      'text-[12.5px] font-bold truncate max-w-full leading-tight',
+                      selected ? 'text-[var(--a)]' : 'text-[var(--t)]',
+                    ].join(' ')}
+                  >
+                    {palette.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Auto Material You Accent Switch (EL-10) */}
         <div className="glass rounded-[var(--r-tile)] px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <span
@@ -131,12 +215,12 @@ export const SettingsAppearanceContent: React.FC = () => {
             />
             <div className="min-w-0">
               <div className="text-[14px] font-bold text-[var(--t)]">
-                Material You accent
+                Auto Material You
               </div>
               <div className="text-[12px] font-medium text-[var(--t2)] truncate">
                 {materialYouEnabled
-                  ? 'On - synced with system dynamic palette'
-                  : 'Off - using Tripmate blue'}
+                  ? 'On · Matched with device accent'
+                  : `Off · Using ${activePalette.name} palette`}
               </div>
             </div>
           </div>
@@ -144,80 +228,8 @@ export const SettingsAppearanceContent: React.FC = () => {
           <EL10Switch
             checked={materialYouEnabled}
             onChange={setMaterialYouEnabled}
-            aria-label="Material You accent"
+            aria-label="Auto Material You"
           />
-        </div>
-      </EL05Card>
-
-      {/* Font Style Card (EL-05) */}
-      <EL05Card padding="lg" className="flex flex-col gap-4 min-w-0">
-        <div className="flex items-center gap-3">
-          <EL14IconTile>
-            <Type size={18} strokeWidth={2} />
-          </EL14IconTile>
-          <h2 className="section text-[var(--t)]">
-            Font Style
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 min-[1101px]:grid-cols-2 gap-2.5">
-          {FONT_STYLES.map((font) => {
-            const selected = fontStyleId === font.id;
-            return (
-              <button
-                key={font.id}
-                type="button"
-                onClick={() => setFontStyleId(font.id)}
-                aria-pressed={selected}
-                style={
-                  selected
-                    ? {
-                        background: 'var(--tint)',
-                        borderColor: 'var(--a)',
-                        borderWidth: 2,
-                      }
-                    : undefined
-                }
-                className="glass rounded-[var(--r-tile)] p-3.5 min-h-[82px] flex flex-col justify-between text-left transition-all duration-150 cursor-pointer active:scale-[0.98]"
-              >
-                <div className="flex items-center justify-between w-full">
-                  <span
-                    className={[
-                      'text-[20px] font-bold leading-none',
-                      selected ? 'text-[var(--a)]' : 'text-[var(--t)]',
-                    ].join(' ')}
-                    style={{ fontFamily: font.headingFamily }}
-                  >
-                    Aa
-                  </span>
-                  {selected && (
-                    <Check
-                      size={15}
-                      strokeWidth={2.5}
-                      style={{ color: 'var(--a)' }}
-                    />
-                  )}
-                </div>
-
-                <div className="mt-2 min-w-0">
-                  <div
-                    className={[
-                      'text-[13px] font-bold truncate',
-                      selected ? 'text-[var(--a)]' : 'text-[var(--t)]',
-                    ].join(' ')}
-                  >
-                    {font.name}
-                  </div>
-                  <div
-                    className="text-[11px] font-medium text-[var(--t2)] truncate"
-                    style={{ fontFamily: font.bodyFamily }}
-                  >
-                    {font.subtitle}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
         </div>
       </EL05Card>
     </div>

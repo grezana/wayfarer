@@ -104,17 +104,21 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
       onDrop={onDrop}
       onDragEnd={onDragEnd}
       className={[
-        'relative cursor-grab active:cursor-grabbing transition-all duration-150',
+        'relative cursor-grab active:cursor-grabbing transition-all duration-150 max-[699px]:!p-3 max-[699px]:!rounded-[var(--r-tile)]',
         isDragging ? 'opacity-45' : 'opacity-100',
         isDropTarget ? 'ring-2 ring-[var(--a)]' : '',
       ].join(' ')}
     >
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-2.5 min-[700px]:gap-3">
         {/* Drag handle & numbered badge */}
-        <div className="flex flex-col items-center gap-1.5 pt-0.5 text-[var(--t2)] shrink-0">
-          <GripVertical size={17} strokeWidth={2} className="opacity-60" />
+        <div className="flex flex-col items-center gap-1 min-[700px]:gap-1.5 pt-0.5 text-[var(--t2)] shrink-0">
+          <GripVertical
+            size={15}
+            strokeWidth={2}
+            className="opacity-60 min-[700px]:w-[17px] min-[700px]:h-[17px]"
+          />
           <span
-            className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[12px] font-bold text-white tabular-nums"
+            className="inline-flex items-center justify-center w-[22px] h-[22px] min-[700px]:w-6 min-[700px]:h-6 rounded-full text-[11px] min-[700px]:text-[12px] font-bold text-white tabular-nums"
             style={{ backgroundColor: badgeColor }}
           >
             {index + 1}
@@ -123,40 +127,48 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
 
         {/* Center content */}
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 mb-2 flex-wrap">
-            <EL02Chip
-              tone="neutral"
-              icon={getCategoryLucideIcon(place.category, 13)}
-              label={meta.label}
-            />
-            {showStatus && (
-              <EL02Chip
-                tone={getStatusChipTone(activeStatus)}
-                icon={getPlaceStatusLucideIcon(activeStatus, 13)}
-                label={statusMeta.label}
-              />
-            )}
-            {place.time && (
-              <EL02Chip
-                tone="neutral"
-                icon={<Clock size={12} strokeWidth={2} />}
-                label={<span className="tabular-nums">{place.time}</span>}
-              />
-            )}
-            <ExpenseBadge expense={linkedExpense} />
-          </div>
-
           <h3
             className={[
-              'text-[16px] font-bold text-[var(--t)] leading-snug break-words',
+              'text-[14.5px] min-[700px]:text-[16px] font-bold text-[var(--t)] leading-snug break-words',
               showStatus && activeStatus === 'cancelled' ? 'line-through opacity-65' : '',
             ].join(' ')}
           >
             {place.name}
           </h3>
 
+          <div className="mt-1.5 flex items-center gap-1 min-[700px]:gap-1.5 flex-wrap">
+            <EL02Chip
+              tone="neutral"
+              icon={getCategoryLucideIcon(place.category, 12)}
+              label={meta.label}
+              className="max-[699px]:!px-2 max-[699px]:!py-[2.5px] max-[699px]:!text-[11px]"
+            />
+            {showStatus && (
+              <EL02Chip
+                tone={getStatusChipTone(activeStatus)}
+                icon={getPlaceStatusLucideIcon(activeStatus, 12)}
+                label={statusMeta.label}
+                className="max-[699px]:!px-2 max-[699px]:!py-[2.5px] max-[699px]:!text-[11px]"
+              />
+            )}
+            {place.time && (
+              <EL02Chip
+                tone="neutral"
+                icon={<Clock size={11} strokeWidth={2} />}
+                label={<span className="tabular-nums">{place.time}</span>}
+                className="max-[699px]:!px-2 max-[699px]:!py-[2.5px] max-[699px]:!text-[11px]"
+              />
+            )}
+            <ExpenseBadge
+              expense={linkedExpense}
+              className="max-[699px]:!px-2 max-[699px]:!py-[2.5px] max-[699px]:!text-[11px]"
+            />
+          </div>
+
           {place.notes && (
-            <p className="mt-1 text-[13px] text-[var(--t2)] line-clamp-2">{place.notes}</p>
+            <p className="mt-1 min-[700px]:mt-1.5 text-[12px] min-[700px]:text-[13px] text-[var(--t2)] line-clamp-2">
+              {place.notes}
+            </p>
           )}
         </div>
 
@@ -166,6 +178,7 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
             variant="ghost"
             aria-label="Stop options"
             aria-expanded={menuOpen}
+            className="max-[699px]:!w-9 max-[699px]:!h-9"
             onClick={(e) => {
               e.stopPropagation();
               setMenuOpen((prev) => !prev);

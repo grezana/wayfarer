@@ -1,22 +1,21 @@
 import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useMediaQuery } from '@mui/material';
 import {
+  ACCENT_PALETTES,
   DARK_THEME_STYLES,
   DEFAULT_SYSTEM_ACCENT_HEX,
-  FONT_STYLES,
   applyThemeCssVariables,
   detectSystemAccentColor,
   getBackgroundColorForMode,
+  type AccentPaletteId,
   type DarkThemeStyle,
-  type FontStyleId,
   type ThemeModePreference,
 } from './tokens';
 
 const MODE_STORAGE_KEY = 'tripmate_theme_mode';
 const LEGACY_MODE_STORAGE_KEY = 'wayfarer_theme_mode';
 const DARK_STYLE_STORAGE_KEY = 'tripmate_dark_style';
-const FONT_STORAGE_KEY = 'tripmate_font_style';
-const LEGACY_FONT_STORAGE_KEY = 'wayfarer_font_style';
+const ACCENT_PALETTE_STORAGE_KEY = 'tripmate_accent_palette';
 const MATERIAL_YOU_STORAGE_KEY = 'tripmate_material_you_accent';
 
 interface ThemePreferenceContextValue {
@@ -24,8 +23,8 @@ interface ThemePreferenceContextValue {
   setThemeMode: (mode: ThemeModePreference) => void;
   darkThemeStyle: DarkThemeStyle;
   setDarkThemeStyle: (style: DarkThemeStyle) => void;
-  fontStyleId: FontStyleId;
-  setFontStyleId: (id: FontStyleId) => void;
+  accentPaletteId: AccentPaletteId;
+  setAccentPaletteId: (id: AccentPaletteId) => void;
   materialYouEnabled: boolean;
   setMaterialYouEnabled: (enabled: boolean) => void;
   systemAccentHex: string;
@@ -61,18 +60,16 @@ function readStoredDarkStyle(): DarkThemeStyle {
   return 'dusk';
 }
 
-function readStoredFont(): FontStyleId {
+function readStoredAccentPalette(): AccentPaletteId {
   try {
-    const val =
-      localStorage.getItem(FONT_STORAGE_KEY) ??
-      localStorage.getItem(LEGACY_FONT_STORAGE_KEY);
-    if (val && FONT_STYLES.some((f) => f.id === val)) {
-      return val as FontStyleId;
+    const val = localStorage.getItem(ACCENT_PALETTE_STORAGE_KEY);
+    if (val && ACCENT_PALETTES.some((p) => p.id === val)) {
+      return val as AccentPaletteId;
     }
   } catch {
     // ignore storage errors
   }
-  return 'jakarta';
+  return 'ocean';
 }
 
 function readStoredMaterialYou(): boolean {
@@ -92,7 +89,8 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
   const [themeMode, setThemeModeState] = useState<ThemeModePreference>(readStoredMode);
   const [darkThemeStyle, setDarkThemeStyleState] =
     useState<DarkThemeStyle>(readStoredDarkStyle);
-  const [fontStyleId, setFontStyleIdState] = useState<FontStyleId>(readStoredFont);
+  const [accentPaletteId, setAccentPaletteIdState] =
+    useState<AccentPaletteId>(readStoredAccentPalette);
   const [materialYouEnabled, setMaterialYouEnabledState] =
     useState<boolean>(readStoredMaterialYou);
   const [systemAccentHex, setSystemAccentHex] = useState<string>(DEFAULT_SYSTEM_ACCENT_HEX);
@@ -115,10 +113,10 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     }
   };
 
-  const setFontStyleId = (id: FontStyleId) => {
-    setFontStyleIdState(id);
+  const setAccentPaletteId = (id: AccentPaletteId) => {
+    setAccentPaletteIdState(id);
     try {
-      localStorage.setItem(FONT_STORAGE_KEY, id);
+      localStorage.setItem(ACCENT_PALETTE_STORAGE_KEY, id);
     } catch {
       // ignore
     }
@@ -164,9 +162,9 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       themeMode,
       mode: resolvedMode,
       darkStyle: darkThemeStyle,
-      fontStyleId,
       materialYouEnabled,
       systemAccentHex,
+      accentPaletteId,
     });
 
     const bgHex = getBackgroundColorForMode(resolvedMode, darkThemeStyle);
@@ -174,7 +172,14 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     if (metaTheme) {
       metaTheme.setAttribute('content', bgHex);
     }
-  }, [themeMode, resolvedMode, darkThemeStyle, fontStyleId, materialYouEnabled, systemAccentHex]);
+  }, [
+    themeMode,
+    resolvedMode,
+    darkThemeStyle,
+    materialYouEnabled,
+    systemAccentHex,
+    accentPaletteId,
+  ]);
 
   const value = useMemo<ThemePreferenceContextValue>(
     () => ({
@@ -182,8 +187,8 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       setThemeMode,
       darkThemeStyle,
       setDarkThemeStyle,
-      fontStyleId,
-      setFontStyleId,
+      accentPaletteId,
+      setAccentPaletteId,
       materialYouEnabled,
       setMaterialYouEnabled,
       systemAccentHex,
@@ -193,7 +198,7 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     [
       themeMode,
       darkThemeStyle,
-      fontStyleId,
+      accentPaletteId,
       materialYouEnabled,
       systemAccentHex,
       resolvedMode,

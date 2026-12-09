@@ -51,45 +51,58 @@ export const TransitCard: React.FC<TransitCardProps> = ({
   );
 
   return (
-    <EL05Card className="relative">
+    <EL05Card className="relative max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-start gap-3 min-w-0 flex-1">
+        <div className="flex items-start gap-2.5 min-[700px]:gap-3 min-w-0 flex-1">
           <EL14IconTile
+            className="max-[699px]:!w-9 max-[699px]:!h-9 max-[699px]:!rounded-[12px]"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--cat-transit) 18%, transparent)',
               color: 'var(--cat-transit)',
             }}
           >
-            <TrainFront size={20} strokeWidth={2} />
+            <TrainFront className="w-[18px] h-[18px] min-[700px]:w-5 min-[700px]:h-5" strokeWidth={2} />
           </EL14IconTile>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
-              {mode && <EL02Chip tone="accent" label={mode} />}
+            <div className="flex items-center gap-1 min-[700px]:gap-1.5 flex-wrap mb-1 min-[700px]:mb-1.5">
+              {mode && (
+                <EL02Chip
+                  tone="accent"
+                  label={mode}
+                  className="max-[699px]:!px-2.5 max-[699px]:!py-[3px] max-[699px]:!text-[11px]"
+                />
+              )}
               {place.time && (
                 <EL02Chip
                   tone="neutral"
                   icon={<Clock size={12} strokeWidth={2} />}
                   label={<span className="tabular-nums">{formatTime12h(place.time)}</span>}
+                  className="max-[699px]:!px-2.5 max-[699px]:!py-[3px] max-[699px]:!text-[11px]"
                 />
               )}
-              <ExpenseBadge expense={linkedExpense} />
+              <ExpenseBadge
+                expense={linkedExpense}
+                className="max-[699px]:!px-2.5 max-[699px]:!py-[3px] max-[699px]:!text-[11px]"
+              />
             </div>
 
             {to ? (
-              <div className="flex items-center gap-2 flex-wrap text-[16px] font-bold text-[var(--t)] leading-snug">
+              <div className="flex items-center gap-1.5 min-[700px]:gap-2 flex-wrap text-[14.5px] min-[700px]:text-[16px] font-bold text-[var(--t)] leading-snug">
                 <span>{from}</span>
-                <ArrowRight size={16} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
+                <ArrowRight size={15} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
                 <span>{to}</span>
               </div>
             ) : (
-              <div className="text-[16px] font-bold text-[var(--t)] leading-snug">
+              <div className="text-[14.5px] min-[700px]:text-[16px] font-bold text-[var(--t)] leading-snug">
                 {place.name}
               </div>
             )}
 
             {place.notes && (
-              <p className="mt-1.5 text-[13px] text-[var(--t2)] line-clamp-2">{place.notes}</p>
+              <p className="mt-1 min-[700px]:mt-1.5 text-[12px] min-[700px]:text-[13px] text-[var(--t2)] line-clamp-2">
+                {place.notes}
+              </p>
             )}
           </div>
         </div>
@@ -99,6 +112,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
             variant="ghost"
             aria-label="Transit options"
             aria-expanded={menuOpen}
+            className="max-[699px]:!w-9 max-[699px]:!h-9"
             onClick={(e) => {
               e.stopPropagation();
               setMenuOpen((prev) => !prev);

@@ -65,8 +65,13 @@ const RouteFallback: React.FC = () => (
 );
 
 const ThemedAppContent: React.FC = () => {
-  const { resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex, materialYouEnabled } =
-    useThemePreference();
+  const {
+    resolvedMode,
+    darkThemeStyle,
+    accentPaletteId,
+    systemAccentHex,
+    materialYouEnabled,
+  } = useThemePreference();
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   useEffect(() => {
@@ -80,11 +85,11 @@ const ThemedAppContent: React.FC = () => {
       getAppTheme(
         resolvedMode,
         darkThemeStyle,
-        fontStyleId,
         systemAccentHex,
-        materialYouEnabled
+        materialYouEnabled,
+        accentPaletteId
       ),
-    [resolvedMode, darkThemeStyle, fontStyleId, systemAccentHex, materialYouEnabled]
+    [resolvedMode, darkThemeStyle, systemAccentHex, materialYouEnabled, accentPaletteId]
   );
 
   return (

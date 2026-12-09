@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -40,6 +40,19 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
   categoryData,
   dailyData,
 }) => {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 699px)').matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 699px)');
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+
   if (categoryData.length === 0) {
     return null;
   }
@@ -53,109 +66,128 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
     color: 'var(--t)',
     boxShadow: 'var(--hi-dlg), var(--shadow-dlg)',
     fontFamily: 'var(--font)',
-    fontSize: '13px',
+    fontSize: '12px',
     fontWeight: 600,
-    padding: '8px 12px',
+    padding: '7px 10px',
   };
 
+  const totalParts = splitFormattedCurrency(totalSpent, currency);
+
   return (
-    <div className="grid grid-cols-1 min-[700px]:grid-cols-2 gap-4 min-w-0 w-full">
+    <div className="grid grid-cols-1 min-[700px]:grid-cols-2 gap-3 min-[700px]:gap-4 min-w-0 w-full">
       {/* Category Donut Card (EL-05) */}
-      <EL05Card className="min-w-0 flex flex-col justify-between">
-        <div>
-          <span className="label block mb-1">Breakdown</span>
-          <h3 className="section text-[var(--t)]">Spending by Category</h3>
+      <EL05Card className="min-w-0 flex flex-col justify-between max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
+        <div className="min-w-0">
+          <span className="label max-[699px]:!text-[10px] block mb-0.5 min-[700px]:mb-1">
+            Breakdown
+          </span>
+          <h3 className="text-[15px] min-[700px]:text-[18px] font-bold tracking-[-0.015em] text-[var(--t)] leading-tight">
+            Spending by Category
+          </h3>
 
-          <div className="relative w-full h-[224px] min-w-0 mt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={categoryData}
-                  dataKey="value"
-                  nameKey="label"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={64}
-                  outerRadius={90}
-                  paddingAngle={3}
-                  stroke="none"
-                >
-                  {categoryData.map((entry) => (
-                    <Cell key={entry.category} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(val: number) => formatCurrency(val, currency)}
-                  contentStyle={tooltipStyle}
-                  itemStyle={{ color: 'var(--t)' }}
-                  labelStyle={{ color: 'var(--t2)' }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-
-            {(() => {
-              const totalParts = splitFormattedCurrency(totalSpent, currency);
-              return (
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-5 text-center">
-                  <span className="label">Total</span>
-                  <span className="text-[10.5px] font-bold text-[var(--t2)] tracking-[0.03em] mt-0.5 leading-none">
-                    {totalParts.currencyLabel}
-                  </span>
-                  <span
-                    style={{
-                      fontSize:
-                        totalParts.numberText.length >= 10
-                          ? '14px'
-                          : totalParts.numberText.length >= 8
-                            ? '16px'
-                            : '18px',
-                    }}
-                    className="font-extrabold tabular-nums text-[var(--t)] max-w-[116px] truncate mt-0.5 leading-tight"
+          {/* Mobile (<700px): compact horizontal Donut + Legend; >=700px: spacious stacked Donut */}
+          <div className="mt-2.5 min-[700px]:mt-2 flex flex-row min-[700px]:flex-col items-center min-[700px]:items-stretch gap-3 min-[700px]:gap-0">
+            <div className="relative w-[124px] h-[124px] min-[700px]:w-full min-[700px]:h-[224px] shrink-0 min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryData}
+                    dataKey="value"
+                    nameKey="label"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={isMobile ? 39 : 64}
+                    outerRadius={isMobile ? 55 : 90}
+                    paddingAngle={3}
+                    stroke="none"
                   >
-                    {totalParts.numberText}
-                  </span>
-                </div>
-              );
-            })()}
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-2.5 mt-3">
-          {categoryData.map((item) => {
-            const pct = totalSpent > 0 ? Math.round((item.value / totalSpent) * 100) : 0;
-            return (
-              <div key={item.category} className="flex items-center justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <span
-                    aria-hidden="true"
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: item.color }}
+                    {categoryData.map((entry) => (
+                      <Cell key={entry.category} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(val: number) => formatCurrency(val, currency)}
+                    contentStyle={tooltipStyle}
+                    itemStyle={{ color: 'var(--t)' }}
+                    labelStyle={{ color: 'var(--t2)' }}
                   />
-                  <span className="text-[13px] font-semibold text-[var(--t)] truncate">
-                    {item.label}
-                  </span>
-                </div>
-                <span className="text-[13px] font-bold text-[var(--t)] tabular-nums shrink-0 whitespace-nowrap">
-                  {formatCurrency(item.value, currency)}{' '}
-                  <span className="text-[12px] font-medium text-[var(--t2)]">({pct}%)</span>
+                </PieChart>
+              </ResponsiveContainer>
+
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-3 min-[700px]:px-5 text-center">
+                <span className="label max-[699px]:!text-[8.5px]">Total</span>
+                <span className="text-[9px] min-[700px]:text-[10.5px] font-bold text-[var(--t2)] tracking-[0.03em] mt-0.5 leading-none">
+                  {totalParts.currencyLabel}
+                </span>
+                <span
+                  style={{
+                    fontSize: isMobile
+                      ? totalParts.numberText.length >= 9
+                        ? '11.5px'
+                        : '13px'
+                      : totalParts.numberText.length >= 10
+                        ? '14px'
+                        : totalParts.numberText.length >= 8
+                          ? '16px'
+                          : '18px',
+                  }}
+                  className="font-extrabold tabular-nums text-[var(--t)] max-w-[74px] min-[700px]:max-w-[116px] truncate mt-0.5 leading-tight"
+                >
+                  {totalParts.numberText}
                 </span>
               </div>
-            );
-          })}
+            </div>
+
+            <div className="flex-1 min-w-0 flex flex-col gap-1.5 min-[700px]:gap-2.5 min-[700px]:mt-3 w-full">
+              {categoryData.map((item) => {
+                const pct = totalSpent > 0 ? Math.round((item.value / totalSpent) * 100) : 0;
+                return (
+                  <div key={item.category} className="min-w-0">
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 min-[700px]:gap-2.5 min-w-0 flex-1">
+                        <span
+                          aria-hidden="true"
+                          className="w-2 h-2 min-[700px]:w-2.5 min-[700px]:h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="text-[11.5px] min-[700px]:text-[13px] font-semibold text-[var(--t)] truncate">
+                          {item.label}
+                        </span>
+                      </div>
+                      <span className="text-[11.5px] min-[700px]:text-[13px] font-bold text-[var(--t)] tabular-nums shrink-0 whitespace-nowrap">
+                        <span className="hidden min-[700px]:inline">
+                          {formatCurrency(item.value, currency)}{' '}
+                          <span className="text-[12px] font-medium text-[var(--t2)]">({pct}%)</span>
+                        </span>
+                        <span className="min-[700px]:hidden">{pct}%</span>
+                      </span>
+                    </div>
+                    <div className="min-[700px]:hidden pl-3.5 text-[10.5px] font-medium text-[var(--t2)] tabular-nums leading-tight truncate">
+                      {formatCurrency(item.value, currency)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </EL05Card>
 
       {/* Daily Spending Bars Card (EL-05) */}
       {dailyData.length > 0 && (
-        <EL05Card className="min-w-0 flex flex-col justify-between">
+        <EL05Card className="min-w-0 flex flex-col justify-between max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
           <div>
-            <span className="label block mb-1">Timeline</span>
-            <h3 className="section text-[var(--t)]">Daily Spending</h3>
+            <span className="label max-[699px]:!text-[10px] block mb-0.5 min-[700px]:mb-1">
+              Timeline
+            </span>
+            <h3 className="text-[15px] min-[700px]:text-[18px] font-bold tracking-[-0.015em] text-[var(--t)] leading-tight">
+              Daily Spending
+            </h3>
           </div>
 
-          <div className="w-full h-[240px] min-[700px]:h-[270px] mt-4 min-w-0">
+          <div className="w-full h-[156px] min-[700px]:h-[270px] mt-2.5 min-[700px]:mt-4 min-w-0">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dailyData} margin={{ top: 8, right: 8, left: -6, bottom: 0 }}>
+              <BarChart data={dailyData} margin={{ top: 6, right: 6, left: -8, bottom: 0 }}>
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
@@ -164,13 +196,13 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: 'var(--t2)', fontSize: 11, fontWeight: 600 }}
+                  tick={{ fill: 'var(--t2)', fontSize: isMobile ? 10 : 11, fontWeight: 600 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
-                  width={46}
-                  tick={{ fill: 'var(--t2)', fontSize: 11, fontWeight: 600 }}
+                  width={isMobile ? 38 : 46}
+                  tick={{ fill: 'var(--t2)', fontSize: isMobile ? 10 : 11, fontWeight: 600 }}
                   axisLine={false}
                   tickLine={false}
                 />
@@ -184,8 +216,8 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                 <Bar
                   dataKey="amount"
                   fill="var(--a)"
-                  radius={[10, 10, 0, 0]}
-                  maxBarSize={36}
+                  radius={[8, 8, 0, 0]}
+                  maxBarSize={isMobile ? 28 : 36}
                 />
               </BarChart>
             </ResponsiveContainer>

@@ -16,7 +16,7 @@ import {
 import { useTrips } from '../../db';
 import { useReminderPreferences } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
-import { DARK_THEME_STYLES, FONT_STYLES } from '../../theme/tokens';
+import { ACCENT_PALETTES, DARK_THEME_STYLES } from '../../theme/tokens';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import {
   EL01Button,
@@ -40,7 +40,8 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
   highlightActiveOnDesktop = true,
 }) => {
   const navigate = useNavigate();
-  const { themeMode, darkThemeStyle, fontStyleId } = useThemePreference();
+  const { themeMode, darkThemeStyle, accentPaletteId, materialYouEnabled } =
+    useThemePreference();
   const { trips } = useTrips();
   const { prefs: reminderPrefs } = useReminderPreferences();
   const {
@@ -58,10 +59,11 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
 
   const activeDarkStyle =
     DARK_THEME_STYLES.find((s) => s.id === darkThemeStyle) ?? DARK_THEME_STYLES[0];
-  const activeFont =
-    FONT_STYLES.find((f) => f.id === fontStyleId) ?? FONT_STYLES[0];
+  const activePalette =
+    ACCENT_PALETTES.find((p) => p.id === accentPaletteId) ?? ACCENT_PALETTES[0];
   const modeLabel =
     themeMode === 'system' ? 'Auto' : themeMode === 'light' ? 'Light' : 'Dark';
+  const themeLabel = materialYouEnabled ? 'Auto Material You' : activePalette.name;
 
   const enabledReminderCount = [
     reminderPrefs.checkin,
@@ -105,7 +107,7 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
     {
       id: 'appearance',
       title: 'Appearance',
-      subtitle: `${modeLabel} · ${activeDarkStyle.name} · ${activeFont.name}`,
+      subtitle: `${modeLabel} · ${activeDarkStyle.name} · ${themeLabel}`,
       icon: <Palette size={18} strokeWidth={2} />,
       path: '/settings/appearance',
     },

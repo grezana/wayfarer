@@ -14,75 +14,93 @@ export const DARK_THEME_STYLES: DarkThemeStyleOption[] = [
   {
     id: 'dusk',
     name: 'Dusk',
-    subtitle: 'Deep charcoal slate',
+    subtitle: 'Deep slate',
     bgHex: '#0E0F12',
     surfaceHex: '#181A20',
   },
   {
     id: 'amoled',
-    name: 'AMOLED Black',
+    name: 'AMOLED',
     subtitle: 'Pure #000000',
     bgHex: '#000000',
     surfaceHex: '#0C0C10',
   },
 ];
 
-export type FontStyleId =
-  | 'jakarta'
-  | 'outfit'
-  | 'editorial'
-  | 'minimal'
-  | 'mono';
+export type AccentPaletteId =
+  | 'ocean'
+  | 'teal'
+  | 'violet'
+  | 'rose'
+  | 'forest'
+  | 'amber';
 
-export interface FontStylePreset {
-  id: FontStyleId;
+export interface AccentPalettePreset {
+  id: AccentPaletteId;
   name: string;
-  subtitle: string;
-  headingFamily: string;
-  bodyFamily: string;
+  seedHex: string;
+  lightSwatch: string;
+  darkSwatch: string;
+  containerHex: string;
+  secondaryHex: string;
 }
 
-export const FONT_STYLES: FontStylePreset[] = [
+export const ACCENT_PALETTES: AccentPalettePreset[] = [
   {
-    id: 'jakarta',
-    name: 'Modern',
-    subtitle: 'Plus Jakarta Sans',
-    headingFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
-    bodyFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+    id: 'ocean',
+    name: 'Blue',
+    seedHex: '#1F5FD6',
+    lightSwatch: '#1F5FD6',
+    darkSwatch: '#6FA3FF',
+    containerHex: '#DCE7FC',
+    secondaryHex: '#4F77B8',
   },
   {
-    id: 'outfit',
-    name: 'Geometric',
-    subtitle: 'Outfit + Manrope',
-    headingFamily: '"Outfit", -apple-system, BlinkMacSystemFont, sans-serif',
-    bodyFamily: '"Manrope", -apple-system, BlinkMacSystemFont, sans-serif',
+    id: 'teal',
+    name: 'Teal',
+    seedHex: '#00796B',
+    lightSwatch: '#0E8A7A',
+    darkSwatch: '#5CD6C6',
+    containerHex: '#CBEFE9',
+    secondaryHex: '#3B8A9C',
   },
   {
-    id: 'editorial',
-    name: 'Editorial',
-    subtitle: 'Fraunces + Jakarta',
-    headingFamily: '"Fraunces", Georgia, serif',
-    bodyFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+    id: 'violet',
+    name: 'Violet',
+    seedHex: '#6A1B9A',
+    lightSwatch: '#7146C2',
+    darkSwatch: '#C5A6FF',
+    containerHex: '#EAE0FF',
+    secondaryHex: '#9C58B8',
   },
   {
-    id: 'minimal',
-    name: 'Swiss Clean',
-    subtitle: 'DM Sans',
-    headingFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif',
-    bodyFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+    id: 'rose',
+    name: 'Coral',
+    seedHex: '#C62828',
+    lightSwatch: '#C43E4B',
+    darkSwatch: '#FF9AA4',
+    containerHex: '#FFE0E3',
+    secondaryHex: '#C26A56',
   },
   {
-    id: 'mono',
-    name: 'Travel Log',
-    subtitle: 'JetBrains Mono + DM',
-    headingFamily: '"JetBrains Mono", monospace',
-    bodyFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, sans-serif',
+    id: 'forest',
+    name: 'Forest',
+    seedHex: '#2E7D32',
+    lightSwatch: '#2E7D46',
+    darkSwatch: '#7BD894',
+    containerHex: '#D7F2DF',
+    secondaryHex: '#5D8F52',
+  },
+  {
+    id: 'amber',
+    name: 'Amber',
+    seedHex: '#EF6C00',
+    lightSwatch: '#C45F08',
+    darkSwatch: '#FFB76B',
+    containerHex: '#FFE8D1',
+    secondaryHex: '#B87A3D',
   },
 ];
-
-export function getFontStylePreset(id?: FontStyleId): FontStylePreset {
-  return FONT_STYLES.find((f) => f.id === id) ?? FONT_STYLES[0];
-}
 
 export const DESIGN_RADII = {
   card: 32,
@@ -274,27 +292,11 @@ export interface DerivedAccentTokens {
   secondaryContrastText: string;
 }
 
-export function resolveAccentTokens(
-  mode: 'light' | 'dark',
-  materialYouEnabled: boolean,
-  systemAccentHex: string
+function generateTonalTokensFromSeed(
+  seedHex: string,
+  mode: 'light' | 'dark'
 ): DerivedAccentTokens {
-  if (!materialYouEnabled) {
-    const base = mode === 'light' ? TRIPMATE_BLUE.light : TRIPMATE_BLUE.dark;
-    return {
-      primaryMain: base.accent,
-      primaryContainer: base.container,
-      primaryAccentHover: base.accentHover,
-      primaryContrastText: base.onAccent,
-      primaryTint: base.tint,
-      primaryTintBorder: base.tintBorder,
-      secondaryMain: base.accent,
-      secondaryContainer: base.container,
-      secondaryContrastText: base.onAccent,
-    };
-  }
-
-  const { r, g, b } = hexToRgb(systemAccentHex);
+  const { r, g, b } = hexToRgb(seedHex);
   const { h, s } = rgbToHsl(r, g, b);
   const vibrantS = Math.max(58, Math.min(88, s));
 
@@ -327,6 +329,36 @@ export function resolveAccentTokens(
   };
 }
 
+export function resolveAccentTokens(
+  mode: 'light' | 'dark',
+  materialYouEnabled: boolean,
+  systemAccentHex: string,
+  accentPaletteId: AccentPaletteId = 'ocean'
+): DerivedAccentTokens {
+  if (materialYouEnabled) {
+    return generateTonalTokensFromSeed(systemAccentHex, mode);
+  }
+
+  if (accentPaletteId === 'ocean') {
+    const base = mode === 'light' ? TRIPMATE_BLUE.light : TRIPMATE_BLUE.dark;
+    return {
+      primaryMain: base.accent,
+      primaryContainer: base.container,
+      primaryAccentHover: base.accentHover,
+      primaryContrastText: base.onAccent,
+      primaryTint: base.tint,
+      primaryTintBorder: base.tintBorder,
+      secondaryMain: base.accent,
+      secondaryContainer: base.container,
+      secondaryContrastText: base.onAccent,
+    };
+  }
+
+  const preset =
+    ACCENT_PALETTES.find((p) => p.id === accentPaletteId) ?? ACCENT_PALETTES[0];
+  return generateTonalTokensFromSeed(preset.seedHex, mode);
+}
+
 export function getBackgroundColorForMode(
   mode: 'light' | 'dark',
   darkStyle: DarkThemeStyle = 'dusk'
@@ -341,13 +373,20 @@ export function applyThemeCssVariables(options: {
   themeMode?: ThemeModePreference;
   mode: 'light' | 'dark';
   darkStyle: DarkThemeStyle;
-  fontStyleId: FontStyleId;
   materialYouEnabled: boolean;
   systemAccentHex: string;
+  accentPaletteId?: AccentPaletteId;
 }): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const { themeMode = 'system', mode, darkStyle, materialYouEnabled, systemAccentHex } = options;
+  const {
+    themeMode = 'system',
+    mode,
+    darkStyle,
+    materialYouEnabled,
+    systemAccentHex,
+    accentPaletteId = 'ocean',
+  } = options;
   const isLight = mode === 'light';
   const isAmoled = !isLight && darkStyle === 'amoled';
 
@@ -364,8 +403,13 @@ export function applyThemeCssVariables(options: {
     root.setAttribute('data-theme', 'dark');
   }
 
-  if (materialYouEnabled) {
-    const accent = resolveAccentTokens(mode, true, systemAccentHex);
+  if (materialYouEnabled || accentPaletteId !== 'ocean') {
+    const accent = resolveAccentTokens(
+      mode,
+      materialYouEnabled,
+      systemAccentHex,
+      accentPaletteId
+    );
     root.style.setProperty('--a', accent.primaryMain);
     root.style.setProperty('--on-a', accent.primaryContrastText);
     root.style.setProperty('--tint', accent.primaryTint);

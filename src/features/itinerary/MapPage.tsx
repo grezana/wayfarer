@@ -123,10 +123,17 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
   selectedPlace,
   onSelectPlace,
 }) => {
-  const { resolvedMode, materialYouEnabled, systemAccentHex } = useThemePreference();
+  const { resolvedMode, materialYouEnabled, systemAccentHex, accentPaletteId } =
+    useThemePreference();
   const accentTokens = useMemo(
-    () => resolveAccentTokens(resolvedMode, materialYouEnabled, systemAccentHex),
-    [resolvedMode, materialYouEnabled, systemAccentHex]
+    () =>
+      resolveAccentTokens(
+        resolvedMode,
+        materialYouEnabled,
+        systemAccentHex,
+        accentPaletteId
+      ),
+    [resolvedMode, materialYouEnabled, systemAccentHex, accentPaletteId]
   );
 
   const status = useApiLoadingStatus();

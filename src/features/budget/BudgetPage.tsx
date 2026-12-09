@@ -56,6 +56,7 @@ import {
   type CategoryChartDatum,
   type DailyChartDatum,
 } from './BudgetCharts';
+import { SwipeableExpenseCard } from './SwipeableExpenseCard';
 
 function getCategoryColor(category: ExpenseCategory, fallbackColor: string): string {
   switch (category) {
@@ -115,6 +116,7 @@ export const BudgetPage: React.FC = () => {
 
   const [selectedCategory, setSelectedCategory] = useState<'all' | ExpenseCategory>('all');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
+  const [swipedExpenseId, setSwipedExpenseId] = useState<number | null>(null);
   const [showAllTabletRows, setShowAllTabletRows] = useState(false);
   const [isTabletRange, setIsTabletRange] = useState(() =>
     typeof window !== 'undefined'
@@ -136,6 +138,7 @@ export const BudgetPage: React.FC = () => {
   useEffect(() => {
     setSelectedCategory('all');
     setFilterMenuOpen(false);
+    setSwipedExpenseId(null);
     setShowAllTabletRows(false);
   }, [activeTripId]);
 
@@ -350,10 +353,10 @@ export const BudgetPage: React.FC = () => {
   }
 
   return (
-    <div className="flex flex-col gap-4 flex-1 min-w-0 w-full">
+    <div className="flex flex-col gap-3 min-[700px]:gap-4 flex-1 min-w-0 w-full">
       {/* Top Bar: Trip Selector + FX Rates Button */}
-      <div className="flex flex-col gap-2.5 min-w-0">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex flex-col gap-2 min-[700px]:gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-[700px]:gap-2.5 min-w-0">
           <GlassSelect
             variant="pill"
             id="budget-active-trip-select"
@@ -364,14 +367,15 @@ export const BudgetPage: React.FC = () => {
               value: String(trip.id ?? ''),
               label: `${trip.name} (${trip.currency})`,
             }))}
-            className="flex-1 min-w-0"
+            className="flex-1 min-w-0 max-[699px]:!min-h-[40px] max-[699px]:!px-3.5 max-[699px]:!py-1"
             menuMaxWidth={248}
           />
 
           <EL01Button
             variant="glass"
             onClick={() => setRatesDialogOpen(true)}
-            startIcon={<RefreshCw size={16} strokeWidth={2} />}
+            startIcon={<RefreshCw size={15} strokeWidth={2} />}
+            className="max-[699px]:!h-[40px] max-[699px]:!px-3 max-[699px]:!text-[12.5px]"
           >
             FX Rates
           </EL01Button>
@@ -385,6 +389,7 @@ export const BudgetPage: React.FC = () => {
                 key={code}
                 tone="neutral"
                 onClick={() => setRatesDialogOpen(true)}
+                className="max-[699px]:!min-h-[28px] max-[699px]:!px-2.5 max-[699px]:!py-1 max-[699px]:!text-[11px]"
                 label={
                   <span className="tabular-nums">
                     1 {activeTrip.currency} = {rate} {code}
@@ -401,20 +406,20 @@ export const BudgetPage: React.FC = () => {
         <div
           role="alert"
           style={{
-            borderRadius: 'var(--r-tile)',
             borderColor: 'var(--danger)',
           }}
-          className="glass px-4 py-3 flex items-center gap-3 text-[14px] text-[var(--t)]"
+          className="glass rounded-[18px] min-[700px]:rounded-[var(--r-tile)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center gap-2.5 min-[700px]:gap-3 text-[12.5px] min-[700px]:text-[14px] text-[var(--t)]"
         >
           <EL14IconTile
+            className="max-[699px]:!w-8 max-[699px]:!h-8 max-[699px]:!rounded-[10px]"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--danger) 18%, transparent)',
               color: 'var(--danger)',
             }}
           >
-            <AlertCircle size={20} strokeWidth={2} />
+            <AlertCircle className="w-4 h-4 min-[700px]:w-5 min-[700px]:h-5" strokeWidth={2} />
           </EL14IconTile>
-          <div className="min-w-0 flex-1 break-words">
+          <div className="min-w-0 flex-1 break-words leading-snug">
             <strong>Over budget!</strong> You have exceeded your{' '}
             {formatCurrency(budget, activeTrip.currency)} budget by{' '}
             {formatCurrency(Math.abs(remaining), activeTrip.currency)} (
@@ -427,20 +432,20 @@ export const BudgetPage: React.FC = () => {
         <div
           role="status"
           style={{
-            borderRadius: 'var(--r-tile)',
             borderColor: 'var(--warn)',
           }}
-          className="glass px-4 py-3 flex items-center gap-3 text-[14px] text-[var(--t)]"
+          className="glass rounded-[18px] min-[700px]:rounded-[var(--r-tile)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center gap-2.5 min-[700px]:gap-3 text-[12.5px] min-[700px]:text-[14px] text-[var(--t)]"
         >
           <EL14IconTile
+            className="max-[699px]:!w-8 max-[699px]:!h-8 max-[699px]:!rounded-[10px]"
             style={{
               backgroundColor: 'color-mix(in srgb, var(--warn) 18%, transparent)',
               color: 'var(--warn)',
             }}
           >
-            <AlertTriangle size={20} strokeWidth={2} />
+            <AlertTriangle className="w-4 h-4 min-[700px]:w-5 min-[700px]:h-5" strokeWidth={2} />
           </EL14IconTile>
-          <div className="min-w-0 flex-1 break-words">
+          <div className="min-w-0 flex-1 break-words leading-snug">
             <strong>Heads up — {Math.round(rawPct)}% of budget used.</strong> Only{' '}
             {formatCurrency(remaining, activeTrip.currency)} remaining.
           </div>
@@ -450,68 +455,73 @@ export const BudgetPage: React.FC = () => {
       {unconfiguredCurrencies.length > 0 && (
         <div
           role="status"
-          style={{ borderRadius: 'var(--r-tile)' }}
-          className="glass px-4 py-3 flex items-center justify-between gap-3 flex-wrap text-[14px] text-[var(--t)]"
+          className="glass rounded-[18px] min-[700px]:rounded-[var(--r-tile)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center justify-between gap-2.5 min-[700px]:gap-3 flex-wrap text-[12.5px] min-[700px]:text-[14px] text-[var(--t)]"
         >
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <EL14IconTile>
-              <Info size={20} strokeWidth={2} />
+          <div className="flex items-center gap-2.5 min-[700px]:gap-3 min-w-0 flex-1">
+            <EL14IconTile className="max-[699px]:!w-8 max-[699px]:!h-8 max-[699px]:!rounded-[10px]">
+              <Info className="w-4 h-4 min-[700px]:w-5 min-[700px]:h-5" strokeWidth={2} />
             </EL14IconTile>
-            <span className="min-w-0 break-words">
+            <span className="min-w-0 break-words leading-snug">
               Missing exchange rate for {unconfiguredCurrencies.join(', ')} (currently counted 1:1).
             </span>
           </div>
-          <EL01Button variant="tinted" size="sm" onClick={() => setRatesDialogOpen(true)}>
+          <EL01Button
+            variant="tinted"
+            size="sm"
+            onClick={() => setRatesDialogOpen(true)}
+            className="max-[699px]:!h-8 max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
+          >
             Set Rate
           </EL01Button>
         </div>
       )}
 
       {/* Row 1: Total Card (+ Desktop FX Card; Tablet hides FX Card) */}
-      <div className="grid grid-cols-1 min-[1101px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-4 items-stretch min-w-0">
+      <div className="grid grid-cols-1 min-[1101px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 min-[700px]:gap-4 items-stretch min-w-0">
         {/* Total Spent Card (EL-05) */}
-        <EL05Card className="min-w-0 flex flex-col justify-between gap-4">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
-            <div className="min-w-0 max-w-full">
-              <span className="label block mb-1.5">Total Spent</span>
-              <div className="flex items-baseline gap-2.5 flex-wrap">
-                {(() => {
-                  const totalParts = splitFormattedCurrency(totalSpent, activeTrip.currency);
-                  const heroSize =
-                    totalParts.numberText.length >= 10
-                      ? 'clamp(26px, 6.8vw, 38px)'
-                      : 'clamp(30px, 8.2vw, 44px)';
-                  return (
-                    <span className="num-xl tabular-nums text-[var(--t)] inline-flex items-baseline gap-1.5 max-w-full min-w-0 leading-none">
-                      <span className="text-[14px] min-[700px]:text-[18px] font-bold text-[var(--t2)] tracking-[0.02em] shrink-0">
-                        {totalParts.currencyLabel}
-                      </span>
-                      <span style={{ fontSize: heroSize }} className="truncate">
-                        {totalParts.numberText}
-                      </span>
+        <EL05Card className="min-w-0 flex flex-col justify-between gap-2.5 min-[700px]:gap-4 max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
+          <div className="min-w-0">
+            <div className="flex items-center justify-between gap-2 mb-1 min-[700px]:mb-1.5">
+              <span className="label max-[699px]:!text-[10px]">Total Spent</span>
+              {budget > 0 && (
+                <EL02Chip
+                  tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
+                  className="max-[699px]:!px-2.5 max-[699px]:!py-[2.5px] max-[699px]:!text-[10.5px]"
+                  label={
+                    <span className="tabular-nums">
+                      {remaining >= 0
+                        ? `${formatCurrency(remaining, activeTrip.currency)} left`
+                        : `${formatCurrency(Math.abs(remaining), activeTrip.currency)} over`}
                     </span>
-                  );
-                })()}
-                {budget > 0 && (
-                  <span className="text-[13px] min-[700px]:text-[14px] font-semibold text-[var(--t2)] tabular-nums">
-                    of budget {formatCurrency(budget, activeTrip.currency)}
-                  </span>
-                )}
-              </div>
+                  }
+                />
+              )}
             </div>
 
-            {budget > 0 && (
-              <EL02Chip
-                tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
-                label={
-                  <span className="tabular-nums">
-                    {remaining >= 0
-                      ? `${formatCurrency(remaining, activeTrip.currency)} left`
-                      : `${formatCurrency(Math.abs(remaining), activeTrip.currency)} over`}
+            <div className="flex items-baseline gap-2 min-[700px]:gap-2.5 flex-wrap">
+              {(() => {
+                const totalParts = splitFormattedCurrency(totalSpent, activeTrip.currency);
+                const heroSize =
+                  totalParts.numberText.length >= 10
+                    ? 'clamp(22px, 6.2vw, 38px)'
+                    : 'clamp(26px, 7.6vw, 44px)';
+                return (
+                  <span className="num-xl tabular-nums text-[var(--t)] inline-flex items-baseline gap-1 min-[700px]:gap-1.5 max-w-full min-w-0 leading-none">
+                    <span className="text-[12.5px] min-[700px]:text-[18px] font-bold text-[var(--t2)] tracking-[0.02em] shrink-0">
+                      {totalParts.currencyLabel}
+                    </span>
+                    <span style={{ fontSize: heroSize }} className="truncate">
+                      {totalParts.numberText}
+                    </span>
                   </span>
-                }
-              />
-            )}
+                );
+              })()}
+              {budget > 0 && (
+                <span className="text-[11.5px] min-[700px]:text-[14px] font-semibold text-[var(--t2)] tabular-nums">
+                  of budget {formatCurrency(budget, activeTrip.currency)}
+                </span>
+              )}
+            </div>
           </div>
 
           <div>
@@ -520,7 +530,7 @@ export const BudgetPage: React.FC = () => {
               max={100}
               tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
             />
-            <div className="flex items-center justify-between mt-2.5 text-[12px] font-semibold text-[var(--t2)] tabular-nums">
+            <div className="flex items-center justify-between mt-1.5 min-[700px]:mt-2.5 text-[11px] min-[700px]:text-[12px] font-semibold text-[var(--t2)] tabular-nums">
               <span>{budget > 0 ? `${Math.round(rawPct)}% used` : 'No budget cap set'}</span>
               <span>
                 {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
@@ -596,16 +606,26 @@ export const BudgetPage: React.FC = () => {
       />
 
       {/* Row 3: Expenses List (Phone) / Table (Tablet 3 rows & Desktop) */}
-      <section className="flex flex-col gap-3 min-w-0">
-        <div className="flex items-center justify-between gap-2 px-1">
-          <span className="label">Recent Expenses ({filteredExpenses.length})</span>
+      <section className="flex flex-col gap-2 min-[700px]:gap-3 min-w-0">
+        <div className="flex items-center justify-between gap-2 px-0.5 min-[700px]:px-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="label max-[699px]:!text-[10px]">
+              Recent Expenses ({filteredExpenses.length})
+            </span>
+            {filteredExpenses.length > 0 && (
+              <span className="min-[700px]:hidden text-[10.5px] font-medium text-[var(--t2)] truncate">
+                · Tap to edit · Swipe to delete
+              </span>
+            )}
+          </div>
 
           <div ref={filterMenuRef} className="relative">
             <EL01Button
               variant={selectedCategory === 'all' ? 'glass' : 'tinted'}
               size="sm"
-              startIcon={<Filter size={15} strokeWidth={2} />}
+              startIcon={<Filter size={14} strokeWidth={2} />}
               onClick={() => setFilterMenuOpen((prev) => !prev)}
+              className="max-[699px]:!h-8 max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
             >
               {selectedCategory === 'all'
                 ? 'Filter'
@@ -627,6 +647,7 @@ export const BudgetPage: React.FC = () => {
                 onClick={() => {
                   setSelectedCategory('all');
                   setFilterMenuOpen(false);
+                  setSwipedExpenseId(null);
                 }}
                 className={[
                   'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold transition-colors cursor-pointer',
@@ -656,6 +677,7 @@ export const BudgetPage: React.FC = () => {
                     onClick={() => {
                       setSelectedCategory(cat.value);
                       setFilterMenuOpen(false);
+                      setSwipedExpenseId(null);
                     }}
                     className={[
                       'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold transition-colors cursor-pointer',
@@ -694,15 +716,18 @@ export const BudgetPage: React.FC = () => {
         ) : expenses.length === 0 ? (
           <EL05Card
             style={{ borderColor: 'var(--glass-b)' }}
-            className="border-dashed border-2 text-center flex flex-col items-center gap-3"
+            className="border-dashed border-2 text-center flex flex-col items-center gap-2.5 min-[700px]:gap-3 max-[699px]:!p-4 max-[699px]:!rounded-[var(--r-tile)]"
           >
-            <h3 className="section text-[var(--t)]">No expenses recorded yet</h3>
-            <p className="text-[13px] text-[var(--t2)] max-w-[300px]">
+            <h3 className="text-[15px] min-[700px]:text-[18px] font-bold text-[var(--t)]">
+              No expenses recorded yet
+            </h3>
+            <p className="text-[12px] min-[700px]:text-[13px] text-[var(--t2)] max-w-[300px]">
               Tap the + button to log meals, flights, transit, or shopping in any currency.
             </p>
             <EL01Button
               variant="tinted"
-              startIcon={<Plus size={16} strokeWidth={2} />}
+              size="sm"
+              startIcon={<Plus size={15} strokeWidth={2} />}
               onClick={() => {
                 setEditingExpense(null);
                 setExpenseSheetOpen(true);
@@ -714,12 +739,12 @@ export const BudgetPage: React.FC = () => {
         ) : filteredExpenses.length === 0 ? (
           <EL05Card
             style={{ borderColor: 'var(--glass-b)' }}
-            className="border-dashed border-2 text-center flex flex-col items-center gap-2.5"
+            className="border-dashed border-2 text-center flex flex-col items-center gap-2 max-[699px]:!p-4 max-[699px]:!rounded-[var(--r-tile)]"
           >
-            <h3 className="section text-[var(--t)]">
+            <h3 className="text-[15px] min-[700px]:text-[18px] font-bold text-[var(--t)]">
               No {getExpenseCategoryMeta(selectedCategory as ExpenseCategory).label} expenses
             </h3>
-            <p className="text-[13px] text-[var(--t2)]">
+            <p className="text-[12px] min-[700px]:text-[13px] text-[var(--t2)]">
               Try selecting another category or view all trip expenses.
             </p>
             <EL01Button
@@ -733,9 +758,9 @@ export const BudgetPage: React.FC = () => {
           </EL05Card>
         ) : (
           <>
-            {/* Phone (< 700px): Expense Card List */}
-            <div className="flex flex-col gap-2.5 min-[700px]:hidden">
-              {filteredExpenses.map((expense) => {
+            {/* Phone (< 700px): Compact Swipe-to-Delete & Tap-to-Edit Expense Cards */}
+            <div className="flex flex-col gap-2 min-[700px]:hidden">
+              {filteredExpenses.map((expense, idx) => {
                 const meta = getExpenseCategoryMeta(expense.category);
                 const catColor = getCategoryColor(expense.category, meta.color);
                 const isForeign = expense.currency !== activeTrip.currency;
@@ -744,58 +769,33 @@ export const BudgetPage: React.FC = () => {
                   expense.currency,
                   activeTrip
                 );
+                const expenseKey = expense.id ?? idx;
 
                 return (
-                  <EL05Card
-                    key={expense.id}
-                    interactive
-                    onClick={() => handleOpenEditExpense(expense)}
-                    className="flex items-center gap-3"
-                  >
-                    <EL14IconTile
-                      style={{
-                        backgroundColor: `color-mix(in srgb, ${catColor} 18%, transparent)`,
-                        color: catColor,
-                      }}
-                    >
-                      {getExpenseCategoryLucideIcon(expense.category, 17)}
-                    </EL14IconTile>
-
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[15px] font-bold text-[var(--t)] truncate">
-                        {expense.note || meta.label}
-                      </div>
-                      <div className="flex items-center gap-2 mt-1 min-w-0">
-                        <EL02Chip tone="neutral" label={meta.label} />
-                        <span className="text-[12px] text-[var(--t2)] tabular-nums truncate">
-                          {expense.date}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <div className="text-[15px] font-bold text-[var(--t)] tabular-nums">
-                        {formatCurrency(expense.amount, expense.currency)}
-                      </div>
-                      {isForeign && (
-                        <div className="text-[11px] font-medium text-[var(--t2)] tabular-nums">
-                          ≈ {formatCurrency(converted, activeTrip.currency)}
-                        </div>
-                      )}
-                    </div>
-
-                    <EL08IconButton
-                      variant="ghost"
-                      aria-label={`Delete ${expense.note || meta.label}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleDeleteExpense(expense);
-                      }}
-                      className="text-[var(--t2)] hover:text-[var(--danger)]"
-                    >
-                      <Trash2 size={16} strokeWidth={2} />
-                    </EL08IconButton>
-                  </EL05Card>
+                  <SwipeableExpenseCard
+                    key={expenseKey}
+                    expense={expense}
+                    categoryLabel={meta.label}
+                    categoryColor={catColor}
+                    categoryIcon={getExpenseCategoryLucideIcon(expense.category, 16)}
+                    formattedAmount={formatCurrency(expense.amount, expense.currency)}
+                    formattedConvertedAmount={
+                      isForeign ? formatCurrency(converted, activeTrip.currency) : undefined
+                    }
+                    isSwipeOpen={expense.id !== undefined && swipedExpenseId === expense.id}
+                    onSwipeOpenChange={(open) => {
+                      if (expense.id === undefined) return;
+                      setSwipedExpenseId(open ? expense.id : null);
+                    }}
+                    onEdit={(exp) => {
+                      setSwipedExpenseId(null);
+                      handleOpenEditExpense(exp);
+                    }}
+                    onDelete={(exp) => {
+                      setSwipedExpenseId(null);
+                      void handleDeleteExpense(exp);
+                    }}
+                  />
                 );
               })}
             </div>

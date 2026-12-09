@@ -1,35 +1,33 @@
 import { createTheme, alpha } from '@mui/material/styles';
 import {
+  ACCENT_PALETTES,
   DARK_THEME_STYLES,
   DEFAULT_SYSTEM_ACCENT_HEX,
   DESIGN_RADII,
-  FONT_STYLES,
   PALETTE_TOKENS,
   detectSystemAccentColor,
   getBackgroundColorForMode,
-  getFontStylePreset,
   resolveAccentTokens,
+  type AccentPaletteId,
+  type AccentPalettePreset,
   type DarkThemeStyle,
   type DarkThemeStyleOption,
-  type FontStyleId,
-  type FontStylePreset,
   type ThemeModePreference,
 } from './tokens';
 
 export {
+  ACCENT_PALETTES,
   DARK_THEME_STYLES,
   DEFAULT_SYSTEM_ACCENT_HEX,
   DESIGN_RADII,
-  FONT_STYLES,
   PALETTE_TOKENS,
   detectSystemAccentColor,
   getBackgroundColorForMode,
-  getFontStylePreset,
   resolveAccentTokens,
+  type AccentPaletteId,
+  type AccentPalettePreset,
   type DarkThemeStyle,
   type DarkThemeStyleOption,
-  type FontStyleId,
-  type FontStylePreset,
   type ThemeModePreference,
 };
 
@@ -67,14 +65,19 @@ declare module '@mui/material/styles' {
 export const getAppTheme = (
   mode: 'light' | 'dark',
   darkStyle: DarkThemeStyle = 'dusk',
-  fontStyleId: FontStyleId = 'jakarta',
   systemAccentHex: string = DEFAULT_SYSTEM_ACCENT_HEX,
-  materialYouEnabled: boolean = false
+  materialYouEnabled: boolean = false,
+  accentPaletteId: AccentPaletteId = 'ocean'
 ) => {
   const isLight = mode === 'light';
   const isAmoled = !isLight && darkStyle === 'amoled';
-  const accent = resolveAccentTokens(mode, materialYouEnabled, systemAccentHex);
-  const fontPreset = getFontStylePreset(fontStyleId);
+  const accent = resolveAccentTokens(
+    mode,
+    materialYouEnabled,
+    systemAccentHex,
+    accentPaletteId
+  );
+  const appFontFamily = '"Plus Jakarta Sans", system-ui, sans-serif';
 
   const backgroundDefault = getBackgroundColorForMode(mode, darkStyle);
   const surfaceContainer = isLight
@@ -160,34 +163,34 @@ export const getAppTheme = (
       borderRadius: DESIGN_RADII.input,
     },
     typography: {
-      fontFamily: fontPreset.bodyFamily,
+      fontFamily: appFontFamily,
       h4: {
-        fontFamily: fontPreset.headingFamily,
+        fontFamily: appFontFamily,
         fontWeight: 800,
         letterSpacing: '-0.025em',
       },
       h5: {
-        fontFamily: fontPreset.headingFamily,
+        fontFamily: appFontFamily,
         fontWeight: 800,
         letterSpacing: '-0.02em',
       },
       h6: {
-        fontFamily: fontPreset.headingFamily,
+        fontFamily: appFontFamily,
         fontWeight: 700,
         letterSpacing: '-0.015em',
       },
       subtitle1: {
-        fontFamily: fontPreset.headingFamily,
+        fontFamily: appFontFamily,
         fontWeight: 700,
       },
       caption: {
-        fontFamily: fontPreset.bodyFamily,
+        fontFamily: appFontFamily,
         fontWeight: 700,
         fontSize: '0.6875rem',
         letterSpacing: '0.08em',
       },
       button: {
-        fontFamily: fontPreset.bodyFamily,
+        fontFamily: appFontFamily,
         textTransform: 'none',
         fontWeight: 700,
         letterSpacing: '0.005em',

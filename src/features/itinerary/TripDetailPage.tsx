@@ -533,11 +533,11 @@ export const TripDetailPage: React.FC = () => {
           </EL01Button>
         </EL05Card>
       ) : (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3.5 min-[700px]:gap-5">
           {dayFlights.length > 0 && (
-            <section className="flex flex-col gap-2.5">
+            <section className="flex flex-col gap-2 min-[700px]:gap-2.5">
               <span className="label px-1">FLIGHTS</span>
-              <div className="grid grid-cols-1 gap-3.5">
+              <div className="grid grid-cols-1 gap-2.5 min-[700px]:gap-3.5">
                 {dayFlights.map((place) => (
                   <FlightCard
                     key={place.id}
@@ -562,9 +562,9 @@ export const TripDetailPage: React.FC = () => {
           )}
 
           {dayLodging.length > 0 && (
-            <section className="flex flex-col gap-2.5">
+            <section className="flex flex-col gap-2 min-[700px]:gap-2.5">
               <span className="label px-1">LODGING</span>
-              <div className="grid grid-cols-1 gap-3.5">
+              <div className="grid grid-cols-1 gap-2.5 min-[700px]:gap-3.5">
                 {dayLodging.map((place) => (
                   <LodgingCard
                     key={place.id}
@@ -589,9 +589,9 @@ export const TripDetailPage: React.FC = () => {
           )}
 
           {dayTransit.length > 0 && (
-            <section className="flex flex-col gap-2.5">
+            <section className="flex flex-col gap-2 min-[700px]:gap-2.5">
               <span className="label px-1">TRANSIT</span>
-              <div className="grid grid-cols-1 gap-3.5">
+              <div className="grid grid-cols-1 gap-2.5 min-[700px]:gap-3.5">
                 {dayTransit.map((place) => (
                   <TransitCard
                     key={place.id}
@@ -616,11 +616,11 @@ export const TripDetailPage: React.FC = () => {
           )}
 
           {dayStops.length > 0 && (
-            <section className="flex flex-col gap-2.5">
+            <section className="flex flex-col gap-2 min-[700px]:gap-2.5">
               {(dayFlights.length > 0 || dayLodging.length > 0 || dayTransit.length > 0) && (
                 <span className="label px-1">PLACES &amp; ACTIVITIES</span>
               )}
-              <div className="grid grid-cols-1 gap-3.5">
+              <div className="grid grid-cols-1 gap-2.5 min-[700px]:gap-3.5">
                 {dayStops.map((place, index) => (
                   <ItineraryStopCard
                     key={place.id}
