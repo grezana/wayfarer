@@ -10,6 +10,7 @@ import {
 import { AppLayout } from './components/AppLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './firebase/AuthContext';
+import { CurrencyPreferenceProvider } from './theme/CurrencyPreferenceContext';
 import { GoogleMapsProvider } from './maps/mapsConfig';
 import { OnboardingAndRemindersProvider } from './features/onboarding/OnboardingAndRemindersProvider';
 
@@ -27,6 +28,11 @@ const BudgetPage = lazy(() =>
 );
 const SettingsPage = lazy(() =>
   import('./features/expenses/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const SettingsGeneralPage = lazy(() =>
+  import('./features/expenses/SettingsGeneralPage').then((m) => ({
+    default: m.SettingsGeneralPage,
+  }))
 );
 const SettingsAppearancePage = lazy(() =>
   import('./features/expenses/SettingsAppearancePage').then((m) => ({
@@ -124,28 +130,31 @@ const ThemedAppContent: React.FC = () => {
           </div>
         )}
         <AuthProvider>
-          <GoogleMapsProvider>
-            <BrowserRouter>
-              <OnboardingAndRemindersProvider>
-                <Suspense fallback={<RouteFallback />}>
-                  <Routes>
-                    <Route element={<AppLayout />}>
-                      <Route index element={<Navigate to="/trips" replace />} />
-                      <Route path="/trips" element={<TripsPage />} />
-                      <Route path="/trips/:tripId" element={<TripDetailPage />} />
-                      <Route path="/map" element={<MapPage />} />
-                      <Route path="/budget" element={<BudgetPage />} />
-                      <Route path="/settings" element={<SettingsPage />} />
-                      <Route path="/settings/appearance" element={<SettingsAppearancePage />} />
-                      <Route path="/settings/reminders" element={<SettingsRemindersPage />} />
-                      <Route path="/settings/backup" element={<SettingsBackupPage />} />
-                      <Route path="/settings/about" element={<SettingsAboutPage />} />
-                    </Route>
-                  </Routes>
-                </Suspense>
-              </OnboardingAndRemindersProvider>
-            </BrowserRouter>
-          </GoogleMapsProvider>
+          <CurrencyPreferenceProvider>
+            <GoogleMapsProvider>
+              <BrowserRouter>
+                <OnboardingAndRemindersProvider>
+                  <Suspense fallback={<RouteFallback />}>
+                    <Routes>
+                      <Route element={<AppLayout />}>
+                        <Route index element={<Navigate to="/trips" replace />} />
+                        <Route path="/trips" element={<TripsPage />} />
+                        <Route path="/trips/:tripId" element={<TripDetailPage />} />
+                        <Route path="/map" element={<MapPage />} />
+                        <Route path="/budget" element={<BudgetPage />} />
+                        <Route path="/settings" element={<SettingsPage />} />
+                        <Route path="/settings/general" element={<SettingsGeneralPage />} />
+                        <Route path="/settings/appearance" element={<SettingsAppearancePage />} />
+                        <Route path="/settings/reminders" element={<SettingsRemindersPage />} />
+                        <Route path="/settings/backup" element={<SettingsBackupPage />} />
+                        <Route path="/settings/about" element={<SettingsAboutPage />} />
+                      </Route>
+                    </Routes>
+                  </Suspense>
+                </OnboardingAndRemindersProvider>
+              </BrowserRouter>
+            </GoogleMapsProvider>
+          </CurrencyPreferenceProvider>
         </AuthProvider>
       </ErrorBoundary>
     </ThemeProvider>

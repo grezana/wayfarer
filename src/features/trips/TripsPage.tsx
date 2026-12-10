@@ -25,7 +25,11 @@ import { seedSampleTrips, seedSampleTripsCloud, seedSampleTripsIfEmpty } from '.
 import { useAuth } from '../../firebase/AuthContext';
 import { firestoreDb } from '../../firebase/config';
 import { writeTripBundleCloud } from '../../firebase/syncService';
-import { convertToTripCurrency } from '../expenses/expenseCategories';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
+import {
+  convertExpenseToDisplayCurrency,
+  convertTripBudgetToCurrency,
+} from '../expenses/expenseCategories';
 import {
   EL01Button,
   EL03Input,
@@ -39,6 +43,7 @@ import {
 import { TripCard } from './TripCard';
 import { TripFormDialog } from './TripFormDialog';
 import { splitFormattedCurrency } from './tripCovers';
+import { getLocalISODate } from '../../utils/localDate';
 
 interface DeletedTripSnapshot {
   trip: Trip;
@@ -49,17 +54,10 @@ interface DeletedTripSnapshot {
 
 type TripDateFilter = 'upcoming' | 'completed' | 'all';
 
-function getTodayLocalISO(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 export const TripsPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, authReady } = useAuth();
+  const { defaultCurrency } = useCurrencyPreference();
   const { trips, isLoading, addTrip, updateTrip, deleteTrip } = useTrips();
   const { expenses: allExpenses } = useAllExpenses(trips);
 
@@ -72,7 +70,7 @@ export const TripsPage: React.FC = () => {
   const [deletedSnapshot, setDeletedSnapshot] = useState<DeletedTripSnapshot | null>(null);
   const [seeding, setSeeding] = useState(false);
 
-  const todayISO = getTodayLocalISO();
+  const todayISO = getLocalISODate(0);
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredTrips = useMemo(() => {
@@ -105,21 +103,33 @@ export const TripsPage: React.FC = () => {
       .slice()
       .sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
 
-    const primaryCurrency = upcomingList[0]?.currency || trips[0]?.currency || 'SGD';
+    const primaryCurrency = defaultCurrency;
     const tripById = new Map<number, Trip>();
     trips.forEach((t) => {
       if (t.id !== undefined) tripById.set(t.id, t);
     });
 
-    const totalBudget = trips.reduce((sum, t) => sum + (Number(t.budget) || 0), 0);
+    const totalBudget = trips.reduce(
+      (sum, t) => sum + convertTripBudgetToCurrency(t, primaryCurrency),
+      0
+    );
     const totalSpent = allExpenses.reduce((sum, exp) => {
       const parentTrip = tripById.get(exp.tripId);
       if (!parentTrip) return sum + (Number(exp.amount) || 0);
-      return sum + convertToTripCurrency(exp.amount, exp.currency, parentTrip);
+      return (
+        sum +
+        convertExpenseToDisplayCurrency(
+          exp.amount,
+          exp.currency,
+          parentTrip,
+          primaryCurrency
+        )
+      );
     }, 0);
 
-    const uniqueCurrencies = new Set(trips.map((t) => t.currency).filter(Boolean));
-    const hasMixedCurrencies = uniqueCurrencies.size > 1;
+    const hasConvertedTrips = trips.some(
+      (t) => t.currency && t.currency.toUpperCase() !== primaryCurrency
+    );
     const pct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
 
     const budgetParts = splitFormattedCurrency(totalBudget, primaryCurrency);
@@ -133,10 +143,10 @@ export const TripsPage: React.FC = () => {
       totalSpent,
       budgetParts,
       spentParts,
-      hasMixedCurrencies,
+      hasConvertedTrips,
       pct,
     };
-  }, [trips, allExpenses, todayISO]);
+  }, [trips, allExpenses, todayISO, defaultCurrency]);
 
   useEffect(() => {
     if (searchOpen) {
@@ -379,8 +389,8 @@ export const TripsPage: React.FC = () => {
               prefix={portfolioStats.budgetParts.currencyLabel}
               value={portfolioStats.budgetParts.numberText}
               subtitle={
-                portfolioStats.hasMixedCurrencies
-                  ? `Across ${trips.length} trips (mixed)`
+                portfolioStats.hasConvertedTrips
+                  ? `In ${defaultCurrency} · ${trips.length} ${trips.length === 1 ? 'trip' : 'trips'}`
                   : `Across ${trips.length} ${trips.length === 1 ? 'trip' : 'trips'}`
               }
               icon={<Wallet size={18} strokeWidth={2} />}
@@ -508,7 +518,7 @@ export const TripsPage: React.FC = () => {
               </div>
             </EL05Card>
           ) : (
-            <div className="grid grid-cols-1 min-[700px]:grid-cols-2 min-[1101px]:grid-cols-3 gap-4 min-[1101px]:gap-5 items-stretch">
+            <div className="grid grid-cols-1 min-[700px]:grid-cols-2 min-[960px]:grid-cols-3 gap-4 min-[1101px]:gap-5 items-stretch">
               {filteredTrips.map((trip) => (
                 <TripCard
                   key={trip.id}

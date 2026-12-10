@@ -187,3 +187,58 @@ export async function markReminderNotified(key: string): Promise<void> {
     },
   }));
 }
+
+export const DEFAULT_CURRENCY_KEY = 'tripmate_default_currency';
+export const FALLBACK_DEFAULT_CURRENCY = 'SGD';
+
+export function normalizeStoredCurrency(raw?: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 10);
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+export function readStoredDefaultCurrencySync(): string {
+  try {
+    const val = normalizeStoredCurrency(localStorage.getItem(DEFAULT_CURRENCY_KEY));
+    if (val) return val;
+  } catch {
+    // ignore storage errors
+  }
+  return FALLBACK_DEFAULT_CURRENCY;
+}
+
+export function writeStoredDefaultCurrencySync(code: string): void {
+  const normalized = normalizeStoredCurrency(code) ?? FALLBACK_DEFAULT_CURRENCY;
+  try {
+    localStorage.setItem(DEFAULT_CURRENCY_KEY, normalized);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function getStoredDefaultCurrency(): Promise<string> {
+  const syncVal = readStoredDefaultCurrencySync();
+  try {
+    const row = await db.appSettings.get(DEFAULT_CURRENCY_KEY);
+    const dbVal = normalizeStoredCurrency(row?.value);
+    if (dbVal) return dbVal;
+  } catch {
+    // ignore Dexie errors
+  }
+  return syncVal;
+}
+
+export async function saveStoredDefaultCurrency(code: string): Promise<string> {
+  const normalized = normalizeStoredCurrency(code) ?? FALLBACK_DEFAULT_CURRENCY;
+  writeStoredDefaultCurrencySync(normalized);
+  try {
+    await writeSetting(DEFAULT_CURRENCY_KEY, normalized);
+  } catch {
+    // ignore Dexie errors
+  }
+  return normalized;
+}

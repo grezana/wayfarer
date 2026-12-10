@@ -24,6 +24,7 @@ import RadioButtonUncheckedRoundedIcon from '@mui/icons-material/RadioButtonUnch
 import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import type { ExpenseCategory, PlaceCategory, PlaceStatus } from '../../db';
+import { getLocalISODate } from '../../utils/localDate';
 
 export interface CategoryMeta {
   value: PlaceCategory;
@@ -212,7 +213,7 @@ export function getDateForTripDay(startDate: string, dayNumber: number): string 
 }
 
 export function getISODateForTripDay(startDate: string, dayNumber: number): string {
-  if (!startDate) return new Date().toISOString().split('T')[0];
+  if (!startDate) return getLocalISODate(0);
   if (dayNumber <= 0) return startDate;
   const base = new Date(`${startDate}T00:00:00`);
   if (Number.isNaN(base.getTime())) return startDate;

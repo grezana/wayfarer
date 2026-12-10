@@ -251,15 +251,16 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
   }, [open, initialPlace, initialExpense, defaultDay, tripCurrency, tripStartDate, totalDays]);
 
   const normalizedExpenseCurrency =
-    expenseCurrency.trim().toUpperCase() || tripCurrency || 'SGD';
+    expenseCurrency.trim().toUpperCase() || tripCurrency;
   const trimmedExpense = expenseAmount.trim();
   const parsedExpense = trimmedExpense === '' ? 0 : Number(trimmedExpense);
   const expenseRequired = category === 'flights';
   const expenseValid =
     expenseCurrency.trim().length > 0 &&
     (expenseRequired
-      ? Number.isFinite(parsedExpense) && parsedExpense > 0
-      : trimmedExpense === '' || (Number.isFinite(parsedExpense) && parsedExpense >= 0));
+      ? Number.isFinite(parsedExpense) && parsedExpense > 0 && parsedExpense <= 1_000_000_000
+      : trimmedExpense === '' ||
+        (Number.isFinite(parsedExpense) && parsedExpense >= 0 && parsedExpense <= 1_000_000_000));
 
   const isForeignExpense = normalizedExpenseCurrency !== tripCurrency;
   const hasConfiguredRate = Boolean(tripExchangeRates?.[normalizedExpenseCurrency]);
@@ -284,10 +285,15 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
     arrivalTime.trim().length > 0 &&
     expenseValid;
 
+  const lodgingDatesInvalid = Boolean(
+    checkInDate && checkOutDate && checkOutDate < checkInDate
+  );
+
   const isLodgingValid =
     hotelName.trim().length > 0 &&
     checkInDate.trim().length > 0 &&
     checkOutDate.trim().length > 0 &&
+    !lodgingDatesInvalid &&
     expenseValid;
 
   const isTransitValid =
@@ -305,6 +311,20 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
         : category === 'transit'
           ? isTransitValid
           : isDefaultValid;
+
+  const handleSelectCategory = (nextCategory: PlaceCategory) => {
+    if (nextCategory === category) return;
+    if (nextCategory === 'lodging') {
+      const nextHotel = hotelName || name;
+      if (!hotelName && name) setHotelName(name);
+      setSearchQuery(nextHotel);
+    } else if (nextCategory !== 'flights' && nextCategory !== 'transit') {
+      const nextName = name || hotelName;
+      if (!name && hotelName) setName(hotelName);
+      setSearchQuery(nextName);
+    }
+    setCategory(nextCategory);
+  };
 
   const handleSelectGooglePlace = (selection: ResolvedPlaceSelection) => {
     if (category === 'lodging') {
@@ -461,7 +481,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                 <button
                   key={cat.value}
                   type="button"
-                  onClick={() => setCategory(cat.value)}
+                  onClick={() => handleSelectCategory(cat.value)}
                   aria-pressed={selected}
                   style={
                     selected
@@ -617,7 +637,13 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                 aria-label="Check-in Date"
                 type="date"
                 value={checkInDate}
-                onChange={(e) => setCheckInDate(e.target.value)}
+                onChange={(e) => {
+                  const nextIn = e.target.value;
+                  setCheckInDate(nextIn);
+                  if (checkOutDate && nextIn && checkOutDate < nextIn) {
+                    setCheckOutDate(nextIn);
+                  }
+                }}
                 required
               />
               <EL03Input
@@ -634,8 +660,15 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                 compact
                 aria-label="Check-out Date"
                 type="date"
+                min={checkInDate || undefined}
                 value={checkOutDate}
                 onChange={(e) => setCheckOutDate(e.target.value)}
+                error={lodgingDatesInvalid}
+                helperText={
+                  lodgingDatesInvalid
+                    ? 'Check-out date must be on or after check-in date'
+                    : undefined
+                }
                 required
               />
               <EL03Input
@@ -760,12 +793,15 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               onChange={(e) => setExpenseAmount(e.target.value)}
               required={expenseRequired}
               min={0}
+              max={1000000000}
               step="any"
               inputMode="decimal"
               error={!expenseValid && trimmedExpense !== ''}
               helperText={
                 !expenseValid && trimmedExpense !== ''
-                  ? 'Enter a valid positive amount'
+                  ? parsedExpense > 1_000_000_000
+                    ? 'Amount is too large'
+                    : 'Enter a valid positive amount'
                   : undefined
               }
               trailingElement={
@@ -804,7 +840,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   ? 'Notes (platform, ticket ref...)'
                   : 'Notes & address (optional)'
           }
-          className="glass w-full rounded-[var(--r-input)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--t)] placeholder:text-[var(--t2)] outline-none focus:border-[var(--a)] resize-y min-h-[44px]"
+          className="glass w-full rounded-[var(--r-input)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--t)] placeholder:text-[var(--t2)] outline-none focus:outline-none focus-visible:outline-none resize-y min-h-[44px]"
         />
       </form>
     </EL15GlassDialog>

@@ -80,7 +80,13 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     const sync = () => setIsWideViewport(mq.matches);
     sync();
     mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+    window.addEventListener('orientationchange', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      mq.removeEventListener('change', sync);
+      window.removeEventListener('orientationchange', sync);
+      window.removeEventListener('resize', sync);
+    };
   }, []);
 
   useEffect(() => {

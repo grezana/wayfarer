@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Compass, Map as MapIcon, Plus } from 'lucide-react';
+import { Calendar, Compass, Map as MapIcon, MapPin, Plus } from 'lucide-react';
 import {
   useChecklist,
   useExpenses,
@@ -20,6 +20,8 @@ import {
   EL14IconTile,
   EL16Toast,
 } from '../../components/glass';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
+import { getEffectiveExchangeRatesForTarget } from '../expenses/expenseCategories';
 import { getTripDurationDays } from '../trips/tripCovers';
 import {
   getDateForTripDay,
@@ -36,8 +38,12 @@ import { TripSummaryCard } from './TripSummaryCard';
 import { TripChecklistSection } from './TripChecklistSection';
 import { TripNotesDocsSection } from './TripNotesDocsSection';
 
-function formatHeroSubtitle(destination: string, startDate: string, endDate: string): string {
-  const cleanDest = (destination ?? '').replace(/\s*\([^)]*\)/g, '').trim();
+function formatHeroMeta(
+  destination: string,
+  startDate: string,
+  endDate: string
+): { destinationText: string; dateText: string } {
+  const destinationText = (destination ?? '').replace(/\s*\([^)]*\)/g, '').trim();
   const cleanStart = (startDate ?? '').replace(/\s*\([^)]*\)/g, '').trim();
   const cleanEnd = (endDate ?? '').replace(/\s*\([^)]*\)/g, '').trim();
 
@@ -63,9 +69,8 @@ function formatHeroSubtitle(destination: string, startDate: string, endDate: str
     }
   }
 
-  const cleanDate = datePart.replace(/\s*\([^)]*\)/g, '').trim();
-  if (cleanDest && cleanDate) return `${cleanDest} · ${cleanDate}`;
-  return cleanDest || cleanDate;
+  const dateText = datePart.replace(/\s*\([^)]*\)/g, '').trim();
+  return { destinationText, dateText };
 }
 
 const THEME_TOKEN_MAP: Record<string, string> = {
@@ -77,14 +82,21 @@ const THEME_TOKEN_MAP: Record<string, string> = {
   'twilight-plum': 'var(--thm-6)',
 };
 
-function resolveHeroTheme(cover?: string): { themeVar: string; imageUrl: string | null } {
+function resolveHeroTheme(cover?: string): {
+  themeVar: string;
+  customGradient: string | null;
+  imageUrl: string | null;
+} {
   if (cover && THEME_TOKEN_MAP[cover]) {
-    return { themeVar: THEME_TOKEN_MAP[cover], imageUrl: null };
+    return { themeVar: THEME_TOKEN_MAP[cover], customGradient: null, imageUrl: null };
   }
-  if (cover && !cover.startsWith('linear-gradient')) {
-    return { themeVar: 'var(--thm-3)', imageUrl: cover };
+  if (cover && cover.startsWith('linear-gradient')) {
+    return { themeVar: 'var(--thm-1)', customGradient: cover, imageUrl: null };
   }
-  return { themeVar: 'var(--thm-1)', imageUrl: null };
+  if (cover) {
+    return { themeVar: 'var(--thm-3)', customGradient: null, imageUrl: cover };
+  }
+  return { themeVar: 'var(--thm-1)', customGradient: null, imageUrl: null };
 }
 
 type TripSection = 'itinerary' | 'checklist' | 'notes';
@@ -101,6 +113,7 @@ export const TripDetailPage: React.FC = () => {
 
   const { trip, isLoading: tripLoading } = useTrip(numericTripId);
   const { updateTrip } = useTrips();
+  const { defaultCurrency } = useCurrencyPreference();
   const {
     places,
     isLoading: placesLoading,
@@ -122,6 +135,7 @@ export const TripDetailPage: React.FC = () => {
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
+    const rawDayParam = searchParams.get('day');
     if (tabParam === 'packing' || tabParam === 'checklist') {
       setSection('checklist');
       if (window.innerWidth >= 700 && sideChecklistRef.current) {
@@ -132,11 +146,11 @@ export const TripDetailPage: React.FC = () => {
       if (window.innerWidth >= 700 && sideNotesRef.current) {
         sideNotesRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
-    } else if (tabParam === 'itinerary') {
+    } else if (tabParam === 'itinerary' || rawDayParam) {
       setSection('itinerary');
     }
 
-    const dayParam = Number(searchParams.get('day'));
+    const dayParam = Number(rawDayParam);
     if (Number.isInteger(dayParam) && dayParam >= 1) {
       setSelectedDay(dayParam);
     }
@@ -303,7 +317,11 @@ export const TripDetailPage: React.FC = () => {
     const fromIdx = currentList.findIndex((p) => p.id === draggedPlaceId);
     const toIdx = currentList.findIndex((p) => p.id === targetPlace.id);
 
-    if (fromIdx === -1 || toIdx === -1) return;
+    if (fromIdx === -1 || toIdx === -1) {
+      setDraggedPlaceId(null);
+      setDropTargetPlaceId(null);
+      return;
+    }
 
     const [moved] = currentList.splice(fromIdx, 1);
     currentList.splice(toIdx, 0, moved);
@@ -368,6 +386,7 @@ export const TripDetailPage: React.FC = () => {
   }
 
   const hero = resolveHeroTheme(trip.cover);
+  const heroMeta = formatHeroMeta(trip.destination, trip.startDate, trip.endDate);
   const ideasCount = places.filter((p) => p.day === 0).length;
 
   const dayChipsStrip = (
@@ -670,22 +689,99 @@ export const TripDetailPage: React.FC = () => {
   );
 
   return (
-    <div className="flex flex-1 flex-col gap-5 pt-[calc(64px+env(safe-area-inset-top))] min-[700px]:pt-0">
+    <div className="relative flex flex-1 flex-col gap-5 pt-[calc(64px+env(safe-area-inset-top))] min-[700px]:pt-0">
+      {/* Phone (< 700px): Upper trip cover gradient / image backdrop behind title header */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 -left-5 -right-5 h-[280px] min-[700px]:hidden overflow-hidden"
+      >
+        {!hero.imageUrl && (
+          <div
+            className="absolute inset-0"
+            style={{
+              background: hero.customGradient
+                ? hero.customGradient
+                : `radial-gradient(125% 90% at 16% 0%, color-mix(in srgb, ${hero.themeVar} 38%, transparent) 0%, transparent 72%), linear-gradient(180deg, color-mix(in srgb, ${hero.themeVar} 36%, transparent) 0%, color-mix(in srgb, ${hero.themeVar} 16%, transparent) 50%, transparent 100%)`,
+              ...(hero.customGradient
+                ? {
+                    maskImage:
+                      'linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.2) 55%, rgba(0,0,0,0) 100%)',
+                    WebkitMaskImage:
+                      'linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.2) 55%, rgba(0,0,0,0) 100%)',
+                  }
+                : {}),
+            }}
+          />
+        )}
+        {hero.imageUrl && (
+          <>
+            <div
+              className="absolute inset-0 bg-cover bg-center opacity-50 dark:opacity-55"
+              style={{
+                backgroundImage: `url("${hero.imageUrl}")`,
+                maskImage:
+                  'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.58) 52%, rgba(0,0,0,0) 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.58) 52%, rgba(0,0,0,0) 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, color-mix(in srgb, var(--bg) 22%, transparent) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 66%, var(--bg) 100%)',
+              }}
+            />
+          </>
+        )}
+      </div>
+
       {/* Phone (< 700px): Single column layout with segmented Itinerary / Packing / Notes & Docs */}
-      <div className="flex flex-col gap-4 min-[700px]:hidden">
+      <div className="relative z-10 flex flex-col gap-4 min-[700px]:hidden">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="title text-[var(--t)]">{trip.name}</h1>
-            <p className="mt-1 text-[13px] font-medium text-[var(--t2)] tabular-nums">
-              {formatHeroSubtitle(trip.destination, trip.startDate, trip.endDate)}
-            </p>
+            {(heroMeta.destinationText || heroMeta.dateText) && (
+              <div className="mt-1.5 flex flex-col gap-1 text-[13px] font-medium text-[var(--t2)]">
+                {heroMeta.destinationText && (
+                  <p className="flex items-center gap-1.5 min-w-0 leading-snug">
+                    <MapPin
+                      size={13.5}
+                      strokeWidth={2.1}
+                      className="shrink-0 text-[var(--a)]"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{heroMeta.destinationText}</span>
+                  </p>
+                )}
+                {heroMeta.dateText && (
+                  <p className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums">
+                    <Calendar
+                      size={13.5}
+                      strokeWidth={2.1}
+                      className="shrink-0 text-[var(--a)]"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{heroMeta.dateText}</span>
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           <EL01Button
             variant="glass"
             size="sm"
-            startIcon={<MapIcon size={16} strokeWidth={2} />}
+            startIcon={<MapIcon size={14} strokeWidth={2} />}
             onClick={() => navigate(`/map?tripId=${trip.id}`)}
+            className="!h-[34px] !px-3 !gap-1.5 !text-[12.5px]"
+            style={{
+              background: 'color-mix(in srgb, var(--glass) 56%, transparent)',
+              borderColor: 'color-mix(in srgb, var(--glass-b) 90%, transparent)',
+              backdropFilter: 'blur(20px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              boxShadow: 'var(--hi), 0 4px 14px rgba(15, 23, 42, 0.08)',
+            }}
           >
             View Map
           </EL01Button>
@@ -724,26 +820,88 @@ export const TripDetailPage: React.FC = () => {
         )}
       </div>
 
-      {/* Tablet (700-1100px) & Desktop (> 1100px): Two-pane layout */}
-      <div className="hidden min-[700px]:grid min-[700px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] gap-5 min-[1101px]:gap-[28px] items-start">
+      {/* Tablet Portrait (700-899px): Full-width main + 2-col side pane below; Tablet Landscape (900-1100px) & Desktop (> 1100px): Two-pane workspace */}
+      <div className="hidden min-[700px]:grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] gap-5 min-[1101px]:gap-[28px] items-start">
         {/* Main Pane: Hero Card with 4-up stat tiles + Day Chips + Timeline Cards */}
         <div className="min-w-0 flex flex-col gap-5">
-          <EL05Card themeColor={hero.themeVar} className="relative overflow-hidden">
-            {hero.imageUrl && (
+          <EL05Card
+            themeColor={hero.imageUrl ? undefined : hero.themeVar}
+            className="relative overflow-hidden"
+          >
+            {/* Upper trip cover gradient / image wash */}
+            {!hero.imageUrl && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-20"
-                style={{ backgroundImage: `url("${hero.imageUrl}")` }}
+                className="pointer-events-none absolute inset-x-0 top-0 h-[170px]"
+                style={{
+                  background: hero.customGradient
+                    ? hero.customGradient
+                    : `linear-gradient(180deg, color-mix(in srgb, ${hero.themeVar} 30%, transparent) 0%, color-mix(in srgb, ${hero.themeVar} 10%, transparent) 58%, transparent 100%)`,
+                  ...(hero.customGradient
+                    ? {
+                        maskImage:
+                          'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.16) 60%, rgba(0,0,0,0) 100%)',
+                        WebkitMaskImage:
+                          'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.16) 60%, rgba(0,0,0,0) 100%)',
+                      }
+                    : {}),
+                }}
               />
+            )}
+            {hero.imageUrl && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[210px] bg-cover bg-center opacity-45 dark:opacity-50"
+                  style={{
+                    backgroundImage: `url("${hero.imageUrl}")`,
+                    maskImage:
+                      'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.52) 55%, rgba(0,0,0,0) 100%)',
+                    WebkitMaskImage:
+                      'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.52) 55%, rgba(0,0,0,0) 100%)',
+                  }}
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-[210px]"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, color-mix(in srgb, var(--bg) 20%, transparent) 0%, color-mix(in srgb, var(--bg) 55%, transparent) 68%, transparent 100%)',
+                  }}
+                />
+              </>
             )}
 
             <div className="relative z-10 flex flex-col gap-5">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="min-w-0">
                   <h1 className="title text-[var(--t)]">{trip.name}</h1>
-                  <p className="mt-1.5 text-[14px] font-medium text-[var(--t2)] tabular-nums">
-                    {formatHeroSubtitle(trip.destination, trip.startDate, trip.endDate)}
-                  </p>
+                  {(heroMeta.destinationText || heroMeta.dateText) && (
+                    <div className="mt-1.5 flex flex-col gap-1 text-[14px] font-medium text-[var(--t2)]">
+                      {heroMeta.destinationText && (
+                        <p className="flex items-center gap-1.5 min-w-0 leading-snug">
+                          <MapPin
+                            size={14}
+                            strokeWidth={2.1}
+                            className="shrink-0 text-[var(--a)]"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{heroMeta.destinationText}</span>
+                        </p>
+                      )}
+                      {heroMeta.dateText && (
+                        <p className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums">
+                          <Calendar
+                            size={14}
+                            strokeWidth={2.1}
+                            className="shrink-0 text-[var(--a)]"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{heroMeta.dateText}</span>
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -780,8 +938,8 @@ export const TripDetailPage: React.FC = () => {
           {itineraryContent}
         </div>
 
-        {/* Side Pane (310px tablet / 380px desktop): Packing & Notes & Docs */}
-        <aside className="min-w-0 flex flex-col gap-5 min-[700px]:sticky min-[700px]:top-[28px]">
+        {/* Side Pane (2-col stacked below in tablet portrait / 310px side rail in tablet landscape / 380px desktop) */}
+        <aside className="min-w-0 grid grid-cols-1 min-[700px]:grid-cols-2 min-[900px]:flex min-[900px]:flex-col gap-5 min-[900px]:sticky min-[900px]:top-[28px]">
           <div ref={sideChecklistRef}>
             <TripChecklistSection tripId={numericTripId} compact />
           </div>
@@ -815,8 +973,8 @@ export const TripDetailPage: React.FC = () => {
         open={dialogOpen}
         tripId={numericTripId}
         tripStartDate={trip.startDate}
-        tripCurrency={trip.currency}
-        tripExchangeRates={trip.exchangeRates}
+        tripCurrency={defaultCurrency}
+        tripExchangeRates={getEffectiveExchangeRatesForTarget(trip, defaultCurrency)}
         totalDays={totalDays}
         defaultDay={activeDay}
         nextOrder={dayPlaces.length}

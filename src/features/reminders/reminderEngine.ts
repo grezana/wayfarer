@@ -4,7 +4,10 @@ import type {
   ReminderRuntimeState,
   ReminderType,
 } from '../../db/settingsStorage';
-import { convertToTripCurrency } from '../expenses/expenseCategories';
+import {
+  convertExpenseToDisplayCurrency,
+  convertTripBudgetToCurrency,
+} from '../expenses/expenseCategories';
 import { formatCurrency } from '../trips/tripCovers';
 
 export interface CheckInReminderPayload {
@@ -35,6 +38,7 @@ export interface BudgetReminderPayload {
   type: 'budget';
   dedupKey: string;
   trip: Trip;
+  displayCurrency: string;
   spent: number;
   budget: number;
   pctUsed: number;
@@ -102,13 +106,25 @@ function isSuppressed(
 function computeBudgetReminderForTrip(
   trip: Trip,
   tripExpenses: Expense[],
-  todayISO: string
+  todayISO: string,
+  defaultCurrency: string
 ): BudgetReminderPayload {
+  const displayCurrency = defaultCurrency || trip.currency;
   const spent = tripExpenses.reduce(
-    (sum, exp) => sum + convertToTripCurrency(exp.amount, exp.currency, trip),
+    (sum, exp) =>
+      sum +
+      convertExpenseToDisplayCurrency(
+        exp.amount,
+        exp.currency,
+        trip,
+        displayCurrency
+      ),
     0
   );
-  const budget = Math.max(1, Number(trip.budget) || 0);
+  const budget = Math.max(
+    1,
+    convertTripBudgetToCurrency(trip, displayCurrency) || 0
+  );
   const pctUsed = Math.round((spent / budget) * 100);
   const isOverBudget = spent > budget;
 
@@ -123,7 +139,7 @@ function computeBudgetReminderForTrip(
   const perDayRaw = isOverBudget
     ? Math.max(0, (spent - budget) / remainingDays)
     : remainingAmount / remainingDays;
-  const perDayAmountFormatted = formatCurrency(perDayRaw, trip.currency);
+  const perDayAmountFormatted = formatCurrency(perDayRaw, displayCurrency);
 
   const pctBucket = pctUsed >= 100 ? '100' : '80';
 
@@ -131,6 +147,7 @@ function computeBudgetReminderForTrip(
     type: 'budget',
     dedupKey: `budget:${trip.id ?? 'sample'}:${pctBucket}`,
     trip,
+    displayCurrency,
     spent,
     budget,
     pctUsed,
@@ -141,6 +158,11 @@ function computeBudgetReminderForTrip(
   };
 }
 
+export function isTripCompleted(trip: Trip, todayISO = getLocalISODate(0)): boolean {
+  const compareDate = trip.endDate || trip.startDate;
+  return Boolean(compareDate) && compareDate < todayISO;
+}
+
 export function evaluateActiveReminders(params: {
   trips: Trip[];
   places: Place[];
@@ -148,6 +170,7 @@ export function evaluateActiveReminders(params: {
   checklistItems: ChecklistItem[];
   prefs: ReminderPreferences;
   state: ReminderRuntimeState;
+  defaultCurrency?: string;
   now?: number;
 }): ActiveReminder[] {
   const {
@@ -157,34 +180,43 @@ export function evaluateActiveReminders(params: {
     checklistItems,
     prefs,
     state,
+    defaultCurrency = 'SGD',
     now = Date.now(),
   } = params;
 
-  if (!prefs.masterEnabled || trips.length === 0) {
+  const todayISO = getLocalISODate(0);
+  const tomorrowISO = getLocalISODate(1);
+  const activeTrips = trips.filter(
+    (t) => t.id !== undefined && !isTripCompleted(t, todayISO)
+  );
+
+  if (!prefs.masterEnabled || activeTrips.length === 0) {
     return [];
   }
 
-  const todayISO = getLocalISODate(0);
-  const tomorrowISO = getLocalISODate(1);
-  const tripById = new Map<number, Trip>();
-  trips.forEach((t) => {
-    if (t.id !== undefined) tripById.set(t.id, t);
+  const activeTripById = new Map<number, Trip>();
+  activeTrips.forEach((t) => {
+    if (t.id !== undefined) activeTripById.set(t.id, t);
   });
 
   const results: ActiveReminder[] = [];
 
-  // RMD-02: Check-in today
+  // RMD-02: Check-in today (only active, non-completed trips)
   if (prefs.checkin) {
     const checkInPlace = places.find((p) => {
       if (p.category !== 'lodging') return false;
-      const trip = tripById.get(p.tripId);
+      const trip = activeTripById.get(p.tripId);
       if (!trip) return false;
       const checkInDate = p.lodgingDetails?.checkInDate;
-      return checkInDate === todayISO && p.status !== 'cancelled';
+      return (
+        checkInDate === todayISO &&
+        p.status !== 'cancelled' &&
+        p.status !== 'completed'
+      );
     });
 
     if (checkInPlace) {
-      const trip = tripById.get(checkInPlace.tripId);
+      const trip = activeTripById.get(checkInPlace.tripId);
       if (trip) {
         const time24 = checkInPlace.lodgingDetails?.checkInTime || checkInPlace.time || '15:00';
         const time12 = formatTime12h(time24);
@@ -207,12 +239,10 @@ export function evaluateActiveReminders(params: {
     }
   }
 
-  // RMD-03: Pack tonight (trip starts today or tomorrow & has unpacked items)
+  // RMD-03: Pack tonight (active, non-completed trip starting today or tomorrow with unpacked items)
   if (prefs.packing) {
-    const soonTrip = trips.find(
-      (t) =>
-        t.id !== undefined &&
-        (t.startDate === todayISO || t.startDate === tomorrowISO)
+    const soonTrip = activeTrips.find(
+      (t) => t.startDate === todayISO || t.startDate === tomorrowISO
     );
     if (soonTrip && soonTrip.id !== undefined) {
       const items = checklistItems.filter((item) => item.tripId === soonTrip.id);
@@ -235,19 +265,30 @@ export function evaluateActiveReminders(params: {
     }
   }
 
-  // RMD-04: 80% of budget used
+  // RMD-04: 80% of budget used (only active, non-completed trips)
   if (prefs.budget) {
-    const budgetTrips = trips.filter(
-      (t) => t.id !== undefined && t.budget > 0 && (t.endDate || t.startDate) >= todayISO
-    );
+    const budgetTrips = activeTrips.filter((t) => t.budget > 0);
     for (const trip of budgetTrips) {
       const tripExpenses = expenses.filter((e) => e.tripId === trip.id);
       const spent = tripExpenses.reduce(
-        (sum, exp) => sum + convertToTripCurrency(exp.amount, exp.currency, trip),
+        (sum, exp) =>
+          sum +
+          convertExpenseToDisplayCurrency(
+            exp.amount,
+            exp.currency,
+            trip,
+            defaultCurrency
+          ),
         0
       );
-      if (spent / trip.budget >= 0.8) {
-        const payload = computeBudgetReminderForTrip(trip, tripExpenses, todayISO);
+      const tripBudgetInDefault = convertTripBudgetToCurrency(trip, defaultCurrency);
+      if (tripBudgetInDefault > 0 && spent / tripBudgetInDefault >= 0.8) {
+        const payload = computeBudgetReminderForTrip(
+          trip,
+          tripExpenses,
+          todayISO,
+          defaultCurrency
+        );
         if (!isSuppressed(payload.dedupKey, state, now)) {
           results.push(payload);
           break;
@@ -256,7 +297,7 @@ export function evaluateActiveReminders(params: {
     }
   }
 
-  // RMD-05: Back up your trips (when no backup yet or > 7 days old)
+  // RMD-05: Back up your trips (only when active non-completed trips exist & no backup > 7 days)
   if (prefs.backup) {
     const staleThreshold = 7 * 86_400_000;
     const needsBackup =
@@ -268,7 +309,7 @@ export function evaluateActiveReminders(params: {
         results.push({
           type: 'backup',
           dedupKey,
-          tripCount: trips.length,
+          tripCount: activeTrips.length,
           lastBackupAt: state.lastBackupAt,
           lastBackupText: formatLastBackupLabel(state.lastBackupAt),
           title: 'Back up your trips',
@@ -286,7 +327,8 @@ export function buildPreviewReminder(
   places: Place[],
   expenses: Expense[],
   checklistItems: ChecklistItem[],
-  state: ReminderRuntimeState
+  state: ReminderRuntimeState,
+  defaultCurrency = 'SGD'
 ): ActiveReminder {
   const todayISO = getLocalISODate(0);
   const fallbackTrip: Trip = trips[0] ?? {
@@ -295,7 +337,7 @@ export function buildPreviewReminder(
     destination: 'Kyoto, Japan',
     startDate: todayISO,
     endDate: getLocalISODate(5),
-    currency: 'SGD',
+    currency: defaultCurrency,
     budget: 2400,
     createdAt: Date.now(),
     updatedAt: Date.now(),
@@ -344,22 +386,29 @@ export function buildPreviewReminder(
 
   if (type === 'budget') {
     const tripExpenses = expenses.filter((e) => e.tripId === fallbackTrip.id);
-    const base = computeBudgetReminderForTrip(fallbackTrip, tripExpenses, todayISO);
+    const base = computeBudgetReminderForTrip(
+      fallbackTrip,
+      tripExpenses,
+      todayISO,
+      defaultCurrency
+    );
     if (base.pctUsed >= 80) {
       return { ...base, dedupKey: 'preview:budget' };
     }
-    const simulatedSpent = Math.round(fallbackTrip.budget * 0.84);
-    const simulatedRemaining = Math.max(0, fallbackTrip.budget - simulatedSpent);
+    const displayBudget = base.budget;
+    const simulatedSpent = Math.round(displayBudget * 0.84);
+    const simulatedRemaining = Math.max(0, displayBudget - simulatedSpent);
     return {
       type: 'budget',
       dedupKey: 'preview:budget',
       trip: fallbackTrip,
+      displayCurrency: base.displayCurrency,
       spent: simulatedSpent,
-      budget: fallbackTrip.budget,
+      budget: displayBudget,
       pctUsed: 84,
       perDayAmountFormatted: formatCurrency(
         simulatedRemaining / Math.max(1, base.remainingDays),
-        fallbackTrip.currency
+        base.displayCurrency
       ),
       remainingDays: base.remainingDays,
       isOverBudget: false,
@@ -380,7 +429,8 @@ export function buildPreviewReminder(
 export async function dispatchLocalNotification(
   title: string,
   body: string,
-  tag?: string
+  tag?: string,
+  onClick?: () => void
 ): Promise<boolean> {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return false;
@@ -390,7 +440,14 @@ export async function dispatchLocalNotification(
   }
 
   try {
-    new Notification(title, { body, tag });
+    const notification = new Notification(title, { body, tag });
+    if (onClick) {
+      notification.onclick = () => {
+        window.focus();
+        notification.close();
+        onClick();
+      };
+    }
     return true;
   } catch {
     try {

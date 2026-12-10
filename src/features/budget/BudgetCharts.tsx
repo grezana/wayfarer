@@ -50,7 +50,13 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
     const update = () => setIsMobile(mq.matches);
     update();
     mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
+    window.addEventListener('orientationchange', update);
+    window.addEventListener('resize', update);
+    return () => {
+      mq.removeEventListener('change', update);
+      window.removeEventListener('orientationchange', update);
+      window.removeEventListener('resize', update);
+    };
   }, []);
 
   if (categoryData.length === 0) {

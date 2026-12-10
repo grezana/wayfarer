@@ -122,12 +122,14 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
     document.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('resize', handleReposition);
+    window.addEventListener('orientationchange', handleReposition);
     window.addEventListener('scroll', handleReposition, true);
 
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('orientationchange', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

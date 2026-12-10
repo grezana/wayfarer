@@ -29,6 +29,7 @@ import {
 import { AndroidBackExitGuard } from './AndroidBackExitGuard';
 import { useAuth } from '../firebase/AuthContext';
 import { useTrips, type NewTrip } from '../db';
+import { getLocalISODate } from '../utils/localDate';
 import { TripFormDialog } from '../features/trips/TripFormDialog';
 import {
   EL01Button,
@@ -86,6 +87,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith('/trips/')) return 'Trip';
   if (pathname.startsWith('/map')) return 'Map';
   if (pathname.startsWith('/budget')) return 'Budget';
+  if (pathname.startsWith('/settings/general')) return 'General';
   if (pathname.startsWith('/settings/appearance')) return 'Appearance';
   if (pathname.startsWith('/settings/reminders')) return 'Reminders';
   if (pathname.startsWith('/settings/backup')) return 'Backup & Restore';
@@ -151,7 +153,7 @@ const ShellContent: React.FC = () => {
   }, [trips, searchQuery]);
 
   const upcomingTrips = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getLocalISODate(0);
     return trips
       .filter((t) => (t.endDate || t.startDate) >= today)
       .slice()
@@ -254,9 +256,9 @@ const ShellContent: React.FC = () => {
             isTripDetail ? 'min-[700px]:relative max-[699px]:fixed max-[699px]:inset-x-0 max-[699px]:top-0' : '',
           ].join(' ')}
         >
-          {/* Left Zone: Back button or Page Title / Brand */}
+          {/* Left Zone: Back button or Page Title */}
           <div className="flex items-center gap-3 min-w-0">
-            {fallbackBackPath ? (
+            {fallbackBackPath && (
               <div className={location.pathname.startsWith('/settings/') ? 'min-[700px]:hidden' : ''}>
                 <EL08IconButton
                   variant="glass"
@@ -265,12 +267,6 @@ const ShellContent: React.FC = () => {
                 >
                   <ChevronLeft size={20} strokeWidth={2} />
                 </EL08IconButton>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2.5 min-[700px]:hidden">
-                <EL14IconTile>
-                  <Compass size={20} strokeWidth={2} />
-                </EL14IconTile>
               </div>
             )}
 
@@ -301,10 +297,10 @@ const ShellContent: React.FC = () => {
               </EL01Button>
             )}
 
-            {/* Tablet (190px) & Desktop (300px) Search (EL-03) */}
+            {/* Tablet Portrait (190px), Tablet Landscape (240px) & Desktop (300px) Search (EL-03) */}
             <div
               ref={searchContainerRef}
-              className="relative hidden min-[700px]:block w-[190px] min-[1101px]:w-[300px]"
+              className="relative hidden min-[700px]:block w-[190px] min-[900px]:w-[240px] min-[1101px]:w-[300px]"
             >
               <EL03Input
                 value={searchQuery}

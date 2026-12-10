@@ -78,6 +78,15 @@ export const SettingsBackupContent: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (
+      selectedCsvTripId !== 'all' &&
+      !trips.some((t) => String(t.id) === selectedCsvTripId)
+    ) {
+      setSelectedCsvTripId('all');
+    }
+  }, [selectedCsvTripId, trips]);
+
   const handleExportJSON = async () => {
     try {
       const payload = await exportWayfarerBackupJSON(user?.uid);
@@ -151,7 +160,7 @@ export const SettingsBackupContent: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 min-[1101px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
+      <div className="grid grid-cols-1 min-[900px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
         {/* JSON Full Backup Card (EL-05) */}
         <EL05Card padding="lg" className="flex flex-col gap-4 min-w-0">
           <div className="flex items-center gap-3">

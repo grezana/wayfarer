@@ -35,6 +35,12 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
   const [offsetX, setOffsetX] = useState(isSwipeOpen ? -ACTION_WIDTH : 0);
   const [isDragging, setIsDragging] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const currentOffsetRef = useRef(isSwipeOpen ? -ACTION_WIDTH : 0);
+
+  const applyOffset = (next: number) => {
+    currentOffsetRef.current = next;
+    setOffsetX(next);
+  };
 
   const gestureRef = useRef<{
     pointerId: number | null;
@@ -62,7 +68,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
 
   useEffect(() => {
     if (isDragging || isDeleting) return;
-    setOffsetX(isSwipeOpen ? -ACTION_WIDTH : 0);
+    applyOffset(isSwipeOpen ? -ACTION_WIDTH : 0);
   }, [isSwipeOpen, isDragging, isDeleting]);
 
   useEffect(() => {
@@ -77,7 +83,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
     if (isDeleting) return;
     setIsDeleting(true);
     setIsDragging(false);
-    setOffsetX(-320);
+    applyOffset(-320);
     deleteTimerRef.current = window.setTimeout(() => {
       onDelete(expense);
     }, 180);
@@ -131,7 +137,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
 
     const raw = g.baseOffset + dx;
     const clamped = Math.min(0, Math.max(-MAX_DRAG, raw));
-    setOffsetX(clamped);
+    applyOffset(clamped);
   };
 
   const finishGesture = (e: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
@@ -155,20 +161,25 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
     if (!wasHorizontal) return;
 
     if (cancelled) {
-      setOffsetX(isSwipeOpen ? -ACTION_WIDTH : 0);
+      applyOffset(isSwipeOpen ? -ACTION_WIDTH : 0);
       return;
     }
 
-    if (offsetX <= -FULL_SWIPE_THRESHOLD || (velocityX < -0.55 && offsetX < -64)) {
+    const currentOffset = currentOffsetRef.current;
+
+    if (
+      currentOffset <= -FULL_SWIPE_THRESHOLD ||
+      (velocityX < -0.55 && currentOffset < -64)
+    ) {
       triggerDelete();
       return;
     }
 
-    if (offsetX <= -ACTION_WIDTH * 0.45) {
-      setOffsetX(-ACTION_WIDTH);
+    if (currentOffset <= -ACTION_WIDTH * 0.45) {
+      applyOffset(-ACTION_WIDTH);
       onSwipeOpenChange(true);
     } else {
-      setOffsetX(0);
+      applyOffset(0);
       onSwipeOpenChange(false);
     }
   };
@@ -178,8 +189,8 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
       gestureRef.current.moved = false;
       return;
     }
-    if (isSwipeOpen || offsetX < -8) {
-      setOffsetX(0);
+    if (isSwipeOpen || currentOffsetRef.current < -8) {
+      applyOffset(0);
       onSwipeOpenChange(false);
       return;
     }

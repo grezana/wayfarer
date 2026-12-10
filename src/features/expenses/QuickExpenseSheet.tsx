@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import type { Expense, ExpenseCategory, NewExpense, Trip } from '../../db';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { formatCurrency } from '../trips/tripCovers';
 import { GlassCurrencyField } from '../../components/GlassCurrencyField';
 import { EL01Button, EL03Input, EL15GlassDialog } from '../../components/glass';
+import { getLocalISODate } from '../../utils/localDate';
 import {
   EXPENSE_CATEGORIES,
-  convertToTripCurrency,
+  convertExpenseToDisplayCurrency,
+  getEffectiveExchangeRatesForTarget,
   getExpenseCategoryLucideIcon,
 } from './expenseCategories';
 
@@ -18,7 +21,7 @@ interface QuickExpenseSheetProps {
 }
 
 const getDefaultExpenseDate = (trip: Trip): string => {
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalISODate(0);
   if (today >= trip.startDate && today <= trip.endDate) return today;
   return trip.startDate;
 };
@@ -30,8 +33,12 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
   onClose,
   onSave,
 }) => {
+  const { defaultCurrency } = useCurrencyPreference();
+  const baseDisplayCurrency = defaultCurrency || trip.currency;
+  const effectiveRates = getEffectiveExchangeRatesForTarget(trip, baseDisplayCurrency);
+
   const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState(trip.currency);
+  const [currency, setCurrency] = useState(baseDisplayCurrency);
   const [category, setCategory] = useState<ExpenseCategory>('food');
   const [date, setDate] = useState(getDefaultExpenseDate(trip));
   const [note, setNote] = useState('');
@@ -47,26 +54,36 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
       setNote(initialExpense.note);
     } else {
       setAmount('');
-      setCurrency(trip.currency || 'SGD');
+      setCurrency(baseDisplayCurrency);
       setCategory('food');
       setDate(getDefaultExpenseDate(trip));
       setNote('');
     }
-  }, [open, initialExpense, trip]);
+  }, [open, initialExpense, trip, baseDisplayCurrency]);
 
   const normalizedCurrency = currency.trim().toUpperCase();
-  const numericAmount = Number(amount);
-  const isValid =
+  const trimmedAmount = amount.trim();
+  const numericAmount = Number(trimmedAmount);
+  const amountInRange =
+    trimmedAmount !== '' &&
     Number.isFinite(numericAmount) &&
     numericAmount > 0 &&
+    numericAmount <= 1_000_000_000;
+  const isValid =
+    amountInRange &&
     Boolean(date) &&
     normalizedCurrency.length > 0;
 
-  const effectiveCurrency = normalizedCurrency || trip.currency || 'SGD';
-  const isForeign = effectiveCurrency !== trip.currency;
-  const hasConfiguredRate = Boolean(trip.exchangeRates?.[effectiveCurrency]);
+  const effectiveCurrency = normalizedCurrency || baseDisplayCurrency;
+  const isForeign = effectiveCurrency !== baseDisplayCurrency;
+  const hasConfiguredRate = Boolean(effectiveRates[effectiveCurrency]);
   const convertedAmount = isValid
-    ? convertToTripCurrency(numericAmount, effectiveCurrency, trip)
+    ? convertExpenseToDisplayCurrency(
+        numericAmount,
+        effectiveCurrency,
+        trip,
+        baseDisplayCurrency
+      )
     : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -122,7 +139,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
             label=""
             value={currency}
             onChange={setCurrency}
-            extraCodes={Object.keys(trip.exchangeRates ?? {})}
+            extraCodes={Object.keys(effectiveRates)}
           />
 
           <EL03Input
@@ -135,14 +152,21 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
             required
             autoFocus
             min={0.01}
+            max={1000000000}
             step="any"
             inputMode="decimal"
+            error={trimmedAmount !== '' && !amountInRange}
+            helperText={
+              trimmedAmount !== '' && !amountInRange
+                ? 'Enter a valid amount up to 1,000,000,000'
+                : undefined
+            }
             className="text-[16px] font-bold tabular-nums"
             trailingElement={
               isForeign && isValid ? (
                 <span className="text-[11px] font-semibold text-[var(--t2)] whitespace-nowrap tabular-nums">
                   {hasConfiguredRate
-                    ? `≈ ${formatCurrency(convertedAmount, trip.currency)}`
+                    ? `≈ ${formatCurrency(convertedAmount, baseDisplayCurrency)}`
                     : '1:1'}
                 </span>
               ) : undefined

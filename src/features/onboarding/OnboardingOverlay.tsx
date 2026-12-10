@@ -391,9 +391,9 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
         </div>
       </div>
 
-      {/* Tablet & Desktop Split Layout (>= 700px) */}
+      {/* Tablet & Desktop Split Layout (>= 700px; stacked in tablet portrait, 2-col in tablet landscape & desktop) */}
       <div className="hidden min-[700px]:flex flex-1 items-center justify-center py-4">
-        <div className="w-full max-w-[980px] grid grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] gap-8 min-[1101px]:gap-12 items-center">
+        <div className="w-full max-w-[560px] min-[900px]:max-w-[980px] grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] gap-7 min-[900px]:gap-8 min-[1101px]:gap-12 items-center">
           {/* Left: Glass Hero Card */}
           <div className="min-w-0">{renderHeroCard(false)}</div>
 

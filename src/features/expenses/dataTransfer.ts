@@ -5,7 +5,9 @@ import {
   type Place,
   type Trip,
 } from '../../db';
-import { convertToTripCurrency } from './expenseCategories';
+import { getStoredDefaultCurrency } from '../../db/settingsStorage';
+import { getLocalISODate } from '../../utils/localDate';
+import { convertExpenseToDisplayCurrency } from './expenseCategories';
 
 export interface WayfarerBackupPayload {
   app: 'Tripmate' | 'Wayfarer';
@@ -66,7 +68,7 @@ export async function exportWayfarerBackupJSON(
     },
   };
 
-  const dateStamp = new Date().toISOString().split('T')[0];
+  const dateStamp = getLocalISODate(0);
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json',
   });
@@ -207,6 +209,8 @@ export async function exportExpensesCSV(
 
   expenses.sort((a, b) => a.date.localeCompare(b.date));
 
+  const defaultCurrency = await getStoredDefaultCurrency();
+
   const headers = [
     'Date',
     'Trip',
@@ -215,14 +219,20 @@ export async function exportExpensesCSV(
     'Original Amount',
     'Original Currency',
     'Converted Amount',
-    'Trip Base Currency',
+    'Default Currency',
   ];
 
   const rows = expenses.map((exp) => {
     const trip = tripMap.get(exp.tripId);
-    const baseCurrency = trip?.currency ?? exp.currency;
     const converted = trip
-      ? Number(convertToTripCurrency(exp.amount, exp.currency, trip).toFixed(2))
+      ? Number(
+          convertExpenseToDisplayCurrency(
+            exp.amount,
+            exp.currency,
+            trip,
+            defaultCurrency
+          ).toFixed(2)
+        )
       : exp.amount;
 
     return [
@@ -233,12 +243,12 @@ export async function exportExpensesCSV(
       escapeCSV(exp.amount),
       escapeCSV(exp.currency),
       escapeCSV(converted),
-      escapeCSV(baseCurrency),
+      escapeCSV(defaultCurrency),
     ].join(',');
   });
 
   const csvContent = [headers.join(','), ...rows].join('\n');
-  const dateStamp = new Date().toISOString().split('T')[0];
+  const dateStamp = getLocalISODate(0);
   const selectedTrip = tripId !== undefined ? tripMap.get(tripId) : undefined;
   const slug = selectedTrip
     ? selectedTrip.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')

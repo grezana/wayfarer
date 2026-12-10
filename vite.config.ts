@@ -90,7 +90,7 @@ export default defineConfig(({ mode }) => {
           theme_color: '#FFFFFF',
           background_color: '#FFFFFF',
           display: 'standalone',
-          orientation: 'portrait',
+          orientation: 'any',
           scope: '/',
           start_url: '/trips',
           categories: ['travel', 'finance', 'productivity'],

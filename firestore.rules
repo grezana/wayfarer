@@ -34,7 +34,7 @@ service cloud.firestore {
 
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'defaultCurrency', 'createdAt', 'updatedAt']) &&
         data.uid is string &&
         data.uid == userId &&
         data.uid.size() <= 128 &&
@@ -43,6 +43,7 @@ service cloud.firestore {
         data.email.size() <= 320 &&
         (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
         (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        (!('defaultCurrency' in data) || (data.defaultCurrency is string && data.defaultCurrency.size() >= 1 && data.defaultCurrency.size() <= 10 && data.defaultCurrency.matches('^[A-Z0-9]+$'))) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -102,7 +103,7 @@ service cloud.firestore {
         (!('exchangeRates' in data) || (data.exchangeRates is map && data.exchangeRates.keys().size() <= 40)) &&
         (!('notes' in data) || (data.notes is string && data.notes.size() <= 10000)) &&
         (!('documents' in data) || (data.documents is list && data.documents.size() <= 50 && (data.documents.size() == 0 || data.documents[0] is map))) &&
-        (!('cover' in data) || (data.cover is string && data.cover.size() <= 40)) &&
+        (!('cover' in data) || (data.cover is string && data.cover.size() <= 1000)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -280,7 +281,7 @@ service cloud.firestore {
         incoming().uid == existing().uid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'defaultCurrency', 'updatedAt']);
       allow delete: if isVerifiedOwner(userId) && isValidId(userId);
     }
 

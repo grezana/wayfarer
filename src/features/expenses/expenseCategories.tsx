@@ -112,6 +112,188 @@ export const DEFAULT_SGD_RATES: Record<string, number> = {
   AUD: 1.15,
 };
 
+/**
+ * Reference exchange rates anchored to 1 USD = X currency.
+ * Used to derive starter FX rates and cross-currency conversions for any user-defined default currency.
+ */
+export const USD_REFERENCE_RATES: Record<string, number> = {
+  USD: 1,
+  SGD: 1.34,
+  MYR: 4.42,
+  EUR: 0.92,
+  JPY: 152.5,
+  THB: 34.2,
+  VND: 25350,
+  IDR: 15950,
+  KRW: 1395,
+  HKD: 7.78,
+  TWD: 32.4,
+  CNY: 7.24,
+  GBP: 0.79,
+  AUD: 1.54,
+  CHF: 0.88,
+  CAD: 1.39,
+  NZD: 1.67,
+  PHP: 58.6,
+  INR: 84.4,
+};
+
+export function normalizeCurrencyCode(code?: string, fallback = 'SGD'): string {
+  const cleaned = (code || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 10);
+  return cleaned || fallback;
+}
+
+export function formatRateInputValue(rate: number): number {
+  if (!Number.isFinite(rate) || rate <= 0) return 1;
+  if (rate >= 1000) return Math.round(rate * 100) / 100;
+  if (rate >= 10) return Math.round(rate * 100) / 100;
+  return Math.round(rate * 10000) / 10000;
+}
+
+export function getReferenceRate(fromCode: string, toCode: string): number | null {
+  const from = normalizeCurrencyCode(fromCode, '');
+  const to = normalizeCurrencyCode(toCode, '');
+  if (!from || !to) return null;
+  if (from === to) return 1;
+
+  const fromPerUsd = USD_REFERENCE_RATES[from];
+  const toPerUsd = USD_REFERENCE_RATES[to];
+  if (fromPerUsd && toPerUsd) {
+    return formatRateInputValue(toPerUsd / fromPerUsd);
+  }
+  return null;
+}
+
+export function getDefaultRatesForBase(baseCode: string): Record<string, number> {
+  const base = normalizeCurrencyCode(baseCode);
+  const out: Record<string, number> = {};
+  Object.keys(USD_REFERENCE_RATES).forEach((code) => {
+    if (code === base) return;
+    const rate = getReferenceRate(base, code);
+    if (rate !== null && rate > 0) {
+      out[code] = rate;
+    }
+  });
+  return out;
+}
+
+export function getQuickStarterCurrencyCodes(baseCode: string): string[] {
+  const base = normalizeCurrencyCode(baseCode);
+  if (base === 'SGD') {
+    return ['JPY', 'USD', 'MYR'];
+  }
+  return ['USD', 'EUR', 'JPY', 'SGD', 'GBP']
+    .filter((code) => code !== base)
+    .slice(0, 3);
+}
+
+/**
+ * Returns how many units of `trip.currency` equal 1 unit of `targetCurrency`.
+ * Example: if trip.currency = 'SGD' and targetCurrency = 'USD', returns ~1.34 (1 USD = 1.34 SGD).
+ */
+export function getTripUnitsPerTargetCurrency(
+  trip: Pick<Trip, 'currency' | 'exchangeRates'>,
+  targetCurrency: string
+): number {
+  const tripBase = normalizeCurrencyCode(trip.currency, targetCurrency);
+  const target = normalizeCurrencyCode(targetCurrency);
+  if (!tripBase || tripBase === target) return 1;
+
+  const explicitTargetRate = trip.exchangeRates?.[target];
+  if (
+    explicitTargetRate !== undefined &&
+    Number.isFinite(explicitTargetRate) &&
+    explicitTargetRate > 0
+  ) {
+    return 1 / explicitTargetRate;
+  }
+
+  return getReferenceRate(target, tripBase) ?? 1;
+}
+
+/**
+ * Normalizes a trip's stored exchangeRates (`1 trip.currency = r code`) so every entry
+ * is expressed relative to `targetCurrency` (`1 targetCurrency = r code`).
+ */
+export function getEffectiveExchangeRatesForTarget(
+  trip: Pick<Trip, 'currency' | 'exchangeRates'>,
+  targetCurrency: string
+): Record<string, number> {
+  const target = normalizeCurrencyCode(targetCurrency);
+  const tripBase = normalizeCurrencyCode(trip.currency, target);
+  const rawRates = trip.exchangeRates ?? {};
+  const result: Record<string, number> = {};
+
+  if (tripBase === target) {
+    Object.entries(rawRates).forEach(([rawCode, val]) => {
+      const code = normalizeCurrencyCode(rawCode, '');
+      if (code && code !== target && Number.isFinite(val) && val > 0) {
+        result[code] = val;
+      }
+    });
+    return result;
+  }
+
+  const tripUnitsPerTarget = getTripUnitsPerTargetCurrency(trip, target);
+  if (Number.isFinite(tripUnitsPerTarget) && tripUnitsPerTarget > 0) {
+    result[tripBase] = formatRateInputValue(tripUnitsPerTarget);
+  }
+
+  Object.entries(rawRates).forEach(([rawCode, val]) => {
+    const code = normalizeCurrencyCode(rawCode, '');
+    if (!code || code === target || code === tripBase) return;
+    if (Number.isFinite(val) && val > 0) {
+      result[code] = formatRateInputValue(val * tripUnitsPerTarget);
+    }
+  });
+
+  return result;
+}
+
+export function convertToTargetCurrency(
+  amount: number,
+  expenseCurrency: string,
+  targetCurrency: string,
+  ratesRelativeToTarget?: Record<string, number>
+): number {
+  const from = normalizeCurrencyCode(expenseCurrency, '');
+  const target = normalizeCurrencyCode(targetCurrency);
+  if (!from || from === target) return amount;
+
+  const rate = ratesRelativeToTarget?.[from];
+  if (rate !== undefined && Number.isFinite(rate) && rate > 0) {
+    return amount / rate;
+  }
+  return amount;
+}
+
+export function convertExpenseToDisplayCurrency(
+  amount: number,
+  expenseCurrency: string,
+  trip: Pick<Trip, 'currency' | 'exchangeRates'>,
+  displayCurrency: string
+): number {
+  const target = normalizeCurrencyCode(displayCurrency);
+  const effectiveRates = getEffectiveExchangeRatesForTarget(trip, target);
+  return convertToTargetCurrency(amount, expenseCurrency, target, effectiveRates);
+}
+
+export function convertTripBudgetToCurrency(
+  trip: Pick<Trip, 'budget' | 'currency' | 'exchangeRates'>,
+  targetCurrency: string
+): number {
+  const budget = Number(trip.budget) || 0;
+  const target = normalizeCurrencyCode(targetCurrency);
+  const tripBase = normalizeCurrencyCode(trip.currency, target);
+  if (tripBase === target) return budget;
+  const tripUnitsPerTarget = getTripUnitsPerTargetCurrency(trip, target);
+  return tripUnitsPerTarget > 0 ? budget / tripUnitsPerTarget : budget;
+}
+
 export function convertToTripCurrency(
   amount: number,
   expenseCurrency: string,

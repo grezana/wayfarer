@@ -72,7 +72,7 @@ export const SettingsRemindersContent: React.FC = () => {
     );
 
   return (
-    <div className="grid grid-cols-1 min-[1101px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
+    <div className="grid grid-cols-1 min-[900px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
       {/* Reminder Categories & Permission Card (EL-05) */}
       <EL05Card padding="lg" className="flex flex-col gap-5 min-w-0">
         <div className="flex flex-wrap items-start justify-between gap-3">

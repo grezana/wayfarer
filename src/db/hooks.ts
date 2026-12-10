@@ -55,6 +55,7 @@ export function useTrips() {
   );
 
   useEffect(() => {
+    setSyncError(null);
     if (!authReady || !user) {
       setCloudTrips(undefined);
       return;
@@ -183,6 +184,7 @@ export function useTrip(tripId: number | undefined) {
   );
 
   useEffect(() => {
+    setSyncError(null);
     if (!authReady || !user || tripId === undefined) {
       setCloudTrip(undefined);
       return;
@@ -253,6 +255,7 @@ export function usePlaces(tripId: number | undefined) {
   }, [user?.uid, tripId]);
 
   useEffect(() => {
+    setSyncError(null);
     if (!authReady || !user || tripId === undefined) {
       setCloudPlaces(undefined);
       return;
@@ -460,6 +463,7 @@ export function useExpenses(tripId: number | undefined) {
   }, [user?.uid, tripId]);
 
   useEffect(() => {
+    setSyncError(null);
     if (!authReady || !user || tripId === undefined) {
       setCloudExpenses(undefined);
       return;
@@ -645,7 +649,9 @@ export function useAllExpenses(trips: Trip[]) {
     setCloudExpensesByTrip((prev) => {
       const next: Record<number, Expense[]> = {};
       for (const id of ids) {
-        if (prev[id]) next[id] = prev[id];
+        if (Object.prototype.hasOwnProperty.call(prev, id)) {
+          next[id] = prev[id];
+        }
       }
       return next;
     });
@@ -676,7 +682,8 @@ export function useAllExpenses(trips: Trip[]) {
           setCloudExpensesByTrip((prev) => ({ ...prev, [tid]: items }));
         },
         () => {
-          // Non-fatal background aggregate listener; per-trip screens surface full errors
+          if (!activeSet.has(tid)) return;
+          setCloudExpensesByTrip((prev) => ({ ...prev, [tid]: prev[tid] ?? [] }));
         }
       );
     });
@@ -690,8 +697,15 @@ export function useAllExpenses(trips: Trip[]) {
     ? Object.values(cloudExpensesByTrip).flat()
     : (localExpenses ?? []);
 
+  const tripIds = tripIdsKey ? tripIdsKey.split(',').map(Number).filter(Number.isFinite) : [];
+  const cloudReady =
+    tripIds.length === 0 ||
+    tripIds.every((id) => Object.prototype.hasOwnProperty.call(cloudExpensesByTrip, id));
+  const isLoading = !authReady || (user ? !cloudReady : localExpenses === undefined);
+
   return {
     expenses,
+    isLoading,
   };
 }
 
@@ -724,7 +738,9 @@ export function useAllPlaces(trips: Trip[]) {
     setCloudPlacesByTrip((prev) => {
       const next: Record<number, Place[]> = {};
       for (const id of ids) {
-        if (prev[id]) next[id] = prev[id];
+        if (Object.prototype.hasOwnProperty.call(prev, id)) {
+          next[id] = prev[id];
+        }
       }
       return next;
     });
@@ -760,7 +776,8 @@ export function useAllPlaces(trips: Trip[]) {
           setCloudPlacesByTrip((prev) => ({ ...prev, [tid]: items }));
         },
         () => {
-          // Non-fatal background listener
+          if (!activeSet.has(tid)) return;
+          setCloudPlacesByTrip((prev) => ({ ...prev, [tid]: prev[tid] ?? [] }));
         }
       );
     });
@@ -774,7 +791,13 @@ export function useAllPlaces(trips: Trip[]) {
     ? Object.values(cloudPlacesByTrip).flat()
     : (localPlaces ?? []);
 
-  return { places };
+  const tripIds = tripIdsKey ? tripIdsKey.split(',').map(Number).filter(Number.isFinite) : [];
+  const cloudReady =
+    tripIds.length === 0 ||
+    tripIds.every((id) => Object.prototype.hasOwnProperty.call(cloudPlacesByTrip, id));
+  const isLoading = !authReady || (user ? !cloudReady : localPlaces === undefined);
+
+  return { places, isLoading };
 }
 
 export function useAllChecklistItems(trips: Trip[]) {
@@ -806,7 +829,9 @@ export function useAllChecklistItems(trips: Trip[]) {
     setCloudChecklistByTrip((prev) => {
       const next: Record<number, ChecklistItem[]> = {};
       for (const id of ids) {
-        if (prev[id]) next[id] = prev[id];
+        if (Object.prototype.hasOwnProperty.call(prev, id)) {
+          next[id] = prev[id];
+        }
       }
       return next;
     });
@@ -841,7 +866,8 @@ export function useAllChecklistItems(trips: Trip[]) {
           setCloudChecklistByTrip((prev) => ({ ...prev, [tid]: items }));
         },
         () => {
-          // Non-fatal background listener
+          if (!activeSet.has(tid)) return;
+          setCloudChecklistByTrip((prev) => ({ ...prev, [tid]: prev[tid] ?? [] }));
         }
       );
     });
@@ -855,7 +881,13 @@ export function useAllChecklistItems(trips: Trip[]) {
     ? Object.values(cloudChecklistByTrip).flat()
     : (localItems ?? []);
 
-  return { checklistItems };
+  const tripIds = tripIdsKey ? tripIdsKey.split(',').map(Number).filter(Number.isFinite) : [];
+  const cloudReady =
+    tripIds.length === 0 ||
+    tripIds.every((id) => Object.prototype.hasOwnProperty.call(cloudChecklistByTrip, id));
+  const isLoading = !authReady || (user ? !cloudReady : localItems === undefined);
+
+  return { checklistItems, isLoading };
 }
 
 export function useChecklist(tripId: number | undefined) {
@@ -875,6 +907,7 @@ export function useChecklist(tripId: number | undefined) {
   }, [user?.uid, tripId]);
 
   useEffect(() => {
+    setSyncError(null);
     if (!authReady || !user || tripId === undefined) {
       setCloudItems(undefined);
       return;

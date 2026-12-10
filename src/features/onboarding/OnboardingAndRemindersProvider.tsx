@@ -4,7 +4,6 @@ import React, {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -12,6 +11,7 @@ import {
   AlertTriangle,
   Bell,
   CheckSquare,
+  ChevronRight,
   Download,
   Hotel,
   Wallet,
@@ -35,6 +35,7 @@ import {
   type ReminderType,
 } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
   EL01Button,
   EL02Chip,
@@ -49,6 +50,7 @@ import {
   buildPreviewReminder,
   dispatchLocalNotification,
   evaluateActiveReminders,
+  isTripCompleted,
   type ActiveReminder,
 } from '../reminders/reminderEngine';
 import { OnboardingOverlay } from './OnboardingOverlay';
@@ -61,6 +63,50 @@ interface OnboardingAndRemindersContextValue {
   openReminderPreview: (target: 'permission' | ReminderType) => void;
   requestBrowserNotifications: () => Promise<BrowserPermissionState>;
   permissionState: BrowserPermissionState;
+}
+
+interface ReminderSessionState {
+  popupShown: boolean;
+  shownKeys: string[];
+}
+
+const MEMORY_SESSION_FALLBACK = new Map<string, ReminderSessionState>();
+const SESSION_STORAGE_PREFIX = 'tripmate_reminder_session_v1:';
+
+function readReminderSessionState(userScope: string): ReminderSessionState {
+  const key = `${SESSION_STORAGE_PREFIX}${userScope}`;
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const raw = window.sessionStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ReminderSessionState>;
+        return {
+          popupShown: Boolean(parsed.popupShown),
+          shownKeys: Array.isArray(parsed.shownKeys)
+            ? parsed.shownKeys.filter((item): item is string => typeof item === 'string')
+            : [],
+        };
+      }
+    }
+  } catch {
+    // Fallback to in-memory map if sessionStorage is restricted
+  }
+  return MEMORY_SESSION_FALLBACK.get(key) ?? { popupShown: false, shownKeys: [] };
+}
+
+function writeReminderSessionState(
+  userScope: string,
+  next: ReminderSessionState
+): void {
+  const key = `${SESSION_STORAGE_PREFIX}${userScope}`;
+  MEMORY_SESSION_FALLBACK.set(key, next);
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.setItem(key, JSON.stringify(next));
+    }
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
 }
 
 const OnboardingAndRemindersContext =
@@ -77,11 +123,22 @@ export const OnboardingAndRemindersProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => {
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const { trips } = useTrips();
-  const { places } = useAllPlaces(trips);
-  const { expenses } = useAllExpenses(trips);
-  const { checklistItems } = useAllChecklistItems(trips);
+  const { user, authReady } = useAuth();
+  const { defaultCurrency } = useCurrencyPreference();
+  const userScope = user?.uid ?? 'local';
+
+  const { trips, isLoading: tripsLoading } = useTrips();
+  const { places, isLoading: placesLoading } = useAllPlaces(trips);
+  const { expenses, isLoading: expensesLoading } = useAllExpenses(trips);
+  const { checklistItems, isLoading: checklistLoading } =
+    useAllChecklistItems(trips);
+
+  const dataLoading =
+    !authReady ||
+    tripsLoading ||
+    placesLoading ||
+    expensesLoading ||
+    checklistLoading;
 
   const { ready: onboardingReady, completed: onboardingCompleted } =
     useOnboardingState();
@@ -93,7 +150,6 @@ export const OnboardingAndRemindersProvider: React.FC<{
   const [activeDialogReminder, setActiveDialogReminder] =
     useState<ActiveReminder | null>(null);
   const [isPreviewReminder, setIsPreviewReminder] = useState(false);
-  const [dismissedToastKey, setDismissedToastKey] = useState<string | null>(null);
   const [previewBudgetToast, setPreviewBudgetToast] =
     useState<ActiveReminder | null>(null);
   const [exportingBackup, setExportingBackup] = useState(false);
@@ -101,13 +157,35 @@ export const OnboardingAndRemindersProvider: React.FC<{
     () => readBrowserPermission()
   );
 
-  const shownThisSessionRef = useRef<Set<string>>(new Set());
+  const [sessionState, setSessionState] = useState<ReminderSessionState>(() =>
+    readReminderSessionState('local')
+  );
+  const [sessionReadyForScope, setSessionReadyForScope] = useState<string | null>(
+    null
+  );
+
+  // Sync per-user session reminder tracking whenever user scope resolves/changes
+  useEffect(() => {
+    if (!authReady) return;
+    setSessionState(readReminderSessionState(userScope));
+    setSessionReadyForScope(userScope);
+    setActiveDialogReminder(null);
+    setIsPreviewReminder(false);
+    setPreviewBudgetToast(null);
+  }, [authReady, userScope]);
 
   const showFirstRunOnboarding = onboardingReady && !onboardingCompleted;
   const onboardingOpen = manualOnboardingOpen || showFirstRunOnboarding;
 
   const activeReminders = useMemo(() => {
-    if (!onboardingCompleted || !prefsReady || !runtimeReady) return [];
+    if (
+      dataLoading ||
+      !onboardingCompleted ||
+      !prefsReady ||
+      !runtimeReady
+    ) {
+      return [];
+    }
     return evaluateActiveReminders({
       trips,
       places,
@@ -115,8 +193,10 @@ export const OnboardingAndRemindersProvider: React.FC<{
       checklistItems,
       prefs,
       state: runtimeState,
+      defaultCurrency,
     });
   }, [
+    dataLoading,
     onboardingCompleted,
     prefsReady,
     runtimeReady,
@@ -126,25 +206,52 @@ export const OnboardingAndRemindersProvider: React.FC<{
     checklistItems,
     prefs,
     runtimeState,
+    defaultCurrency,
   ]);
 
-  const activeBudgetReminder = useMemo(
-    () => activeReminders.find((r) => r.type === 'budget') ?? null,
-    [activeReminders]
-  );
+  const closeReminderDialog = useCallback(() => {
+    setActiveDialogReminder(null);
+    setIsPreviewReminder(false);
+  }, []);
 
-  const toastBudgetReminder = useMemo(() => {
-    if (previewBudgetToast && previewBudgetToast.type === 'budget') {
-      return previewBudgetToast;
-    }
-    if (
-      activeBudgetReminder &&
-      dismissedToastKey !== activeBudgetReminder.dedupKey
-    ) {
-      return activeBudgetReminder;
-    }
-    return null;
-  }, [previewBudgetToast, activeBudgetReminder, dismissedToastKey]);
+  const navigateToReminderScreen = useCallback(
+    (reminder: ActiveReminder) => {
+      setPreviewBudgetToast(null);
+      closeReminderDialog();
+
+      if (reminder.type === 'checkin') {
+        if (reminder.trip.id !== undefined) {
+          navigate(`/trips/${reminder.trip.id}?day=${reminder.day}`);
+        } else {
+          navigate('/trips');
+        }
+        return;
+      }
+
+      if (reminder.type === 'packing') {
+        if (reminder.trip.id !== undefined) {
+          navigate(`/trips/${reminder.trip.id}?tab=packing`);
+        } else {
+          navigate('/trips');
+        }
+        return;
+      }
+
+      if (reminder.type === 'budget') {
+        if (reminder.trip.id !== undefined) {
+          navigate(`/budget?tripId=${reminder.trip.id}`);
+        } else {
+          navigate('/budget');
+        }
+        return;
+      }
+
+      if (reminder.type === 'backup') {
+        navigate('/settings/backup');
+      }
+    },
+    [closeReminderDialog, navigate]
+  );
 
   const requestBrowserNotifications =
     useCallback(async (): Promise<BrowserPermissionState> => {
@@ -176,6 +283,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
   // Trigger first-launch RMD-01 if onboarding is already completed but prompt hasn't been shown
   useEffect(() => {
     if (
+      authReady &&
       onboardingReady &&
       onboardingCompleted &&
       !onboardingOpen &&
@@ -186,6 +294,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
       setPermissionDialogOpen(true);
     }
   }, [
+    authReady,
     onboardingReady,
     onboardingCompleted,
     onboardingOpen,
@@ -194,9 +303,33 @@ export const OnboardingAndRemindersProvider: React.FC<{
     permissionDialogOpen,
   ]);
 
-  // Fire local notifications & queue one reminder dialog automatically when active
+  // Automatically close an open live reminder if its target trip was deleted or marked completed
+  useEffect(() => {
+    if (!activeDialogReminder || isPreviewReminder || dataLoading) return;
+
+    if (activeDialogReminder.type === 'backup') {
+      const hasActiveTrips = trips.some(
+        (t) => t.id !== undefined && !isTripCompleted(t)
+      );
+      if (!hasActiveTrips) {
+        closeReminderDialog();
+      }
+      return;
+    }
+
+    const tripId = activeDialogReminder.trip.id;
+    const hostTrip =
+      tripId !== undefined ? trips.find((t) => t.id === tripId) : undefined;
+    if (!hostTrip || isTripCompleted(hostTrip)) {
+      closeReminderDialog();
+    }
+  }, [activeDialogReminder, isPreviewReminder, dataLoading, trips, closeReminderDialog]);
+
+  // Fire browser notifications once per dedupKey & show reminder popup at most ONCE per user session
   useEffect(() => {
     if (
+      dataLoading ||
+      sessionReadyForScope !== userScope ||
       !onboardingReady ||
       !onboardingCompleted ||
       onboardingOpen ||
@@ -221,25 +354,37 @@ export const OnboardingAndRemindersProvider: React.FC<{
           } else if (reminder.type === 'budget') {
             body = `${reminder.pctUsed}% of ${reminder.trip.name} budget used (${reminder.perDayAmountFormatted}/day left)`;
           } else {
-            body = `${reminder.tripCount} trips stored · ${reminder.lastBackupText}`;
+            body = `${reminder.tripCount} active ${
+              reminder.tripCount === 1 ? 'trip' : 'trips'
+            } stored · ${reminder.lastBackupText}`;
           }
-          void dispatchLocalNotification(reminder.title, body, reminder.dedupKey);
+          void dispatchLocalNotification(reminder.title, body, reminder.dedupKey, () =>
+            navigateToReminderScreen(reminder)
+          );
           void markReminderNotified(reminder.dedupKey);
         }
       });
     }
 
-    if (!activeDialogReminder) {
-      const nextToShow = activeReminders.find(
-        (r) => !shownThisSessionRef.current.has(r.dedupKey)
-      );
+    // Strictly show at most ONE in-app reminder pop-up per user session
+    if (!sessionState.popupShown && !activeDialogReminder) {
+      const shownSet = new Set(sessionState.shownKeys);
+      const nextToShow = activeReminders.find((r) => !shownSet.has(r.dedupKey));
       if (nextToShow) {
-        shownThisSessionRef.current.add(nextToShow.dedupKey);
+        const nextSession: ReminderSessionState = {
+          popupShown: true,
+          shownKeys: [...sessionState.shownKeys, nextToShow.dedupKey],
+        };
+        writeReminderSessionState(userScope, nextSession);
+        setSessionState(nextSession);
         setIsPreviewReminder(false);
         setActiveDialogReminder(nextToShow);
       }
     }
   }, [
+    dataLoading,
+    sessionReadyForScope,
+    userScope,
     onboardingReady,
     onboardingCompleted,
     onboardingOpen,
@@ -251,7 +396,9 @@ export const OnboardingAndRemindersProvider: React.FC<{
     activeReminders,
     permissionState,
     runtimeState.notifiedKeys,
+    sessionState,
     activeDialogReminder,
+    navigateToReminderScreen,
   ]);
 
   const handlePermissionAllow = async () => {
@@ -277,18 +424,12 @@ export const OnboardingAndRemindersProvider: React.FC<{
     });
   };
 
-  const closeReminderDialog = () => {
-    setActiveDialogReminder(null);
-    setIsPreviewReminder(false);
-  };
-
   const handleSnoozeOrDismiss = (
     reminder: ActiveReminder,
     mode: 'snooze-1h' | 'snooze-12h' | 'snooze-24h' | 'dismiss'
   ) => {
     const wasPreview = isPreviewReminder;
     if (reminder.type === 'budget') {
-      setDismissedToastKey(reminder.dedupKey);
       setPreviewBudgetToast(null);
     }
     closeReminderDialog();
@@ -306,46 +447,13 @@ export const OnboardingAndRemindersProvider: React.FC<{
     }
   };
 
-  const handlePrimaryReminderAction = async (reminder: ActiveReminder) => {
-    if (reminder.type === 'checkin') {
+  const handleBackupExportAction = async () => {
+    setExportingBackup(true);
+    try {
+      await exportWayfarerBackupJSON(user?.uid);
+    } finally {
+      setExportingBackup(false);
       closeReminderDialog();
-      if (reminder.trip.id !== undefined) {
-        navigate(`/trips/${reminder.trip.id}?day=${reminder.day}`);
-      } else {
-        navigate('/trips');
-      }
-      return;
-    }
-
-    if (reminder.type === 'packing') {
-      closeReminderDialog();
-      if (reminder.trip.id !== undefined) {
-        navigate(`/trips/${reminder.trip.id}?tab=packing`);
-      } else {
-        navigate('/trips');
-      }
-      return;
-    }
-
-    if (reminder.type === 'budget') {
-      setPreviewBudgetToast(null);
-      closeReminderDialog();
-      if (reminder.trip.id !== undefined) {
-        navigate(`/budget?tripId=${reminder.trip.id}`);
-      } else {
-        navigate('/budget');
-      }
-      return;
-    }
-
-    if (reminder.type === 'backup') {
-      setExportingBackup(true);
-      try {
-        await exportWayfarerBackupJSON(user?.uid);
-      } finally {
-        setExportingBackup(false);
-        closeReminderDialog();
-      }
     }
   };
 
@@ -365,7 +473,8 @@ export const OnboardingAndRemindersProvider: React.FC<{
         places,
         expenses,
         checklistItems,
-        runtimeState
+        runtimeState,
+        defaultCurrency
       );
       setIsPreviewReminder(true);
       setActiveDialogReminder(preview);
@@ -373,7 +482,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
         setPreviewBudgetToast(preview);
       }
     },
-    [trips, places, expenses, checklistItems, runtimeState]
+    [trips, places, expenses, checklistItems, runtimeState, defaultCurrency]
   );
 
   const contextValue = useMemo<OnboardingAndRemindersContextValue>(
@@ -464,7 +573,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
               </EL01Button>
               <EL01Button
                 variant="primary"
-                onClick={() => void handlePrimaryReminderAction(activeDialogReminder)}
+                onClick={() => navigateToReminderScreen(activeDialogReminder)}
               >
                 Open stay
               </EL01Button>
@@ -473,8 +582,12 @@ export const OnboardingAndRemindersProvider: React.FC<{
         }
       >
         {activeDialogReminder?.type === 'checkin' && (
-          <div className="flex flex-col gap-3 py-2">
-            <div className="glass rounded-[var(--r-tile)] p-4 flex items-start gap-3.5">
+          <button
+            type="button"
+            onClick={() => navigateToReminderScreen(activeDialogReminder)}
+            className="w-full text-left flex flex-col gap-3 py-2 cursor-pointer group"
+          >
+            <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5 group-hover:bg-[var(--tint)] transition-colors">
               <EL14IconTile className="w-11 h-11 rounded-[14px]">
                 <Hotel size={20} strokeWidth={2} />
               </EL14IconTile>
@@ -491,8 +604,13 @@ export const OnboardingAndRemindersProvider: React.FC<{
                   </p>
                 )}
               </div>
+              <ChevronRight
+                size={18}
+                strokeWidth={2}
+                className="text-[var(--t2)] group-hover:text-[var(--a)] shrink-0 transition-colors"
+              />
             </div>
-          </div>
+          </button>
         )}
       </EL15GlassDialog>
 
@@ -526,7 +644,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
               </EL01Button>
               <EL01Button
                 variant="primary"
-                onClick={() => void handlePrimaryReminderAction(activeDialogReminder)}
+                onClick={() => navigateToReminderScreen(activeDialogReminder)}
               >
                 Review list
               </EL01Button>
@@ -535,44 +653,57 @@ export const OnboardingAndRemindersProvider: React.FC<{
         }
       >
         {activeDialogReminder?.type === 'packing' && (
-          <div className="flex flex-col gap-3.5 py-2">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <EL14IconTile className="w-11 h-11 rounded-[14px]">
-                  <CheckSquare size={20} strokeWidth={2} />
-                </EL14IconTile>
-                <div>
-                  <div className="text-[15px] font-bold text-[var(--t)] tabular-nums">
-                    {activeDialogReminder.unpackedCount}{' '}
-                    {activeDialogReminder.unpackedCount === 1 ? 'item' : 'items'} unpacked
-                  </div>
-                  <div className="text-[12px] font-medium text-[var(--t2)] tabular-nums">
-                    {activeDialogReminder.totalCount -
-                      activeDialogReminder.unpackedCount}{' '}
-                    of {activeDialogReminder.totalCount} packed
+          <button
+            type="button"
+            onClick={() => navigateToReminderScreen(activeDialogReminder)}
+            className="w-full text-left flex flex-col gap-3.5 py-2 cursor-pointer group"
+          >
+            <div className="glass rounded-[var(--r-tile)] p-3.5 flex flex-col gap-3 group-hover:bg-[var(--tint)] transition-colors">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <EL14IconTile className="w-11 h-11 rounded-[14px]">
+                    <CheckSquare size={20} strokeWidth={2} />
+                  </EL14IconTile>
+                  <div className="min-w-0">
+                    <div className="text-[15px] font-bold text-[var(--t)] tabular-nums">
+                      {activeDialogReminder.unpackedCount}{' '}
+                      {activeDialogReminder.unpackedCount === 1 ? 'item' : 'items'} unpacked
+                    </div>
+                    <div className="text-[12px] font-medium text-[var(--t2)] tabular-nums">
+                      {activeDialogReminder.totalCount -
+                        activeDialogReminder.unpackedCount}{' '}
+                      of {activeDialogReminder.totalCount} packed
+                    </div>
                   </div>
                 </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <EL02Chip
+                    tone="warning"
+                    label={`${activeDialogReminder.unpackedCount} left`}
+                  />
+                  <ChevronRight
+                    size={18}
+                    strokeWidth={2}
+                    className="text-[var(--t2)] group-hover:text-[var(--a)] shrink-0 transition-colors"
+                  />
+                </div>
               </div>
-              <EL02Chip
-                tone="warning"
-                label={`${activeDialogReminder.unpackedCount} left`}
-              />
-            </div>
 
-            {activeDialogReminder.sampleItems.length > 0 && (
-              <div className="glass rounded-[var(--r-tile)] p-3.5 flex flex-col gap-1.5">
-                {activeDialogReminder.sampleItems.map((text, idx) => (
-                  <div
-                    key={`${text}-${idx}`}
-                    className="flex items-center gap-2 text-[13px] font-medium text-[var(--t)]"
-                  >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--a)] shrink-0" />
-                    <span className="truncate">{text}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+              {activeDialogReminder.sampleItems.length > 0 && (
+                <div className="flex flex-col gap-1.5 pt-1 border-t border-[var(--glass-b)]">
+                  {activeDialogReminder.sampleItems.map((text, idx) => (
+                    <div
+                      key={`${text}-${idx}`}
+                      className="flex items-center gap-2 text-[13px] font-medium text-[var(--t)]"
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--a)] shrink-0" />
+                      <span className="truncate">{text}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </button>
         )}
       </EL15GlassDialog>
 
@@ -602,7 +733,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
               </EL01Button>
               <EL01Button
                 variant="primary"
-                onClick={() => void handlePrimaryReminderAction(activeDialogReminder)}
+                onClick={() => navigateToReminderScreen(activeDialogReminder)}
               >
                 View budget
               </EL01Button>
@@ -611,30 +742,41 @@ export const OnboardingAndRemindersProvider: React.FC<{
         }
       >
         {activeDialogReminder?.type === 'budget' && (
-          <div className="flex flex-col gap-4 py-2">
-            <div className="glass rounded-[var(--r-tile)] p-4 flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => navigateToReminderScreen(activeDialogReminder)}
+            className="w-full text-left flex flex-col gap-4 py-2 cursor-pointer group"
+          >
+            <div className="glass rounded-[var(--r-tile)] p-4 flex flex-col gap-3 group-hover:bg-[var(--tint)] transition-colors">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <EL14IconTile
                     style={{ background: 'var(--warn)', color: '#FFFFFF' }}
                   >
                     <Wallet size={18} strokeWidth={2} />
                   </EL14IconTile>
-                  <span className="text-[14px] font-bold text-[var(--t)] tabular-nums">
+                  <span className="text-[14px] font-bold text-[var(--t)] tabular-nums truncate">
                     {formatCurrency(
                       activeDialogReminder.spent,
-                      activeDialogReminder.trip.currency
+                      activeDialogReminder.displayCurrency
                     )}{' '}
                     / {formatCurrency(
                       activeDialogReminder.budget,
-                      activeDialogReminder.trip.currency
+                      activeDialogReminder.displayCurrency
                     )}
                   </span>
                 </div>
-                <EL02Chip
-                  tone={activeDialogReminder.isOverBudget ? 'danger' : 'warning'}
-                  label={`${activeDialogReminder.pctUsed}% used`}
-                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <EL02Chip
+                    tone={activeDialogReminder.isOverBudget ? 'danger' : 'warning'}
+                    label={`${activeDialogReminder.pctUsed}% used`}
+                  />
+                  <ChevronRight
+                    size={16}
+                    strokeWidth={2}
+                    className="text-[var(--t2)] group-hover:text-[var(--a)] shrink-0 transition-colors"
+                  />
+                </div>
               </div>
 
               <EL07ProgressBar
@@ -662,15 +804,16 @@ export const OnboardingAndRemindersProvider: React.FC<{
                 </span>
               </div>
             </div>
-          </div>
+          </button>
         )}
       </EL15GlassDialog>
 
-      {/* RMD-04 Tablet/Desktop 340px Glass Toast (EL-16) at top right */}
-      {toastBudgetReminder && toastBudgetReminder.type === 'budget' && (
+      {/* RMD-04 Preview-only Tablet/Desktop 340px Glass Toast (EL-16) */}
+      {previewBudgetToast && previewBudgetToast.type === 'budget' && (
         <div
           role="status"
           aria-live="polite"
+          onClick={() => navigateToReminderScreen(previewBudgetToast)}
           style={{
             background: 'var(--dlg)',
             border: '1px solid var(--dlg-b)',
@@ -679,13 +822,13 @@ export const OnboardingAndRemindersProvider: React.FC<{
             boxShadow: 'var(--hi-dlg), var(--shadow-dlg)',
             borderRadius: 'var(--r-card)',
           }}
-          className="hidden min-[700px]:flex fixed top-5 right-5 z-[1250] w-[340px] max-w-[calc(100vw-28px)] p-4 flex-col gap-3"
+          className="hidden min-[700px]:flex fixed top-5 right-5 z-[1250] w-[340px] max-w-[calc(100vw-28px)] p-4 flex-col gap-3 cursor-pointer"
         >
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <EL14IconTile
                 style={{
-                  background: toastBudgetReminder.isOverBudget
+                  background: previewBudgetToast.isOverBudget
                     ? 'var(--danger)'
                     : 'var(--warn)',
                   color: '#FFFFFF',
@@ -698,20 +841,17 @@ export const OnboardingAndRemindersProvider: React.FC<{
                   80% of budget used
                 </div>
                 <div className="text-[12px] font-medium text-[var(--t2)] truncate tabular-nums">
-                  {toastBudgetReminder.trip.name} ·{' '}
-                  {toastBudgetReminder.perDayAmountFormatted}/day
+                  {previewBudgetToast.trip.name} ·{' '}
+                  {previewBudgetToast.perDayAmountFormatted}/day
                 </div>
               </div>
             </div>
             <EL08IconButton
               variant="ghost"
               aria-label="Close budget alert"
-              onClick={() => {
-                setDismissedToastKey(toastBudgetReminder.dedupKey);
+              onClick={(e) => {
+                e.stopPropagation();
                 setPreviewBudgetToast(null);
-                if (!isPreviewReminder) {
-                  void dismissReminderKey(toastBudgetReminder.dedupKey);
-                }
               }}
             >
               <X size={16} strokeWidth={2} />
@@ -719,9 +859,9 @@ export const OnboardingAndRemindersProvider: React.FC<{
           </div>
 
           <EL07ProgressBar
-            tone={toastBudgetReminder.isOverBudget ? 'danger' : 'warning'}
-            value={toastBudgetReminder.spent}
-            max={toastBudgetReminder.budget}
+            tone={previewBudgetToast.isOverBudget ? 'danger' : 'warning'}
+            value={previewBudgetToast.spent}
+            max={previewBudgetToast.budget}
             height="sm"
           />
 
@@ -729,12 +869,9 @@ export const OnboardingAndRemindersProvider: React.FC<{
             <EL01Button
               variant="glass"
               size="sm"
-              onClick={() => {
-                setDismissedToastKey(toastBudgetReminder.dedupKey);
+              onClick={(e) => {
+                e.stopPropagation();
                 setPreviewBudgetToast(null);
-                if (!isPreviewReminder) {
-                  void dismissReminderKey(toastBudgetReminder.dedupKey);
-                }
               }}
             >
               Dismiss
@@ -742,13 +879,9 @@ export const OnboardingAndRemindersProvider: React.FC<{
             <EL01Button
               variant="primary"
               size="sm"
-              onClick={() => {
-                setPreviewBudgetToast(null);
-                if (toastBudgetReminder.trip.id !== undefined) {
-                  navigate(`/budget?tripId=${toastBudgetReminder.trip.id}`);
-                } else {
-                  navigate('/budget');
-                }
+              onClick={(e) => {
+                e.stopPropagation();
+                navigateToReminderScreen(previewBudgetToast);
               }}
             >
               View budget
@@ -781,7 +914,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
                 variant="primary"
                 loading={exportingBackup}
                 startIcon={<Download size={16} strokeWidth={2} />}
-                onClick={() => void handlePrimaryReminderAction(activeDialogReminder)}
+                onClick={() => void handleBackupExportAction()}
               >
                 Export JSON
               </EL01Button>
@@ -790,12 +923,16 @@ export const OnboardingAndRemindersProvider: React.FC<{
         }
       >
         {activeDialogReminder?.type === 'backup' && (
-          <div className="flex flex-col gap-3 py-2">
-            <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5">
+          <button
+            type="button"
+            onClick={() => navigateToReminderScreen(activeDialogReminder)}
+            className="w-full text-left flex flex-col gap-3 py-2 cursor-pointer group"
+          >
+            <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5 group-hover:bg-[var(--tint)] transition-colors">
               <EL14IconTile className="w-11 h-11 rounded-[14px]">
                 <Download size={20} strokeWidth={2} />
               </EL14IconTile>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="text-[14px] font-bold text-[var(--t)] tabular-nums">
                   {activeDialogReminder.tripCount}{' '}
                   {activeDialogReminder.tripCount === 1 ? 'trip' : 'trips'} ready to
@@ -805,8 +942,13 @@ export const OnboardingAndRemindersProvider: React.FC<{
                   {activeDialogReminder.lastBackupText}
                 </div>
               </div>
+              <ChevronRight
+                size={18}
+                strokeWidth={2}
+                className="text-[var(--t2)] group-hover:text-[var(--a)] shrink-0 transition-colors"
+              />
             </div>
-          </div>
+          </button>
         )}
       </EL15GlassDialog>
     </OnboardingAndRemindersContext.Provider>

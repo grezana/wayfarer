@@ -1,7 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, MapPin, MoreVertical, Pencil, Trash2 } from 'lucide-react';
 import type { Trip } from '../../db';
 import { EL02Chip, EL05Card, EL08IconButton, GlassMenuPortal } from '../../components/glass';
+import { useThemePreference } from '../../theme/ThemePreferenceContext';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
+import { convertTripBudgetToCurrency } from '../expenses/expenseCategories';
 import { formatCurrency, getTripDurationDays } from './tripCovers';
 
 function formatFromToDate(startDate: string, endDate: string): string {
@@ -54,6 +57,111 @@ function resolveThemeToken(cover?: string): { themeVar: string; imageUrl: string
   return { themeVar: 'var(--thm-1)', imageUrl: null };
 }
 
+const imageLuminanceCache = new Map<string, number>();
+
+function sampleCoverImageLuminance(img: HTMLImageElement): number | null {
+  try {
+    const width = 32;
+    const height = 24;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return null;
+
+    const targetRatio = width / height;
+    const imgRatio = iw / ih;
+    let sx = 0;
+    let sy = 0;
+    let sw = iw;
+    let sh = ih;
+
+    if (imgRatio > targetRatio) {
+      sw = ih * targetRatio;
+      sx = (iw - sw) / 2;
+    } else {
+      sh = iw / targetRatio;
+      sy = (ih - sh) / 2;
+    }
+
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
+
+    // Sample the vertical band behind the TripCard h2 heading (~25%-66%)
+    const { data } = ctx.getImageData(0, 6, width, 10);
+    let totalLum = 0;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 13) continue;
+      const lum = (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+      totalLum += lum;
+      count += 1;
+    }
+    return count > 0 ? totalLum / count : null;
+  } catch {
+    return null;
+  }
+}
+
+function useImageHeadingTone(
+  imageUrl: string | null,
+  resolvedMode: 'light' | 'dark'
+): 'white' | 'black' | null {
+  const [rawLuminance, setRawLuminance] = useState<number | null>(() =>
+    imageUrl ? imageLuminanceCache.get(imageUrl) ?? null : null
+  );
+
+  useEffect(() => {
+    if (!imageUrl) {
+      setRawLuminance(null);
+      return;
+    }
+    const cached = imageLuminanceCache.get(imageUrl);
+    if (cached !== undefined) {
+      setRawLuminance(cached);
+      return;
+    }
+
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+
+    img.onload = () => {
+      if (cancelled) return;
+      const lum = sampleCoverImageLuminance(img);
+      if (lum !== null) {
+        imageLuminanceCache.set(imageUrl, lum);
+        setRawLuminance(lum);
+      }
+    };
+    img.onerror = () => {
+      if (!cancelled) setRawLuminance(null);
+    };
+    img.src = imageUrl;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [imageUrl]);
+
+  if (!imageUrl) return null;
+
+  // In dark mode, card backdrop + scrim keeps the title zone dark, so white heading stays high-contrast.
+  if (resolvedMode === 'dark') {
+    const effectiveDarkLum = (rawLuminance ?? 0.35) * 0.22 + 0.03 * 0.78;
+    return effectiveDarkLum > 0.52 ? 'black' : 'white';
+  }
+
+  // In light mode, dark/medium-rich images (lum <= 0.60) use crisp white; bright/pale images (> 0.60) use black.
+  const sampled = rawLuminance ?? 0.38;
+  return sampled > 0.60 ? 'black' : 'white';
+}
+
 interface TripCardProps {
   trip: Trip;
   onSelect: (trip: Trip) => void;
@@ -69,29 +177,55 @@ export const TripCard: React.FC<TripCardProps> = ({
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const { resolvedMode } = useThemePreference();
+  const { defaultCurrency } = useCurrencyPreference();
 
   const { themeVar, imageUrl } = resolveThemeToken(trip.cover);
+  const headingTone = useImageHeadingTone(imageUrl, resolvedMode);
   const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
+  const displayBudget = convertTripBudgetToCurrency(trip, defaultCurrency);
 
   return (
     <EL05Card
       padding="none"
       interactive
-      themeColor={themeVar}
+      themeColor={imageUrl ? undefined : themeVar}
       className="group relative flex flex-col justify-between overflow-hidden min-h-[218px]"
     >
       {imageUrl && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-25 dark:opacity-35"
-          style={{
-            backgroundImage: `url("${imageUrl}")`,
-            maskImage:
-              'linear-gradient(180deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, rgba(0,0,0,0.08) 100%)',
-            WebkitMaskImage:
-              'linear-gradient(180deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 55%, rgba(0,0,0,0.08) 100%)',
-          }}
-        />
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-85 brightness-[0.86] contrast-[1.06] dark:opacity-55 dark:brightness-100 dark:contrast-100 transition-opacity duration-300"
+            style={{
+              backgroundImage: `url("${imageUrl}")`,
+              maskImage:
+                'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.62) 48%, rgba(0,0,0,0.08) 88%, rgba(0,0,0,0) 100%)',
+              WebkitMaskImage:
+                'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.62) 48%, rgba(0,0,0,0.08) 88%, rgba(0,0,0,0) 100%)',
+            }}
+          />
+          {/* Light mode gradient overlay: darker top/mid tint behind white headings, lighter base behind black headings */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 dark:hidden"
+            style={{
+              background:
+                headingTone === 'black'
+                  ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, color-mix(in srgb, var(--bg) 38%, transparent) 46%, color-mix(in srgb, var(--bg) 86%, transparent) 100%)'
+                  : 'linear-gradient(180deg, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.24) 48%, color-mix(in srgb, var(--bg) 68%, transparent) 78%, color-mix(in srgb, var(--bg) 92%, transparent) 100%)',
+            }}
+          />
+          {/* Dark mode gradient overlay: unchanged */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 hidden dark:block"
+            style={{
+              background:
+                'linear-gradient(180deg, color-mix(in srgb, var(--bg) 22%, transparent) 0%, color-mix(in srgb, var(--bg) 52%, transparent) 55%, color-mix(in srgb, var(--bg) 82%, transparent) 100%)',
+            }}
+          />
+        </>
       )}
 
       {/* Full-card clickable area */}
@@ -110,7 +244,18 @@ export const TripCard: React.FC<TripCardProps> = ({
 
         {/* Middle: Name (.card-title 24px/800) + MapPin + Destination */}
         <div className="mt-5 mb-4 min-w-0">
-          <h2 className="card-title text-[var(--t)] truncate">{trip.name}</h2>
+          <h2
+            className="card-title truncate transition-colors duration-200"
+            style={
+              headingTone === 'white'
+                ? { color: '#FFFFFF', textShadow: '0 1px 12px rgba(0, 0, 0, 0.42)' }
+                : headingTone === 'black'
+                  ? { color: '#09090B', textShadow: '0 1px 10px rgba(255, 255, 255, 0.32)' }
+                  : { color: 'var(--t)' }
+            }
+          >
+            {trip.name}
+          </h2>
           <div className="mt-2 flex items-center gap-2 text-[var(--t2)] min-w-0">
             <MapPin
               size={16}
@@ -118,7 +263,18 @@ export const TripCard: React.FC<TripCardProps> = ({
               className="shrink-0 text-[var(--a)]"
               aria-hidden="true"
             />
-            <span className="text-[14px] font-medium truncate">{trip.destination}</span>
+            <span
+              className="text-[14px] font-medium truncate transition-colors duration-200"
+              style={
+                headingTone === 'white'
+                  ? { color: '#FFFFFF', textShadow: '0 1px 10px rgba(0, 0, 0, 0.42)' }
+                  : headingTone === 'black'
+                    ? { color: '#09090B', textShadow: '0 1px 8px rgba(255, 255, 255, 0.32)' }
+                    : undefined
+              }
+            >
+              {trip.destination}
+            </span>
           </div>
         </div>
 
@@ -135,7 +291,7 @@ export const TripCard: React.FC<TripCardProps> = ({
             tone="accent"
             label={
               <span className="tabular-nums">
-                {formatCurrency(trip.budget, trip.currency)}
+                {formatCurrency(displayBudget, defaultCurrency)}
               </span>
             }
           />

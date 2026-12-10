@@ -37,6 +37,142 @@ export const COVER_PRESETS: CoverPreset[] = [
   },
 ];
 
+/**
+ * Theme presets displayed in the Trip Form picker (5 color gradients + 6th online image button).
+ * 'bamboo-grove' remains in COVER_PRESETS above for backward compatibility with existing trips.
+ */
+export const PICKER_COVER_PRESETS: CoverPreset[] = COVER_PRESETS.filter(
+  (preset) => preset.id !== 'bamboo-grove'
+);
+
+export function isCustomCoverImage(cover?: string): boolean {
+  return Boolean(cover && /^https?:\/\//i.test(cover.trim()));
+}
+
+const NON_PHOTO_IMAGE_PATTERN =
+  /(\.svg($|\?)|flag_of|coat_of_arms|locator|location_map|blankmap|blank_map|emblem|seal_of|logo|pictogram|icon|map_of_|map\.png|route_map)/i;
+
+function isUsableDestinationImage(url?: string, width?: number, height?: number): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!/^https:\/\//i.test(trimmed) || trimmed.length > 1000) return false;
+  if (NON_PHOTO_IMAGE_PATTERN.test(trimmed)) return false;
+  if (typeof width === 'number' && width < 280) return false;
+  if (typeof width === 'number' && typeof height === 'number' && height > width * 1.65) {
+    return false;
+  }
+  return true;
+}
+
+interface WikiSummaryResponse {
+  thumbnail?: { source?: string; width?: number; height?: number };
+  originalimage?: { source?: string; width?: number; height?: number };
+}
+
+interface WikiQueryPage {
+  index?: number;
+  thumbnail?: { source?: string; width?: number; height?: number };
+  original?: { source?: string; width?: number; height?: number };
+}
+
+interface WikiQueryResponse {
+  query?: {
+    pages?: Record<string, WikiQueryPage>;
+  };
+}
+
+/**
+ * Fetches popular online landmark / city photographs matching a destination
+ * via public CORS-enabled Wikipedia / Wikimedia endpoints (no API key required).
+ */
+export async function fetchDestinationCoverImages(destination: string): Promise<string[]> {
+  const clean = destination.replace(/\s*\([^)]*\)/g, '').trim();
+  if (!clean) return [];
+
+  const primaryPart = clean.split(',')[0]?.trim() || clean;
+  const candidates: string[] = [];
+  const seen = new Set<string>();
+
+  const pushCandidate = (url?: string, width?: number, height?: number) => {
+    if (!isUsableDestinationImage(url, width, height)) return;
+    if (!seen.has(url)) {
+      seen.add(url);
+      candidates.push(url);
+    }
+  };
+
+  const fetchSummaryForTerm = async (term: string) => {
+    const slug = term.replace(/\s+/g, '_');
+    try {
+      const res = await fetch(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(slug)}`
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as WikiSummaryResponse;
+      pushCandidate(
+        data.thumbnail?.source,
+        data.thumbnail?.width,
+        data.thumbnail?.height
+      );
+      if (!data.thumbnail?.source) {
+        pushCandidate(
+          data.originalimage?.source,
+          data.originalimage?.width,
+          data.originalimage?.height
+        );
+      }
+    } catch {
+      // ignore and rely on search fallback
+    }
+  };
+
+  const fetchSearchForTerm = async (term: string) => {
+    try {
+      const params = new URLSearchParams({
+        action: 'query',
+        generator: 'search',
+        gsrsearch: term,
+        gsrlimit: '6',
+        prop: 'pageimages',
+        piprop: 'thumbnail|original',
+        pithumbsize: '1200',
+        format: 'json',
+        origin: '*',
+      });
+      const res = await fetch(`https://en.wikipedia.org/w/api.php?${params.toString()}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as WikiQueryResponse;
+      const pages = Object.values(data.query?.pages ?? {}).sort(
+        (a, b) => (a.index ?? 99) - (b.index ?? 99)
+      );
+      for (const page of pages) {
+        pushCandidate(
+          page.thumbnail?.source,
+          page.thumbnail?.width,
+          page.thumbnail?.height
+        );
+        if (!page.thumbnail?.source) {
+          pushCandidate(
+            page.original?.source,
+            page.original?.width,
+            page.original?.height
+          );
+        }
+      }
+    } catch {
+      // ignore network/search error
+    }
+  };
+
+  await Promise.all([fetchSummaryForTerm(clean), fetchSearchForTerm(clean)]);
+
+  if (candidates.length === 0 && primaryPart && primaryPart !== clean) {
+    await Promise.all([fetchSummaryForTerm(primaryPart), fetchSearchForTerm(primaryPart)]);
+  }
+
+  return candidates.slice(0, 6);
+}
+
 export const CURRENCIES = [
   { code: 'SGD', label: 'SGD — Singapore Dollar' },
   { code: 'MYR', label: 'MYR — Malaysian Ringgit' },
@@ -71,6 +207,9 @@ export function formatDateRange(startDate: string, endDate: string): string {
   if (!startDate || !endDate) return '';
   const start = new Date(`${startDate}T00:00:00`);
   const end = new Date(`${endDate}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return `${startDate} – ${endDate}`;
+  }
 
   const sameYear = start.getFullYear() === end.getFullYear();
   const sameMonth = sameYear && start.getMonth() === end.getMonth();

@@ -1,9 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ImagePlus, Loader2, RefreshCw } from 'lucide-react';
 import type { NewTrip, Trip } from '../../db';
-import { COVER_PRESETS } from './tripCovers';
+import {
+  COVER_PRESETS,
+  PICKER_COVER_PRESETS,
+  fetchDestinationCoverImages,
+  isCustomCoverImage,
+} from './tripCovers';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { GlassCurrencyField } from '../../components/GlassCurrencyField';
 import { EL01Button, EL03Input, EL15GlassDialog } from '../../components/glass';
+import { getLocalISODate } from '../../utils/localDate';
 
 interface TripFormDialogProps {
   open: boolean;
@@ -12,13 +19,9 @@ interface TripFormDialogProps {
   onSave: (data: NewTrip, existingId?: number) => Promise<void>;
 }
 
-const getTodayISO = () => new Date().toISOString().split('T')[0];
+const getTodayISO = () => getLocalISODate(0);
 
-const getPlusDaysISO = (days: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().split('T')[0];
-};
+const getPlusDaysISO = (days: number) => getLocalISODate(days);
 
 export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   open,
@@ -26,14 +29,26 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   onClose,
   onSave,
 }) => {
+  const { defaultCurrency } = useCurrencyPreference();
   const [name, setName] = useState('');
   const [destination, setDestination] = useState('');
   const [startDate, setStartDate] = useState(getTodayISO());
   const [endDate, setEndDate] = useState(getPlusDaysISO(4));
-  const [currency, setCurrency] = useState('SGD');
+  const [currency, setCurrency] = useState(defaultCurrency);
   const [budget, setBudget] = useState('');
   const [cover, setCover] = useState(COVER_PRESETS[0].id);
   const [submitting, setSubmitting] = useState(false);
+
+  const [loadingImage, setLoadingImage] = useState(false);
+  const [coverPromptError, setCoverPromptError] = useState<string | null>(null);
+  const [destinationRequiredError, setDestinationRequiredError] = useState(false);
+  const [loadedImageMeta, setLoadedImageMeta] = useState<{
+    queryKey: string;
+    urls: string[];
+    index: number;
+  } | null>(null);
+
+  const destinationInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -42,7 +57,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       setDestination(initialTrip.destination);
       setStartDate(initialTrip.startDate);
       setEndDate(initialTrip.endDate);
-      setCurrency(initialTrip.currency);
+      setCurrency(initialTrip.currency || defaultCurrency);
       setBudget(String(initialTrip.budget));
       setCover(initialTrip.cover ?? COVER_PRESETS[0].id);
     } else {
@@ -50,15 +65,24 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       setDestination('');
       setStartDate(getTodayISO());
       setEndDate(getPlusDaysISO(4));
-      setCurrency('SGD');
+      setCurrency(defaultCurrency);
       setBudget('');
       setCover(COVER_PRESETS[0].id);
     }
-  }, [open, initialTrip]);
+    setLoadingImage(false);
+    setCoverPromptError(null);
+    setDestinationRequiredError(false);
+    setLoadedImageMeta(null);
+  }, [open, initialTrip, defaultCurrency]);
 
-  const normalizedCurrency = currency.trim().toUpperCase() || 'SGD';
+  const normalizedCurrency = currency.trim().toUpperCase() || defaultCurrency;
 
   const dateInvalid = Boolean(startDate && endDate && endDate < startDate);
+  const trimmedBudget = budget.trim();
+  const parsedBudget = trimmedBudget === '' ? 0 : Number(trimmedBudget);
+  const budgetValid =
+    trimmedBudget === '' ||
+    (Number.isFinite(parsedBudget) && parsedBudget >= 0 && parsedBudget <= 1_000_000_000);
   const isFormValid =
     name.trim().length > 0 &&
     destination.trim().length > 0 &&
@@ -66,7 +90,63 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
     Boolean(endDate) &&
     !dateInvalid &&
     currency.trim().length > 0 &&
-    Number(budget) >= 0;
+    budgetValid;
+
+  const hasCustomImage = isCustomCoverImage(cover);
+
+  const handleLoadDestinationImage = async () => {
+    if (loadingImage) return;
+    const trimmedDest = destination.trim();
+
+    if (!trimmedDest) {
+      setDestinationRequiredError(true);
+      setCoverPromptError('Please enter a Destination first to load a cover photo.');
+      destinationInputRef.current?.focus();
+      return;
+    }
+
+    setDestinationRequiredError(false);
+    setCoverPromptError(null);
+
+    const queryKey = trimmedDest.toLowerCase();
+
+    // If user already fetched multiple photos for this destination and clicks again, cycle cleanly
+    if (
+      loadedImageMeta &&
+      loadedImageMeta.queryKey === queryKey &&
+      loadedImageMeta.urls.length > 1 &&
+      hasCustomImage
+    ) {
+      const nextIdx = (loadedImageMeta.index + 1) % loadedImageMeta.urls.length;
+      setLoadedImageMeta({ ...loadedImageMeta, index: nextIdx });
+      setCover(loadedImageMeta.urls[nextIdx]);
+      return;
+    }
+
+    setLoadingImage(true);
+    try {
+      const urls = await fetchDestinationCoverImages(trimmedDest);
+      if (urls.length === 0) {
+        setCoverPromptError(
+          `No popular photo found for "${trimmedDest}". Try a city or landmark name.`
+        );
+        return;
+      }
+
+      setLoadedImageMeta({
+        queryKey,
+        urls,
+        index: 0,
+      });
+      setCover(urls[0]);
+    } catch {
+      setCoverPromptError(
+        'Could not load an online photo right now. Check your connection and try again.'
+      );
+    } finally {
+      setLoadingImage(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,17 +194,30 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-2.5 py-0.5">
-        {/* 6 Card Theme Swatches (THM-01..06) in a single compact row */}
+        {/* 5 Card Theme Swatches + 6th Online Destination Image Button */}
         <div className="flex flex-col gap-1.5">
-          <span className="label px-1">Card Theme</span>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="label">Card Theme</span>
+            {hasCustomImage && !coverPromptError && (
+              <span className="text-[11px] font-medium text-[var(--t2)]">
+                {loadedImageMeta && loadedImageMeta.urls.length > 1
+                  ? 'Destination photo · tap to switch'
+                  : 'Destination photo applied'}
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-6 gap-2">
-            {COVER_PRESETS.map((preset) => {
+            {PICKER_COVER_PRESETS.map((preset) => {
               const selected = cover === preset.id;
               return (
                 <button
                   key={preset.id}
                   type="button"
-                  onClick={() => setCover(preset.id)}
+                  onClick={() => {
+                    setCover(preset.id);
+                    setCoverPromptError(null);
+                    setDestinationRequiredError(false);
+                  }}
                   aria-label={preset.label}
                   aria-pressed={selected}
                   style={{
@@ -142,7 +235,73 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
                 </button>
               );
             })}
+
+            {/* 6th card: Load popular destination image online */}
+            <button
+              type="button"
+              onClick={() => void handleLoadDestinationImage()}
+              disabled={loadingImage}
+              aria-label={
+                hasCustomImage
+                  ? 'Load another destination photo'
+                  : 'Load popular destination photo'
+              }
+              title={
+                hasCustomImage
+                  ? 'Tap to try another destination photo'
+                  : 'Load popular destination photo online'
+              }
+              aria-pressed={hasCustomImage}
+              style={
+                hasCustomImage
+                  ? {
+                      backgroundImage: `url("${cover}")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                      outlineColor: 'var(--a)',
+                    }
+                  : undefined
+              }
+              className={[
+                'relative overflow-hidden h-10 w-full rounded-[12px] flex items-center justify-center transition-transform duration-150 cursor-pointer',
+                'border border-[var(--glass-b)] bg-[var(--glass)] text-[var(--t)]',
+                hasCustomImage
+                  ? 'ring-2 ring-[var(--a)] ring-offset-2 ring-offset-transparent scale-[1.03]'
+                  : 'hover:bg-[var(--tint)] hover:text-[var(--a)]',
+                loadingImage ? 'opacity-80 cursor-wait' : '',
+              ].join(' ')}
+            >
+              {hasCustomImage && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/25 to-black/15"
+                />
+              )}
+              <span className="relative z-10 inline-flex items-center justify-center">
+                {loadingImage ? (
+                  <Loader2 size={17} strokeWidth={2.2} className="animate-spin text-[var(--a)]" />
+                ) : hasCustomImage ? (
+                  loadedImageMeta && loadedImageMeta.urls.length > 1 ? (
+                    <RefreshCw size={15} strokeWidth={2.4} className="text-white drop-shadow" />
+                  ) : (
+                    <Check size={17} strokeWidth={2.5} className="text-white drop-shadow" />
+                  )
+                ) : (
+                  <ImagePlus size={17} strokeWidth={2.1} />
+                )}
+              </span>
+            </button>
           </div>
+
+          {coverPromptError && (
+            <p
+              role="alert"
+              className="px-1 text-[11.5px] font-semibold leading-snug"
+              style={{ color: 'var(--danger)' }}
+            >
+              {coverPromptError}
+            </p>
+          )}
         </div>
 
         <EL03Input
@@ -155,11 +314,27 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
         />
 
         <EL03Input
+          ref={destinationInputRef}
           compact
           aria-label="Destination"
           placeholder="Destination *"
           value={destination}
-          onChange={(e) => setDestination(e.target.value)}
+          error={destinationRequiredError}
+          helperText={
+            destinationRequiredError
+              ? 'Input a destination first to load an online cover image.'
+              : undefined
+          }
+          onChange={(e) => {
+            setDestination(e.target.value);
+            if (destinationRequiredError && e.target.value.trim()) {
+              setDestinationRequiredError(false);
+            }
+            if (coverPromptError) {
+              setCoverPromptError(null);
+            }
+            setLoadedImageMeta(null);
+          }}
           required
         />
 
@@ -206,9 +381,12 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
             placeholder="Amount"
             type="number"
             min={0}
+            max={1000000000}
             step="any"
             inputMode="decimal"
             value={budget}
+            error={!budgetValid}
+            helperText={!budgetValid ? 'Enter a valid budget up to 1,000,000,000' : undefined}
             onChange={(e) => setBudget(e.target.value)}
             className="tabular-nums font-bold placeholder:font-medium"
           />

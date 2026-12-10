@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * EL-06 StatTile
@@ -14,6 +14,7 @@ export interface GlassStatTileProps {
   subtitle?: React.ReactNode;
   icon?: React.ReactNode;
   size?: 'default' | 'hero';
+  fitToWidth?: boolean;
   className?: string;
   onClick?: () => void;
 }
@@ -21,7 +22,8 @@ export interface GlassStatTileProps {
 function getResponsiveNumberFontSize(
   value: React.ReactNode,
   prefix?: React.ReactNode,
-  unit?: React.ReactNode
+  unit?: React.ReactNode,
+  fitToWidth?: boolean
 ): string {
   const valueStr =
     typeof value === 'string' || typeof value === 'number' ? String(value) : '';
@@ -29,6 +31,15 @@ function getResponsiveNumberFontSize(
     typeof prefix === 'string' || typeof prefix === 'number' ? String(prefix) : '';
   const unitStr =
     typeof unit === 'string' || typeof unit === 'number' ? String(unit) : '';
+
+  if (fitToWidth) {
+    const emEstimate = Math.max(
+      2.6,
+      valueStr.length * 0.56 + (prefixStr.length + unitStr.length) * 0.34 + 0.35
+    );
+    const cqi = Math.min(24, Math.max(10, 94 / emEstimate)).toFixed(2);
+    return `clamp(13px, ${cqi}cqi, 32px)`;
+  }
 
   if (!valueStr) {
     return 'clamp(15px, 12cqi, 24px)';
@@ -52,13 +63,91 @@ export const GlassStatTile: React.FC<GlassStatTileProps> = ({
   subtitle,
   icon,
   size = 'default',
+  fitToWidth = false,
   className = '',
   onClick,
 }) => {
   const Component = onClick ? 'button' : 'div';
-  const responsiveValueFontSize = getResponsiveNumberFontSize(value, prefix, unit);
+  const responsiveValueFontSize = getResponsiveNumberFontSize(
+    value,
+    prefix,
+    unit,
+    fitToWidth
+  );
   const hasPrefix = prefix !== undefined && prefix !== null && prefix !== '';
   const hasUnit = unit !== undefined && unit !== null && unit !== '';
+
+  const fitWrapRef = useRef<HTMLElement | null>(null);
+  const fitContentRef = useRef<HTMLSpanElement | null>(null);
+  const [fittedPx, setFittedPx] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (!fitToWidth || size === 'hero') {
+      setFittedPx(null);
+      return;
+    }
+
+    const wrapEl = fitWrapRef.current;
+    const contentEl = fitContentRef.current;
+    if (!wrapEl || !contentEl) return;
+
+    let cancelled = false;
+    const recalc = () => {
+      if (cancelled) return;
+      const available = wrapEl.clientWidth;
+      const contentW = contentEl.scrollWidth;
+      if (available <= 0 || contentW <= 0) return;
+
+      const currentPx = parseFloat(window.getComputedStyle(wrapEl).fontSize) || 20;
+      const targetPx = Math.min(
+        32,
+        Math.max(12, Math.floor(currentPx * ((available - 3) / contentW) * 10) / 10)
+      );
+
+      setFittedPx((prev) => {
+        if (prev !== null && Math.abs(prev - targetPx) < 0.35) {
+          return prev;
+        }
+        return targetPx;
+      });
+    };
+
+    recalc();
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(recalc);
+      ro.observe(wrapEl);
+    }
+    window.addEventListener('orientationchange', recalc);
+    window.addEventListener('resize', recalc);
+    document.fonts?.ready?.then(recalc).catch(() => {});
+
+    return () => {
+      cancelled = true;
+      ro?.disconnect();
+      window.removeEventListener('orientationchange', recalc);
+      window.removeEventListener('resize', recalc);
+    };
+  }, [fitToWidth, size, value, prefix, unit]);
+
+  useLayoutEffect(() => {
+    if (!fitToWidth || size === 'hero' || fittedPx === null || fittedPx <= 12) return;
+    const wrapEl = fitWrapRef.current;
+    const contentEl = fitContentRef.current;
+    if (!wrapEl || !contentEl) return;
+    const available = wrapEl.clientWidth;
+    const contentW = contentEl.scrollWidth;
+    if (available > 0 && contentW > available) {
+      const corrected = Math.max(
+        12,
+        Math.floor(fittedPx * ((available - 2) / contentW) * 10) / 10
+      );
+      if (corrected < fittedPx - 0.1) {
+        setFittedPx(corrected);
+      }
+    }
+  }, [fitToWidth, size, fittedPx]);
 
   return (
     <Component
@@ -105,6 +194,31 @@ export const GlassStatTile: React.FC<GlassStatTileProps> = ({
             </span>
           )}
         </div>
+      ) : fitToWidth ? (
+        <b
+          ref={fitWrapRef}
+          style={{
+            fontSize: fittedPx !== null ? `${fittedPx}px` : responsiveValueFontSize,
+          }}
+          className="block w-full min-w-0 max-w-full overflow-hidden whitespace-nowrap leading-tight text-[var(--t)]"
+        >
+          <span
+            ref={fitContentRef}
+            className="inline-flex items-baseline gap-1.5 whitespace-nowrap"
+          >
+            {hasPrefix && (
+              <span className="text-[0.58em] font-bold text-[var(--t2)] shrink-0 tracking-[0.02em]">
+                {prefix}
+              </span>
+            )}
+            <span className="tabular-nums">{value}</span>
+            {hasUnit && (
+              <span className="text-[0.58em] font-semibold text-[var(--t2)] shrink-0">
+                {unit}
+              </span>
+            )}
+          </span>
+        </b>
       ) : (
         <b
           style={{ fontSize: responsiveValueFontSize }}

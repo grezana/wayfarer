@@ -11,6 +11,7 @@ import {
   Info,
   LogOut,
   Palette,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { useTrips } from '../../db';
@@ -18,6 +19,7 @@ import { useReminderPreferences } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
 import { ACCENT_PALETTES, DARK_THEME_STYLES } from '../../theme/tokens';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
   EL01Button,
   EL05Card,
@@ -28,7 +30,7 @@ import {
 
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
 
-export type SettingsSectionId = 'appearance' | 'reminders' | 'backup' | 'about';
+export type SettingsSectionId = 'general' | 'appearance' | 'reminders' | 'backup' | 'about';
 
 interface SettingsMasterColumnProps {
   activeSection?: SettingsSectionId;
@@ -36,12 +38,13 @@ interface SettingsMasterColumnProps {
 }
 
 export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
-  activeSection = 'appearance',
+  activeSection = 'general',
   highlightActiveOnDesktop = true,
 }) => {
   const navigate = useNavigate();
   const { themeMode, darkThemeStyle, accentPaletteId, materialYouEnabled } =
     useThemePreference();
+  const { defaultCurrency } = useCurrencyPreference();
   const { trips } = useTrips();
   const { prefs: reminderPrefs } = useReminderPreferences();
   const {
@@ -104,6 +107,13 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
     icon: React.ReactNode;
     path: string;
   }> = [
+    {
+      id: 'general',
+      title: 'General',
+      subtitle: `Default currency (${defaultCurrency})`,
+      icon: <SlidersHorizontal size={18} strokeWidth={2} />,
+      path: '/settings/general',
+    },
     {
       id: 'appearance',
       title: 'Appearance',
@@ -332,8 +342,8 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
   children,
 }) => {
   return (
-    <div className="w-full min-w-0 grid grid-cols-1 min-[700px]:grid-cols-[310px_minmax(0,1fr)] min-[1101px]:grid-cols-[380px_minmax(0,1fr)] gap-5 min-[1101px]:gap-[28px] items-start">
-      <div className="hidden min-[700px]:block w-[310px] min-[1101px]:w-[380px]">
+    <div className="w-full min-w-0 grid grid-cols-1 min-[700px]:grid-cols-[248px_minmax(0,1fr)] min-[960px]:grid-cols-[310px_minmax(0,1fr)] min-[1101px]:grid-cols-[380px_minmax(0,1fr)] gap-5 min-[1101px]:gap-[28px] items-start">
+      <div className="hidden min-[700px]:block w-[248px] min-[960px]:w-[310px] min-[1101px]:w-[380px]">
         <SettingsMasterColumn activeSection={activeSection} />
       </div>
       <div className="min-w-0 w-full">{children}</div>

@@ -42,9 +42,9 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
           </label>
         )}
         <div
-          style={error ? { outline: '2px solid var(--danger)' } : undefined}
+          style={error ? { borderColor: 'var(--danger)' } : undefined}
           className={[
-            'input flex items-center gap-2 w-full focus-within:outline-2 focus-within:outline-[var(--a)]',
+            'input flex items-center gap-2 w-full',
             compact ? '!h-[46px] !px-3.5 text-[14px]' : '',
           ]
             .filter(Boolean)
@@ -60,7 +60,7 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
             id={inputId}
             className={[
               'w-full min-w-0 bg-transparent text-[var(--t)] placeholder:text-[var(--t2)]',
-              'focus:outline-none disabled:opacity-60',
+              'outline-none focus:outline-none focus-visible:outline-none disabled:opacity-60',
               className,
             ].join(' ')}
             {...rest}

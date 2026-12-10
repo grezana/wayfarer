@@ -47,7 +47,13 @@ export const AndroidBackExitGuard: React.FC = () => {
     const sync = () => setIsActive(checkIsAndroidOrCompactViewport());
     sync();
     mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+    window.addEventListener('orientationchange', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      mq.removeEventListener('change', sync);
+      window.removeEventListener('orientationchange', sync);
+      window.removeEventListener('resize', sync);
+    };
   }, []);
 
   // Ensure the sentinel base + guard history entries exist cleanly on root screens

@@ -7,12 +7,13 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
 import { db } from '../db/index';
 import type { ChecklistItem, Expense, Place, Trip } from '../db/types';
-import { firestoreDb } from './config';
+import { auth, firestoreDb } from './config';
 import { OperationType, handleFirestoreError } from './errorHandling';
 import {
   buildChecklistCreatePayload,
@@ -82,6 +83,72 @@ export async function upsertUserProfile(user: User): Promise<void> {
       payload.createdAt = serverTimestamp();
       await setDoc(profileRef, payload);
     }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, profilePath);
+  }
+}
+
+export async function fetchUserDefaultCurrencyCloud(
+  uid: string
+): Promise<string | null> {
+  const profilePath = `users/${uid}/private/profile`;
+  const profileRef = doc(firestoreDb, 'users', uid, 'private', 'profile');
+
+  try {
+    const snap = await getDoc(profileRef);
+    if (!snap.exists()) return null;
+    const raw = snap.data().defaultCurrency;
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+      return raw.trim().toUpperCase().slice(0, 10);
+    }
+    return null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, profilePath);
+  }
+}
+
+export async function syncUserDefaultCurrencyCloud(
+  uid: string,
+  defaultCurrency: string
+): Promise<void> {
+  const normalized = defaultCurrency
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 10);
+  if (!normalized) return;
+
+  const profilePath = `users/${uid}/private/profile`;
+  const profileRef = doc(firestoreDb, 'users', uid, 'private', 'profile');
+
+  try {
+    const snap = await getDoc(profileRef);
+    if (snap.exists()) {
+      await updateDoc(profileRef, {
+        defaultCurrency: normalized,
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+
+    const currentUser = auth.currentUser;
+    const email = (currentUser?.email || '').trim().slice(0, 320);
+    if (!currentUser || currentUser.uid !== uid || !email) return;
+
+    const payload: Record<string, unknown> = {
+      uid,
+      email,
+      defaultCurrency: normalized,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (currentUser.displayName?.trim()) {
+      payload.displayName = currentUser.displayName.trim().slice(0, 120);
+    }
+    if (currentUser.photoURL?.trim()) {
+      payload.photoURL = currentUser.photoURL.trim().slice(0, 500);
+    }
+    await setDoc(profileRef, payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, profilePath);
   }

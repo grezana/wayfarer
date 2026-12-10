@@ -35,11 +35,15 @@ import {
   GlassSelect,
 } from '../../components/glass';
 import { formatCurrency, getTripDurationDays, splitFormattedCurrency } from '../trips/tripCovers';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
   EXPENSE_CATEGORIES,
-  convertToTripCurrency,
+  convertExpenseToDisplayCurrency,
+  convertTripBudgetToCurrency,
+  getEffectiveExchangeRatesForTarget,
   getExpenseCategoryLucideIcon,
   getExpenseCategoryMeta,
+  getReferenceRate,
 } from '../expenses/expenseCategories';
 import { QuickExpenseSheet } from '../expenses/QuickExpenseSheet';
 import {
@@ -82,6 +86,7 @@ export const BudgetPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const { trips, isLoading: tripsLoading, updateTrip } = useTrips();
+  const { defaultCurrency } = useCurrencyPreference();
 
   const paramTripId = searchParams.get('tripId');
   const activeTripId = useMemo(() => {
@@ -117,6 +122,7 @@ export const BudgetPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<'all' | ExpenseCategory>('all');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [swipedExpenseId, setSwipedExpenseId] = useState<number | null>(null);
+  const [deletedExpenseSnapshot, setDeletedExpenseSnapshot] = useState<Expense | null>(null);
   const [showAllTabletRows, setShowAllTabletRows] = useState(false);
   const [isTabletRange, setIsTabletRange] = useState(() =>
     typeof window !== 'undefined'
@@ -139,6 +145,7 @@ export const BudgetPage: React.FC = () => {
     setSelectedCategory('all');
     setFilterMenuOpen(false);
     setSwipedExpenseId(null);
+    setDeletedExpenseSnapshot(null);
     setShowAllTabletRows(false);
   }, [activeTripId]);
 
@@ -175,23 +182,29 @@ export const BudgetPage: React.FC = () => {
     return filteredExpenses;
   }, [filteredExpenses, isTabletRange, showAllTabletRows]);
 
+  const displayCurrency = defaultCurrency;
+
+  const effectiveRates = useMemo(() => {
+    if (!activeTrip) return {};
+    return getEffectiveExchangeRatesForTarget(activeTrip, displayCurrency);
+  }, [activeTrip, displayCurrency]);
+
   const usedForeignCurrencies = useMemo(() => {
     if (!activeTrip) return [];
     const set = new Set<string>();
     expenses.forEach((exp) => {
-      if (exp.currency !== activeTrip.currency) {
-        set.add(exp.currency);
+      const code = exp.currency?.trim().toUpperCase();
+      if (code && code !== displayCurrency) {
+        set.add(code);
       }
     });
     return Array.from(set);
-  }, [expenses, activeTrip]);
+  }, [expenses, activeTrip, displayCurrency]);
 
   const unconfiguredCurrencies = useMemo(() => {
     if (!activeTrip) return [];
-    return usedForeignCurrencies.filter(
-      (code) => !(activeTrip.exchangeRates && activeTrip.exchangeRates[code] > 0)
-    );
-  }, [usedForeignCurrencies, activeTrip]);
+    return usedForeignCurrencies.filter((code) => !(effectiveRates[code] > 0));
+  }, [usedForeignCurrencies, activeTrip, effectiveRates]);
 
   const { totalSpent, categoryData, dailyData } = useMemo(() => {
     if (!activeTrip) {
@@ -203,7 +216,12 @@ export const BudgetPage: React.FC = () => {
     const dayTotals: Record<string, number> = {};
 
     expenses.forEach((exp) => {
-      const converted = convertToTripCurrency(exp.amount, exp.currency, activeTrip);
+      const converted = convertExpenseToDisplayCurrency(
+        exp.amount,
+        exp.currency,
+        activeTrip,
+        displayCurrency
+      );
       total += converted;
       catTotals[exp.category] = (catTotals[exp.category] ?? 0) + converted;
       dayTotals[exp.date] = (dayTotals[exp.date] ?? 0) + converted;
@@ -237,14 +255,16 @@ export const BudgetPage: React.FC = () => {
       categoryData: catChart,
       dailyData: dayChart,
     };
-  }, [expenses, activeTrip]);
+  }, [expenses, activeTrip, displayCurrency]);
 
   const configuredRateEntries = useMemo(
-    () => Object.entries(activeTrip?.exchangeRates ?? {}).filter(([, val]) => val > 0),
-    [activeTrip?.exchangeRates]
+    () => Object.entries(effectiveRates).filter(([, val]) => val > 0),
+    [effectiveRates]
   );
 
-  const budget = activeTrip?.budget ?? 0;
+  const budget = activeTrip
+    ? convertTripBudgetToCurrency(activeTrip, displayCurrency)
+    : 0;
   const remaining = budget - totalSpent;
   const ratio = budget > 0 ? totalSpent / budget : 0;
   const rawPct = budget > 0 ? ratio * 100 : 0;
@@ -252,6 +272,7 @@ export const BudgetPage: React.FC = () => {
   const isNearBudget = budget > 0 && rawPct >= 80 && !isOverBudget;
 
   const handleSaveExpense = async (data: NewExpense, existingId?: number) => {
+    setDeletedExpenseSnapshot(null);
     if (existingId !== undefined) {
       await updateExpense(existingId, data);
       setToastMessage('Expense updated');
@@ -315,9 +336,28 @@ export const BudgetPage: React.FC = () => {
 
   const handleDeleteExpense = async (expense: Expense) => {
     if (expense.id !== undefined) {
+      const snapshot: Expense = { ...expense };
       await deleteExpense(expense.id);
-      setToastMessage('Expense deleted');
+      setToastMessage(null);
+      setDeletedExpenseSnapshot(snapshot);
     }
+  };
+
+  const handleUndoDeleteExpense = async () => {
+    if (!deletedExpenseSnapshot) return;
+    const snapshot = deletedExpenseSnapshot;
+    setDeletedExpenseSnapshot(null);
+    await addExpense({
+      tripId: snapshot.tripId,
+      amount: snapshot.amount,
+      currency: snapshot.currency,
+      category: snapshot.category,
+      date: snapshot.date,
+      note: snapshot.note,
+      placeId: snapshot.placeId,
+      paidBy: snapshot.paidBy,
+    });
+    setToastMessage('Expense restored');
   };
 
   if (tripsLoading) {
@@ -365,7 +405,7 @@ export const BudgetPage: React.FC = () => {
             onChange={(nextVal) => setSearchParams({ tripId: nextVal })}
             options={trips.map((trip) => ({
               value: String(trip.id ?? ''),
-              label: `${trip.name} (${trip.currency})`,
+              label: `${trip.name} (${displayCurrency})`,
             }))}
             className="flex-1 min-w-0 max-[699px]:!min-h-[40px] max-[699px]:!px-3.5 max-[699px]:!py-1"
             menuMaxWidth={248}
@@ -381,9 +421,9 @@ export const BudgetPage: React.FC = () => {
           </EL01Button>
         </div>
 
-        {/* Phone/Tablet quick rate chips (Desktop shows dedicated FX card) */}
+        {/* Phone/Tablet Portrait quick rate chips (Tablet Landscape & Desktop show dedicated FX card) */}
         {configuredRateEntries.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 min-[1101px]:hidden">
+          <div className="flex flex-wrap gap-1.5 min-[900px]:hidden">
             {configuredRateEntries.map(([code, rate]) => (
               <EL02Chip
                 key={code}
@@ -392,7 +432,7 @@ export const BudgetPage: React.FC = () => {
                 className="max-[699px]:!min-h-[28px] max-[699px]:!px-2.5 max-[699px]:!py-1 max-[699px]:!text-[11px]"
                 label={
                   <span className="tabular-nums">
-                    1 {activeTrip.currency} = {rate} {code}
+                    1 {displayCurrency} = {rate} {code}
                   </span>
                 }
               />
@@ -421,8 +461,8 @@ export const BudgetPage: React.FC = () => {
           </EL14IconTile>
           <div className="min-w-0 flex-1 break-words leading-snug">
             <strong>Over budget!</strong> You have exceeded your{' '}
-            {formatCurrency(budget, activeTrip.currency)} budget by{' '}
-            {formatCurrency(Math.abs(remaining), activeTrip.currency)} (
+            {formatCurrency(budget, displayCurrency)} budget by{' '}
+            {formatCurrency(Math.abs(remaining), displayCurrency)} (
             {Math.round(rawPct)}%).
           </div>
         </div>
@@ -447,7 +487,7 @@ export const BudgetPage: React.FC = () => {
           </EL14IconTile>
           <div className="min-w-0 flex-1 break-words leading-snug">
             <strong>Heads up — {Math.round(rawPct)}% of budget used.</strong> Only{' '}
-            {formatCurrency(remaining, activeTrip.currency)} remaining.
+            {formatCurrency(remaining, displayCurrency)} remaining.
           </div>
         </div>
       )}
@@ -476,8 +516,8 @@ export const BudgetPage: React.FC = () => {
         </div>
       )}
 
-      {/* Row 1: Total Card (+ Desktop FX Card; Tablet hides FX Card) */}
-      <div className="grid grid-cols-1 min-[1101px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 min-[700px]:gap-4 items-stretch min-w-0">
+      {/* Row 1: Total Card (+ Tablet Landscape / Desktop FX Card; Tablet Portrait hides FX Card) */}
+      <div className="grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 min-[700px]:gap-4 items-stretch min-w-0">
         {/* Total Spent Card (EL-05) */}
         <EL05Card className="min-w-0 flex flex-col justify-between gap-2.5 min-[700px]:gap-4 max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
           <div className="min-w-0">
@@ -490,8 +530,8 @@ export const BudgetPage: React.FC = () => {
                   label={
                     <span className="tabular-nums">
                       {remaining >= 0
-                        ? `${formatCurrency(remaining, activeTrip.currency)} left`
-                        : `${formatCurrency(Math.abs(remaining), activeTrip.currency)} over`}
+                        ? `${formatCurrency(remaining, displayCurrency)} left`
+                        : `${formatCurrency(Math.abs(remaining), displayCurrency)} over`}
                     </span>
                   }
                 />
@@ -500,7 +540,7 @@ export const BudgetPage: React.FC = () => {
 
             <div className="flex items-baseline gap-2 min-[700px]:gap-2.5 flex-wrap">
               {(() => {
-                const totalParts = splitFormattedCurrency(totalSpent, activeTrip.currency);
+                const totalParts = splitFormattedCurrency(totalSpent, displayCurrency);
                 const heroSize =
                   totalParts.numberText.length >= 10
                     ? 'clamp(22px, 6.2vw, 38px)'
@@ -518,7 +558,7 @@ export const BudgetPage: React.FC = () => {
               })()}
               {budget > 0 && (
                 <span className="text-[11.5px] min-[700px]:text-[14px] font-semibold text-[var(--t2)] tabular-nums">
-                  of budget {formatCurrency(budget, activeTrip.currency)}
+                  of budget {formatCurrency(budget, displayCurrency)}
                 </span>
               )}
             </div>
@@ -539,13 +579,13 @@ export const BudgetPage: React.FC = () => {
           </div>
         </EL05Card>
 
-        {/* Desktop-only FX Card in Row 1 (Hidden on Tablet 700-1100px & Phone) */}
-        <EL05Card className="hidden min-[1101px]:flex flex-col justify-between gap-4 min-w-0">
+        {/* Tablet Landscape (>=900px) & Desktop FX Card in Row 1 */}
+        <EL05Card className="hidden min-[900px]:flex flex-col justify-between gap-4 min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <span className="label block mb-1">FX Rates</span>
               <h3 className="section text-[var(--t)] truncate">
-                Base currency: {activeTrip.currency}
+                1 {displayCurrency} = other currency
               </h3>
             </div>
             <EL01Button
@@ -567,7 +607,7 @@ export const BudgetPage: React.FC = () => {
                   onClick={() => setRatesDialogOpen(true)}
                   className="glass tile text-left hover:bg-[var(--tint)] transition-colors cursor-pointer"
                 >
-                  <div className="label">{code}</div>
+                  <div className="label">1 {displayCurrency} → {code}</div>
                   <b
                     style={{ fontSize: 'clamp(16px, 1.9vw, 24px)' }}
                     className="tabular-nums text-[var(--t)] mt-1 block truncate"
@@ -583,7 +623,7 @@ export const BudgetPage: React.FC = () => {
               className="glass p-4 flex items-center justify-between gap-3"
             >
               <p className="text-[13px] text-[var(--t2)] leading-snug">
-                Add manual exchange rates to convert foreign spend automatically.
+                Add manual exchange rates to convert foreign spend to {displayCurrency}.
               </p>
               <EL01Button
                 variant="glass"
@@ -599,7 +639,7 @@ export const BudgetPage: React.FC = () => {
 
       {/* Row 2: Donut + Daily Spending Bars */}
       <BudgetCharts
-        currency={activeTrip.currency}
+        currency={displayCurrency}
         totalSpent={totalSpent}
         categoryData={categoryData}
         dailyData={dailyData}
@@ -763,11 +803,12 @@ export const BudgetPage: React.FC = () => {
               {filteredExpenses.map((expense, idx) => {
                 const meta = getExpenseCategoryMeta(expense.category);
                 const catColor = getCategoryColor(expense.category, meta.color);
-                const isForeign = expense.currency !== activeTrip.currency;
-                const converted = convertToTripCurrency(
+                const isForeign = expense.currency !== displayCurrency;
+                const converted = convertExpenseToDisplayCurrency(
                   expense.amount,
                   expense.currency,
-                  activeTrip
+                  activeTrip,
+                  displayCurrency
                 );
                 const expenseKey = expense.id ?? idx;
 
@@ -780,7 +821,7 @@ export const BudgetPage: React.FC = () => {
                     categoryIcon={getExpenseCategoryLucideIcon(expense.category, 16)}
                     formattedAmount={formatCurrency(expense.amount, expense.currency)}
                     formattedConvertedAmount={
-                      isForeign ? formatCurrency(converted, activeTrip.currency) : undefined
+                      isForeign ? formatCurrency(converted, displayCurrency) : undefined
                     }
                     isSwipeOpen={expense.id !== undefined && swipedExpenseId === expense.id}
                     onSwipeOpenChange={(open) => {
@@ -818,11 +859,12 @@ export const BudgetPage: React.FC = () => {
                     {visibleTableExpenses.map((expense) => {
                       const meta = getExpenseCategoryMeta(expense.category);
                       const catColor = getCategoryColor(expense.category, meta.color);
-                      const isForeign = expense.currency !== activeTrip.currency;
-                      const converted = convertToTripCurrency(
+                      const isForeign = expense.currency !== displayCurrency;
+                      const converted = convertExpenseToDisplayCurrency(
                         expense.amount,
                         expense.currency,
-                        activeTrip
+                        activeTrip,
+                        displayCurrency
                       );
 
                       return (
@@ -865,8 +907,8 @@ export const BudgetPage: React.FC = () => {
                           </td>
                           <td className="px-3 py-3 text-[13px] font-semibold text-[var(--t2)] tabular-nums text-right whitespace-nowrap">
                             {isForeign
-                              ? formatCurrency(converted, activeTrip.currency)
-                              : formatCurrency(expense.amount, activeTrip.currency)}
+                              ? formatCurrency(converted, displayCurrency)
+                              : formatCurrency(expense.amount, displayCurrency)}
                           </td>
                           <td className="px-[22px] py-3 text-right whitespace-nowrap">
                             <div className="inline-flex items-center justify-end gap-1">
@@ -950,8 +992,8 @@ export const BudgetPage: React.FC = () => {
           open={placeDialogOpen}
           tripId={activeTrip.id}
           tripStartDate={activeTrip.startDate}
-          tripCurrency={activeTrip.currency}
-          tripExchangeRates={activeTrip.exchangeRates}
+          tripCurrency={displayCurrency}
+          tripExchangeRates={effectiveRates}
           totalDays={getTripDurationDays(activeTrip.startDate, activeTrip.endDate)}
           defaultDay={editingLinkedPlace?.day ?? 1}
           nextOrder={editingLinkedPlace?.order ?? 0}
@@ -972,10 +1014,26 @@ export const BudgetPage: React.FC = () => {
         trip={activeTrip}
         usedCurrencies={usedForeignCurrencies}
         onClose={() => setRatesDialogOpen(false)}
-        onSaveRates={async (rates) => {
+        onSaveRates={async (rates, savedBaseCurrency) => {
           if (activeTrip.id !== undefined) {
-            await updateTrip(activeTrip.id, { exchangeRates: rates });
-            setToastMessage('Exchange rates saved');
+            if (activeTrip.currency === savedBaseCurrency) {
+              await updateTrip(activeTrip.id, { exchangeRates: rates });
+            } else {
+              const factor =
+                rates[activeTrip.currency] ??
+                getReferenceRate(savedBaseCurrency, activeTrip.currency) ??
+                1;
+              const convertedBudget =
+                factor > 0
+                  ? Math.round((activeTrip.budget / factor) * 100) / 100
+                  : activeTrip.budget;
+              await updateTrip(activeTrip.id, {
+                currency: savedBaseCurrency,
+                budget: convertedBudget,
+                exchangeRates: rates,
+              });
+            }
+            setToastMessage(`Exchange rates saved (1 ${savedBaseCurrency} base)`);
           }
         }}
       />
@@ -985,6 +1043,28 @@ export const BudgetPage: React.FC = () => {
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
+      />
+
+      {/* Delete Expense Undo Toast (EL-16) */}
+      <EL16Toast
+        open={Boolean(deletedExpenseSnapshot)}
+        onClose={() => setDeletedExpenseSnapshot(null)}
+        autoHideDuration={5000}
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        message={
+          deletedExpenseSnapshot
+            ? `Deleted "${deletedExpenseSnapshot.note || getExpenseCategoryMeta(deletedExpenseSnapshot.category).label}"`
+            : ''
+        }
+        action={
+          <EL01Button
+            variant="tinted"
+            size="sm"
+            onClick={() => void handleUndoDeleteExpense()}
+          >
+            Undo
+          </EL01Button>
+        }
       />
     </div>
   );

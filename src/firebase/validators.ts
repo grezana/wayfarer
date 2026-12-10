@@ -22,6 +22,7 @@ import type {
   Trip,
   TripDocument,
 } from '../db/types';
+import { getLocalISODate } from '../utils/localDate';
 
 let lastIdSeed = 0;
 
@@ -82,7 +83,7 @@ function clampStr(value: string | undefined, maxLen: number, fallback = ''): str
 
 function normalizeDate(value: string | undefined): string {
   if (value && ISO_DATE_RE.test(value)) return value;
-  return new Date().toISOString().split('T')[0];
+  return getLocalISODate(0);
 }
 
 function clampNum(value: unknown, min: number, max: number, fallback: number): number {
@@ -170,6 +171,22 @@ function sanitizeTransitDetails(
   return clean;
 }
 
+function sanitizeTripCover(rawCover: string | undefined): string {
+  const trimmed = (rawCover ?? '').trim();
+  if (!trimmed) return '';
+  if (/^https:\/\//i.test(trimmed)) {
+    return trimmed.length <= 1000 ? trimmed : '';
+  }
+  if (/^http:\/\//i.test(trimmed)) {
+    const upgraded = `https://${trimmed.slice(7)}`;
+    return upgraded.length <= 1000 ? upgraded : '';
+  }
+  if (/^[a-z0-9-]+$/i.test(trimmed)) {
+    return clampStr(trimmed, 40);
+  }
+  return '';
+}
+
 export function buildTripCreatePayload(
   uid: string,
   id: number,
@@ -195,7 +212,10 @@ export function buildTripCreatePayload(
   }
   const docs = sanitizeDocuments(data.documents);
   if (docs) payload.documents = docs;
-  if (data.cover?.trim()) payload.cover = clampStr(data.cover, 40);
+  if (data.cover?.trim()) {
+    const safeCover = sanitizeTripCover(data.cover);
+    if (safeCover) payload.cover = safeCover;
+  }
 
   return payload;
 }
@@ -238,9 +258,8 @@ export function buildTripUpdatePayload(
     payload.documents = docs ?? [];
   }
   if ('cover' in changes) {
-    payload.cover = changes.cover?.trim()
-      ? clampStr(changes.cover, 40)
-      : deleteField();
+    const safeCover = changes.cover?.trim() ? sanitizeTripCover(changes.cover) : '';
+    payload.cover = safeCover || deleteField();
   }
 
   return payload;

@@ -109,7 +109,6 @@ svg.lucide {
 
 button:focus-visible,
 a:focus-visible,
-input:focus-visible,
 [role="button"]:focus-visible,
 [role="tab"]:focus-visible,
 [role="option"]:focus-visible,
@@ -117,10 +116,19 @@ input:focus-visible,
 [role="menuitemradio"]:focus-visible,
 [role="switch"]:focus-visible,
 [role="combobox"]:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+select:focus-visible {
   outline: 2px solid var(--a);
   outline-offset: 2px;
+}
+
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+.input:focus,
+.input:focus-visible,
+.input:focus-within {
+  outline: none;
 }
 
 @keyframes tm-tabbar-pill-bounce {

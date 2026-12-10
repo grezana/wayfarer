@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { GlassIconButton } from './GlassIconButton';
@@ -24,11 +24,16 @@ export const GlassToast: React.FC<GlassToastProps> = ({
   action,
   autoHideDuration = 4500,
 }) => {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open || !autoHideDuration) return;
-    const timer = window.setTimeout(onClose, autoHideDuration);
+    const timer = window.setTimeout(() => {
+      onCloseRef.current();
+    }, autoHideDuration);
     return () => window.clearTimeout(timer);
-  }, [open, autoHideDuration, onClose]);
+  }, [open, autoHideDuration]);
 
   if (!open || typeof document === 'undefined') {
     return null;

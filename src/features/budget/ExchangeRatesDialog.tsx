@@ -1,8 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
 import type { Trip } from '../../db';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { formatCurrency } from '../trips/tripCovers';
-import { DEFAULT_SGD_RATES } from '../expenses/expenseCategories';
+import {
+  getEffectiveExchangeRatesForTarget,
+  getQuickStarterCurrencyCodes,
+  getReferenceRate,
+  normalizeCurrencyCode,
+} from '../expenses/expenseCategories';
 import { GlassCurrencyField } from '../../components/GlassCurrencyField';
 import { EL01Button, EL03Input, EL15GlassDialog } from '../../components/glass';
 
@@ -11,7 +17,7 @@ interface ExchangeRatesDialogProps {
   trip: Trip;
   usedCurrencies: string[];
   onClose: () => void;
-  onSaveRates: (rates: Record<string, number>) => Promise<void>;
+  onSaveRates: (rates: Record<string, number>, baseCurrency: string) => Promise<void>;
 }
 
 interface RateRow {
@@ -27,6 +33,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   onClose,
   onSaveRates,
 }) => {
+  const { defaultCurrency } = useCurrencyPreference();
   const [rows, setRows] = useState<RateRow[]>([]);
   const [addPanelOpen, setAddPanelOpen] = useState(false);
   const [newCurrency, setNewCurrency] = useState('');
@@ -35,15 +42,16 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   const [editingCodeRowId, setEditingCodeRowId] = useState<string | null>(null);
 
   const nextRowId = useRef(1);
-  const baseCurrency = (trip.currency || 'SGD').toUpperCase();
+  const baseCurrency = normalizeCurrencyCode(defaultCurrency || trip.currency, 'SGD');
 
   useEffect(() => {
     if (!open) return;
     const seen = new Set<string>();
     const initialRows: RateRow[] = [];
+    const effectiveRates = getEffectiveExchangeRatesForTarget(trip, baseCurrency);
 
-    Object.entries(trip.exchangeRates ?? {}).forEach(([rawCode, val]) => {
-      const code = rawCode.trim().toUpperCase();
+    Object.entries(effectiveRates).forEach(([rawCode, val]) => {
+      const code = normalizeCurrencyCode(rawCode, '');
       if (code && code !== baseCurrency && !seen.has(code)) {
         seen.add(code);
         initialRows.push({
@@ -55,16 +63,14 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     });
 
     usedCurrencies.forEach((rawCode) => {
-      const code = rawCode.trim().toUpperCase();
+      const code = normalizeCurrencyCode(rawCode, '');
       if (code && code !== baseCurrency && !seen.has(code)) {
         seen.add(code);
+        const refRate = getReferenceRate(baseCurrency, code);
         initialRows.push({
           id: `row-${nextRowId.current++}`,
           code,
-          rate:
-            baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
-              ? String(DEFAULT_SGD_RATES[code])
-              : '',
+          rate: refRate !== null ? String(refRate) : '',
         });
       }
     });
@@ -82,22 +88,21 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
 
   const handleNewCurrencyChange = (nextCode: string) => {
     setNewCurrency(nextCode);
-    const upper = nextCode.trim().toUpperCase();
-    if (baseCurrency === 'SGD' && DEFAULT_SGD_RATES[upper] && !newRate) {
-      setNewRate(String(DEFAULT_SGD_RATES[upper]));
+    const upper = normalizeCurrencyCode(nextCode, '');
+    const refRate = upper ? getReferenceRate(baseCurrency, upper) : null;
+    if (refRate !== null && !newRate) {
+      setNewRate(String(refRate));
     }
   };
 
   const handleAddCurrency = () => {
-    const code = newCurrency.trim().toUpperCase();
+    const code = normalizeCurrencyCode(newCurrency, '');
     if (!code || code === baseCurrency) return;
     if (rows.some((r) => r.code.trim().toUpperCase() === code)) return;
 
+    const refRate = getReferenceRate(baseCurrency, code);
     const fallbackRate =
-      newRate.trim() ||
-      (baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
-        ? String(DEFAULT_SGD_RATES[code])
-        : '');
+      newRate.trim() || (refRate !== null ? String(refRate) : '');
 
     setRows((prev) => [
       ...prev,
@@ -112,19 +117,20 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     setAddPanelOpen(false);
   };
 
-  const handleAutoFillSgdDefaults = () => {
+  const handleAutoFillDefaults = () => {
     setRows((prev) => {
       if (prev.length === 0) {
-        return ['JPY', 'USD', 'MYR'].map((code) => ({
+        return getQuickStarterCurrencyCodes(baseCurrency).map((code) => ({
           id: `row-${nextRowId.current++}`,
           code,
-          rate: String(DEFAULT_SGD_RATES[code]),
+          rate: String(getReferenceRate(baseCurrency, code) ?? 1),
         }));
       }
       return prev.map((row) => {
-        const upper = row.code.trim().toUpperCase();
-        if (DEFAULT_SGD_RATES[upper]) {
-          return { ...row, rate: String(DEFAULT_SGD_RATES[upper]) };
+        const upper = normalizeCurrencyCode(row.code, '');
+        const refRate = upper ? getReferenceRate(baseCurrency, upper) : null;
+        if (refRate !== null) {
+          return { ...row, rate: String(refRate) };
         }
         return row;
       });
@@ -143,42 +149,77 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     }
   };
 
+  const isValidPositiveRate = (raw: string) => {
+    const num = Number(raw);
+    return Number.isFinite(num) && num > 0 && num <= 1_000_000_000;
+  };
+
+  const duplicateCodes = new Set<string>();
+  const codeCounts = new Map<string, number>();
+  rows.forEach((r) => {
+    const code = normalizeCurrencyCode(r.code, '');
+    if (!code) return;
+    codeCounts.set(code, (codeCounts.get(code) ?? 0) + 1);
+  });
+  codeCounts.forEach((count, code) => {
+    if (count > 1) duplicateCodes.add(code);
+  });
+
+  const hasInvalidRows = rows.some((r) => {
+    const code = normalizeCurrencyCode(r.code, '');
+    if (!code || code === baseCurrency) return true;
+    const trimmedRate = r.rate.trim();
+    if (trimmedRate !== '' && !isValidPositiveRate(trimmedRate)) return true;
+    return false;
+  });
+
+  const pendingCode = normalizeCurrencyCode(newCurrency, '');
+  const pendingRateTrimmed = newRate.trim();
+  const pendingRateValid =
+    pendingRateTrimmed === '' || isValidPositiveRate(pendingRateTrimmed);
+  const pendingRowConflict =
+    pendingCode.length > 0 &&
+    (pendingCode === baseCurrency ||
+      existingCodes.includes(pendingCode) ||
+      !pendingRateValid);
+
+  const hasInvalidForm =
+    duplicateCodes.size > 0 || hasInvalidRows || pendingRowConflict;
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || hasInvalidForm) return;
     setSaving(true);
     try {
       const parsed: Record<string, number> = {};
       rows.forEach((row) => {
-        const code = row.code.trim().toUpperCase();
+        const code = normalizeCurrencyCode(row.code, '');
         const num = Number(row.rate);
-        if (code && code !== baseCurrency && Number.isFinite(num) && num > 0) {
+        if (code && code !== baseCurrency && isValidPositiveRate(row.rate)) {
           parsed[code] = num;
         }
       });
 
-      const pendingCode = newCurrency.trim().toUpperCase();
-      const pendingNum = Number(newRate);
       if (
         pendingCode &&
         pendingCode !== baseCurrency &&
-        Number.isFinite(pendingNum) &&
-        pendingNum > 0
+        isValidPositiveRate(newRate)
       ) {
-        parsed[pendingCode] = pendingNum;
+        parsed[pendingCode] = Number(newRate);
       }
 
-      await onSaveRates(parsed);
+      await onSaveRates(parsed, baseCurrency);
       onClose();
     } finally {
       setSaving(false);
     }
   };
 
-  const pendingCode = newCurrency.trim().toUpperCase();
   const canAddCurrency =
     pendingCode.length > 0 &&
     pendingCode !== baseCurrency &&
-    !existingCodes.includes(pendingCode);
+    !existingCodes.includes(pendingCode) &&
+    pendingRateValid;
 
   const formId = 'fx-rates-form';
 
@@ -193,7 +234,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
           <span>FX Rates</span>
         </span>
       }
-      subtitle={`Set manual exchange rates for ${trip.name}. Expenses convert to ${baseCurrency}, the trip currency.`}
+      subtitle={`Set exchange rates for ${trip.name}. Defined as 1 ${baseCurrency} = other currency.`}
       footer={
         <div className="grid grid-cols-2 gap-3 w-full">
           <EL01Button variant="glass" fullWidth onClick={onClose}>
@@ -204,6 +245,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
             type="submit"
             form={formId}
             fullWidth
+            disabled={hasInvalidForm}
             loading={saving}
           >
             Save
@@ -213,16 +255,16 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     >
       <form id={formId} onSubmit={handleSave} className="flex flex-col gap-3 py-1">
         {rows.map((row) => {
-          const code = row.code.trim().toUpperCase();
-          const isDuplicate =
-            Boolean(code) &&
-            rows.filter((r) => r.code.trim().toUpperCase() === code).length > 1;
-          const placeholder =
-            baseCurrency === 'SGD' && DEFAULT_SGD_RATES[code]
-              ? String(DEFAULT_SGD_RATES[code])
-              : 'Rate';
+          const code = normalizeCurrencyCode(row.code, '');
+          const isDuplicate = Boolean(code) && duplicateCodes.has(code);
+          const isSameAsBase = code === baseCurrency;
+          const refPlaceholder = code ? getReferenceRate(baseCurrency, code) : null;
+          const placeholder = refPlaceholder !== null ? String(refPlaceholder) : 'Rate';
+          const trimmedRate = row.rate.trim();
+          const rateInvalid = trimmedRate !== '' && !isValidPositiveRate(trimmedRate);
           const rateNum = Number(row.rate);
           const isEditingCode = editingCodeRowId === row.id;
+          const otherCodes = existingCodes.filter((c) => c !== code);
 
           return (
             <div key={row.id} className="flex flex-col gap-1.5">
@@ -238,8 +280,10 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                     value={row.rate}
                     onChange={(e) => handleUpdateRow(row.id, { rate: e.target.value })}
                     min={0.000001}
+                    max={1000000000}
                     step="any"
                     inputMode="decimal"
+                    error={rateInvalid}
                     aria-label={`Exchange rate for 1 ${baseCurrency} in ${code || 'currency'}`}
                   />
                 </div>
@@ -257,12 +301,18 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                 </button>
               </div>
 
-              {isDuplicate && (
+              {(isDuplicate || isSameAsBase || !code || rateInvalid) && (
                 <p
                   className="text-[12px] font-semibold pl-[76px]"
                   style={{ color: 'var(--danger)' }}
                 >
-                  Duplicate currency code ({code})
+                  {!code
+                    ? 'Enter a currency code or remove this row'
+                    : isSameAsBase
+                      ? `Cannot set a rate for base currency (${baseCurrency})`
+                      : isDuplicate
+                        ? `Duplicate currency code (${code})`
+                        : 'Enter a positive exchange rate'}
                 </p>
               )}
 
@@ -274,13 +324,14 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                       placeholder="Code"
                       value={row.code}
                       onChange={(nextCode) => handleUpdateRow(row.id, { code: nextCode })}
-                      excludeCodes={[baseCurrency]}
+                      excludeCodes={[baseCurrency, ...otherCodes]}
                       compact
                       className="flex-1 min-w-0"
                     />
                     <EL01Button
                       variant="danger"
                       size="sm"
+                      className="!px-3.5 shrink-0"
                       startIcon={<Trash2 size={15} strokeWidth={2} />}
                       onClick={() => handleRemoveRow(row.id)}
                     >
@@ -313,40 +364,42 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
               <span className="label">
                 New Currency
               </span>
-              {baseCurrency === 'SGD' && (
-                <button
-                  type="button"
-                  onClick={handleAutoFillSgdDefaults}
-                  className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--a)] hover:underline cursor-pointer"
-                >
-                  <Sparkles size={13} strokeWidth={2} />
-                  <span>Fill 1 SGD defaults</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleAutoFillDefaults}
+                className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--a)] hover:underline cursor-pointer"
+              >
+                <Sparkles size={13} strokeWidth={2} />
+                <span>Fill 1 {baseCurrency} defaults</span>
+              </button>
             </div>
 
-            <div className="grid grid-cols-[104px_minmax(0,1fr)_auto] items-end gap-2">
+            <div className="grid grid-cols-[92px_minmax(0,1fr)_auto] items-end gap-2">
               <GlassCurrencyField
                 label="Code"
-                placeholder="VND"
+                placeholder={baseCurrency === 'VND' ? 'USD' : 'VND'}
                 value={newCurrency}
                 onChange={handleNewCurrencyChange}
                 excludeCodes={[baseCurrency, ...existingCodes]}
                 compact
               />
               <EL03Input
+                compact
                 label={`1 ${baseCurrency} =`}
                 type="number"
                 placeholder="Rate"
                 value={newRate}
                 onChange={(e) => setNewRate(e.target.value)}
                 min={0.000001}
+                max={1000000000}
                 step="any"
                 inputMode="decimal"
+                error={pendingRateTrimmed !== '' && !pendingRateValid}
               />
               <EL01Button
                 variant="primary"
                 size="sm"
+                className="!px-3.5 shrink-0"
                 disabled={!canAddCurrency}
                 onClick={handleAddCurrency}
               >

@@ -87,6 +87,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   const [docType, setDocType] = useState<DocumentType>('flight');
   const [docRef, setDocRef] = useState('');
   const [docDetails, setDocDetails] = useState('');
+  const [savingDoc, setSavingDoc] = useState(false);
 
   useEffect(() => {
     setNotes(trip.notes ?? '');
@@ -104,26 +105,31 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
 
   const handleAddDocument = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!docTitle.trim() || trip.id === undefined) return;
+    if (!docTitle.trim() || trip.id === undefined || savingDoc) return;
 
-    const newDoc: TripDocument = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      title: docTitle.trim(),
-      type: docType,
-      reference: docRef.trim() || undefined,
-      details: docDetails.trim() || undefined,
-    };
+    setSavingDoc(true);
+    try {
+      const newDoc: TripDocument = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        title: docTitle.trim().slice(0, 120),
+        type: docType,
+        reference: docRef.trim().slice(0, 120) || undefined,
+        details: docDetails.trim().slice(0, 500) || undefined,
+      };
 
-    await onUpdateTrip(trip.id, {
-      documents: [newDoc, ...documents],
-    });
+      await onUpdateTrip(trip.id, {
+        documents: [newDoc, ...documents],
+      });
 
-    setDocTitle('');
-    setDocType('flight');
-    setDocRef('');
-    setDocDetails('');
-    setDocDialogOpen(false);
-    onNotify('Document added');
+      setDocTitle('');
+      setDocType('flight');
+      setDocRef('');
+      setDocDetails('');
+      setDocDialogOpen(false);
+      onNotify('Document added');
+    } finally {
+      setSavingDoc(false);
+    }
   };
 
   const handleDeleteDocument = async (docId: string) => {
@@ -238,6 +244,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
 
         <textarea
           rows={compact ? 5 : 6}
+          maxLength={10000}
           placeholder="Jot down local phrases, emergency contacts, transit tips, or restaurant recommendations..."
           aria-label="Trip Notes"
           value={notes}
@@ -246,7 +253,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             setNotesDirty(true);
           }}
           onBlur={() => void handleSaveNotes()}
-          className="input w-full py-3.5 resize-y min-h-[132px] h-auto"
+          className="input w-full py-3.5 resize-y min-h-[132px] h-auto outline-none focus:outline-none focus-visible:outline-none"
           style={{ height: 'auto' }}
         />
       </EL05Card>
@@ -267,6 +274,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
               form="add-doc-form"
               variant="primary"
               disabled={!docTitle.trim()}
+              loading={savingDoc}
             >
               Save
             </EL01Button>
@@ -297,6 +305,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             placeholder="e.g., SQ638 Outbound Flight, Hotel Check-in"
             value={docTitle}
             onChange={(e) => setDocTitle(e.target.value)}
+            maxLength={120}
             required
             autoFocus
           />
@@ -306,6 +315,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             placeholder="e.g., ABC123"
             value={docRef}
             onChange={(e) => setDocRef(e.target.value)}
+            maxLength={120}
           />
 
           <div className="flex flex-col gap-1.5">
@@ -315,10 +325,11 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             <textarea
               id="doc-details-textarea"
               rows={3}
+              maxLength={500}
               placeholder="Terminal, check-in window, address, seat numbers..."
               value={docDetails}
               onChange={(e) => setDocDetails(e.target.value)}
-              className="input w-full py-3 resize-y h-auto"
+              className="input w-full py-3 resize-y h-auto outline-none focus:outline-none focus-visible:outline-none"
               style={{ height: 'auto' }}
             />
           </div>

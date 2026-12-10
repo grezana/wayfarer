@@ -75,6 +75,23 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const resetGesture = () => {
+      dragRef.current = null;
+      setIsSwiping(false);
+      setSwipeIndex(null);
+      setHoverIndex(null);
+      setLiquidIntensity(0);
+    };
+    window.addEventListener('orientationchange', resetGesture);
+    window.addEventListener('resize', resetGesture);
+    return () => {
+      window.removeEventListener('orientationchange', resetGesture);
+      window.removeEventListener('resize', resetGesture);
+    };
+  }, []);
+
   // Reset compact state cleanly on route changes
   useEffect(() => {
     setIsScrolledCompact(false);

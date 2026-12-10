@@ -2,8 +2,12 @@ import React, { useMemo } from 'react';
 import { Backpack, FileText, MapPin, Wallet } from 'lucide-react';
 import type { ChecklistItem, Expense, Place, Trip } from '../../db';
 import { EL06StatTile } from '../../components/glass';
+import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { formatCurrency, getTripDurationDays, splitFormattedCurrency } from '../trips/tripCovers';
-import { convertToTripCurrency } from '../expenses/expenseCategories';
+import {
+  convertExpenseToDisplayCurrency,
+  convertTripBudgetToCurrency,
+} from '../expenses/expenseCategories';
 
 interface TripSummaryCardProps {
   trip: Trip;
@@ -22,6 +26,7 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
   onNavigateBudget,
   onSwitchSection,
 }) => {
+  const { defaultCurrency } = useCurrencyPreference();
   const totalDays = getTripDurationDays(trip.startDate, trip.endDate);
   const scheduledStops = places.filter((p) => p.day >= 1).length;
   const packedCount = checklistItems.filter((i) => i.completed).length;
@@ -30,13 +35,25 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
   const totalSpent = useMemo(
     () =>
       expenses.reduce(
-        (sum, exp) => sum + convertToTripCurrency(exp.amount, exp.currency, trip),
+        (sum, exp) =>
+          sum +
+          convertExpenseToDisplayCurrency(
+            exp.amount,
+            exp.currency,
+            trip,
+            defaultCurrency
+          ),
         0
       ),
-    [expenses, trip]
+    [expenses, trip, defaultCurrency]
   );
 
-  const spentParts = splitFormattedCurrency(totalSpent, trip.currency);
+  const displayBudget = useMemo(
+    () => convertTripBudgetToCurrency(trip, defaultCurrency),
+    [trip, defaultCurrency]
+  );
+
+  const spentParts = splitFormattedCurrency(totalSpent, defaultCurrency);
 
   const stats = [
     {
@@ -51,8 +68,9 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
       label: 'SPENT',
       prefix: spentParts.currencyLabel,
       value: spentParts.numberText,
-      subtitle: `of ${formatCurrency(trip.budget, trip.currency)}`,
+      subtitle: `of ${formatCurrency(displayBudget, defaultCurrency)}`,
       icon: <Wallet size={16} strokeWidth={2} />,
+      fitToWidth: true,
       onClick: onNavigateBudget,
     },
     {
@@ -82,6 +100,7 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
           unit={item.unit}
           subtitle={item.subtitle}
           icon={item.icon}
+          fitToWidth={item.fitToWidth}
           onClick={item.onClick}
         />
       ))}

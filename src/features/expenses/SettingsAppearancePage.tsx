@@ -38,7 +38,7 @@ export const SettingsAppearanceContent: React.FC = () => {
     ACCENT_PALETTES.find((p) => p.id === accentPaletteId) ?? ACCENT_PALETTES[0];
 
   return (
-    <div className="grid grid-cols-1 min-[1101px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
+    <div className="grid grid-cols-1 min-[900px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
       {/* Card 1: Color Mode (EL-05) */}
       <EL05Card padding="lg" className="flex flex-col gap-5 min-w-0">
         <div className="flex items-center gap-3">

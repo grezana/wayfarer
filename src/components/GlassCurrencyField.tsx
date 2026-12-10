@@ -2,6 +2,7 @@ import React, { useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { GlassMenuPortal } from './glass';
 import { CURRENCIES } from '../features/trips/tripCovers';
+import { readStoredDefaultCurrencySync } from '../db/settingsStorage';
 
 interface CurrencyOption {
   code: string;
@@ -23,12 +24,13 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
   value,
   onChange,
   label = 'Currency',
-  placeholder = 'SGD',
+  placeholder,
   extraCodes = [],
   excludeCodes = [],
   className = '',
   compact = false,
 }) => {
+  const effectivePlaceholder = placeholder ?? readStoredDefaultCurrencySync();
   const inputId = useId();
   const inputBoxRef = useRef<HTMLDivElement | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -82,7 +84,6 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
         ref={inputBoxRef}
         className={[
           'glass rounded-[var(--r-input)] flex items-center gap-1 transition-all duration-150',
-          'focus-within:border-[var(--a)]',
           compact ? 'h-[46px] min-h-[46px] px-3' : 'min-h-[56px] px-4',
         ].join(' ')}
       >
@@ -90,7 +91,7 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
           id={inputId}
           type="text"
           value={value}
-          placeholder={placeholder}
+          placeholder={effectivePlaceholder}
           aria-label={label || 'Currency'}
           maxLength={6}
           autoComplete="off"
@@ -103,7 +104,7 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
             setDropdownOpen(true);
           }}
           className={[
-            'w-full min-w-0 bg-transparent font-bold tracking-[0.02em] uppercase text-[var(--t)] placeholder:text-[var(--t2)] outline-none',
+            'w-full min-w-0 bg-transparent font-bold tracking-[0.02em] uppercase text-[var(--t)] placeholder:text-[var(--t2)] outline-none focus:outline-none focus-visible:outline-none',
             compact ? 'text-[14px]' : 'text-[15px]',
           ].join(' ')}
         />

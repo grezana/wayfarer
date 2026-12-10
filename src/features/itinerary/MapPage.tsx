@@ -590,12 +590,12 @@ export const MapPage: React.FC = () => {
         {dayTabsContent}
       </div>
 
-      {/* Responsive Main Map Pane + Side Route Pane (310px tablet / 380px desktop) */}
-      <div className="flex flex-col gap-4 min-[700px]:grid min-[700px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[700px]:gap-5 min-[1101px]:gap-[28px] min-[700px]:h-[calc(100dvh-124px)] min-[700px]:min-h-[540px] flex-1 min-w-0">
+      {/* Responsive Main Map Pane + Side Route Pane (Stacked in Tablet Portrait / 310px side rail in Tablet Landscape / 380px Desktop) */}
+      <div className="flex flex-col gap-4 min-[700px]:grid min-[700px]:grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[700px]:gap-5 min-[1101px]:gap-[28px] min-[900px]:h-[calc(100dvh-124px)] min-[900px]:min-h-[540px] flex-1 min-w-0">
         {/* Main Pane: Rounded Glass Google Map Card (EL-05) */}
         <EL05Card
           padding="none"
-          className="relative overflow-hidden h-[360px] sm:h-[410px] min-[700px]:h-full min-h-[340px]"
+          className="relative overflow-hidden h-[360px] sm:h-[410px] min-[700px]:h-[420px] min-[900px]:h-full min-h-[340px]"
         >
           {/* Tablet & Desktop Floating Day Tabs inside Map */}
           <div className="hidden min-[700px]:flex pointer-events-none absolute top-3.5 inset-x-3.5 z-10 justify-center">

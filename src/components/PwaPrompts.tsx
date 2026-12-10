@@ -90,6 +90,7 @@ const PwaUpdateContext = createContext<PwaUpdateContextValue | null>(null);
 
 export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const updateIntervalRef = useRef<number | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<UpdateCheckStatus>('idle');
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
@@ -101,12 +102,27 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     onRegisteredSW(_, registration) {
       if (registration) {
         registrationRef.current = registration;
-        window.setInterval(() => {
+        if (updateIntervalRef.current !== null) {
+          window.clearInterval(updateIntervalRef.current);
+        }
+        updateIntervalRef.current = window.setInterval(() => {
           void registration.update();
         }, 60 * 60 * 1000);
       }
     },
   });
+
+  const needRefreshRef = useRef(needRefresh);
+  needRefreshRef.current = needRefresh;
+
+  useEffect(() => {
+    return () => {
+      if (updateIntervalRef.current !== null) {
+        window.clearInterval(updateIntervalRef.current);
+        updateIntervalRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (needRefresh) {
@@ -139,7 +155,7 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
 
       setLastCheckedAt(new Date());
-      if (needRefresh) {
+      if (needRefreshRef.current) {
         setUpdateStatus('available');
         return 'available';
       }
@@ -152,7 +168,7 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } finally {
       setCheckingUpdate(false);
     }
-  }, [needRefresh]);
+  }, []);
 
   const dismissRefresh = useCallback(() => {
     setNeedRefresh(false);
