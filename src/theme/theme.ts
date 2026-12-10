@@ -7,7 +7,9 @@ import {
   PALETTE_TOKENS,
   detectSystemAccentColor,
   getBackgroundColorForMode,
+  hexToRgba,
   resolveAccentTokens,
+  resolveMaterialDarkSurfaces,
   type AccentPaletteId,
   type AccentPalettePreset,
   type DarkThemeStyle,
@@ -24,6 +26,7 @@ export {
   detectSystemAccentColor,
   getBackgroundColorForMode,
   resolveAccentTokens,
+  resolveMaterialDarkSurfaces,
   type AccentPaletteId,
   type AccentPalettePreset,
   type DarkThemeStyle,
@@ -79,12 +82,23 @@ export const getAppTheme = (
   );
   const appFontFamily = '"Plus Jakarta Sans", system-ui, sans-serif';
 
-  const backgroundDefault = getBackgroundColorForMode(mode, darkStyle);
+  const materialDarkSurfaces = resolveMaterialDarkSurfaces(
+    materialYouEnabled,
+    systemAccentHex,
+    accentPaletteId
+  );
+  const backgroundDefault = getBackgroundColorForMode(
+    mode,
+    darkStyle,
+    materialYouEnabled,
+    systemAccentHex,
+    accentPaletteId
+  );
   const surfaceContainer = isLight
     ? PALETTE_TOKENS.light.surfacePaper
     : isAmoled
       ? PALETTE_TOKENS.dark.amoledSurfacePaper
-      : PALETTE_TOKENS.dark.surfacePaper;
+      : materialDarkSurfaces.surfacePaper;
   const textPrimary = isLight
     ? PALETTE_TOKENS.light.textPrimary
     : PALETTE_TOKENS.dark.textPrimary;
@@ -93,14 +107,16 @@ export const getAppTheme = (
     : PALETTE_TOKENS.dark.textSecondary;
   const divider = isLight
     ? 'rgba(18, 21, 31, 0.08)'
-    : isAmoled
-      ? 'rgba(255, 255, 255, 0.10)'
-      : 'rgba(255, 255, 255, 0.10)';
+    : 'rgba(255, 255, 255, 0.10)';
 
   const glass: FluidGlassTokens = {
     ambientMesh: backgroundDefault,
     cardBg: isLight ? PALETTE_TOKENS.light.glassFill : PALETTE_TOKENS.dark.glassFill,
-    elevatedBg: isLight ? PALETTE_TOKENS.light.dialogFill : PALETTE_TOKENS.dark.dialogFill,
+    elevatedBg: isLight
+      ? PALETTE_TOKENS.light.dialogFill
+      : isAmoled
+        ? PALETTE_TOKENS.dark.amoledDialogFill
+        : materialDarkSurfaces.dialogFill,
     wellBg: isLight ? 'rgba(18, 21, 31, 0.04)' : 'rgba(255, 255, 255, 0.05)',
     controlBg: isLight ? PALETTE_TOKENS.light.glassFill : PALETTE_TOKENS.dark.glassFill,
     pillTrackBg: isLight ? PALETTE_TOKENS.light.glassFill : PALETTE_TOKENS.dark.glassFill,
@@ -125,8 +141,8 @@ export const getAppTheme = (
     dropdownBg: isLight
       ? 'rgba(255, 255, 255, 0.86)'
       : isAmoled
-        ? 'rgba(18, 18, 24, 0.86)'
-        : 'rgba(32, 36, 48, 0.82)',
+        ? 'rgba(12, 12, 16, 0.90)'
+        : hexToRgba(materialDarkSurfaces.surfacePaper, 0.88),
     fabBg: isLight ? PALETTE_TOKENS.light.glassFill : PALETTE_TOKENS.dark.glassFill,
     fabBorder: isLight
       ? `1px solid ${PALETTE_TOKENS.light.glassBorder}`

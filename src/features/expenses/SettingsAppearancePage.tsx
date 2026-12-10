@@ -3,6 +3,7 @@ import { Check, Palette, SunMoon } from 'lucide-react';
 import {
   ACCENT_PALETTES,
   DARK_THEME_STYLES,
+  resolveMaterialDarkSurfaces,
   type DarkThemeStyle,
   type ThemeModePreference,
 } from '../../theme/tokens';
@@ -31,11 +32,17 @@ export const SettingsAppearanceContent: React.FC = () => {
     setAccentPaletteId,
     materialYouEnabled,
     setMaterialYouEnabled,
+    systemAccentHex,
     resolvedMode,
   } = useThemePreference();
 
   const activePalette =
     ACCENT_PALETTES.find((p) => p.id === accentPaletteId) ?? ACCENT_PALETTES[0];
+  const materialDarkSurfaces = resolveMaterialDarkSurfaces(
+    materialYouEnabled,
+    systemAccentHex,
+    accentPaletteId
+  );
 
   return (
     <div className="grid grid-cols-1 min-[900px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
@@ -57,7 +64,7 @@ export const SettingsAppearanceContent: React.FC = () => {
           ariaLabel="Color mode"
         />
 
-        {/* Compact Dusk & AMOLED Cards for Dark Mode */}
+        {/* Compact Material Dark & AMOLED Pure Dark Cards for Dark Mode */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
             <span className="label">Dark Mode Style</span>
@@ -71,6 +78,9 @@ export const SettingsAppearanceContent: React.FC = () => {
           <div className="grid grid-cols-2 gap-2.5">
             {DARK_THEME_STYLES.map((styleOption) => {
               const selected = darkThemeStyle === styleOption.id;
+              const previewBg =
+                styleOption.id === 'dusk' ? materialDarkSurfaces.bg : styleOption.bgHex;
+
               return (
                 <button
                   key={styleOption.id}
@@ -82,43 +92,32 @@ export const SettingsAppearanceContent: React.FC = () => {
                       ? {
                           background: 'var(--tint)',
                           borderColor: 'var(--a)',
-                          borderWidth: 2,
                         }
                       : undefined
                   }
-                  className="glass rounded-[var(--r-tile)] p-2.5 min-h-[58px] flex items-center gap-2.5 text-left transition-all duration-150 cursor-pointer active:scale-[0.98]"
+                  className="glass rounded-[var(--r-tile)] px-3 py-2.5 min-h-[48px] flex items-center gap-2.5 text-left transition-all duration-150 cursor-pointer active:scale-[0.98]"
                 >
-                  <div
-                    className="w-8 h-8 rounded-[11px] border border-[var(--glass-b)] flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: styleOption.bgHex }}
+                  <span
+                    className="w-6 h-6 rounded-full border border-[var(--glass-b)] flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: previewBg }}
                   >
-                    <div
-                      className="w-4 h-4 rounded-[5px] border border-[var(--glass-b)] flex items-center justify-center"
-                      style={{ backgroundColor: styleOption.surfaceHex }}
-                    >
-                      {selected && (
-                        <Check
-                          size={11}
-                          strokeWidth={2.75}
-                          style={{ color: 'var(--a)' }}
-                        />
-                      )}
-                    </div>
-                  </div>
+                    {selected && (
+                      <Check
+                        size={12}
+                        strokeWidth={2.75}
+                        style={{ color: 'var(--a)' }}
+                      />
+                    )}
+                  </span>
 
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className={[
-                        'text-[13.5px] font-bold truncate leading-tight',
-                        selected ? 'text-[var(--a)]' : 'text-[var(--t)]',
-                      ].join(' ')}
-                    >
-                      {styleOption.name}
-                    </div>
-                    <div className="text-[11px] font-medium text-[var(--t2)] truncate mt-0.5 leading-tight">
-                      {styleOption.subtitle}
-                    </div>
-                  </div>
+                  <span
+                    className={[
+                      'min-w-0 flex-1 text-[13px] max-[400px]:text-[12px] font-bold leading-tight',
+                      selected ? 'text-[var(--a)]' : 'text-[var(--t)]',
+                    ].join(' ')}
+                  >
+                    {styleOption.name}
+                  </span>
                 </button>
               );
             })}

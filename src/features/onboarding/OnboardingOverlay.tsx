@@ -86,7 +86,7 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
       },
       {
         title: 'Calm liquid glass UI',
-        detail: 'Auto light, dusk, or AMOLED dark mode tuned for readability.',
+        detail: 'Auto light, Material Dark, or AMOLED Pure Dark tuned for readability.',
         icon: <Sparkles size={17} strokeWidth={2} />,
       },
     ],

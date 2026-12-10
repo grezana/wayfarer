@@ -13,17 +13,17 @@ export interface DarkThemeStyleOption {
 export const DARK_THEME_STYLES: DarkThemeStyleOption[] = [
   {
     id: 'dusk',
-    name: 'Dusk',
-    subtitle: 'Deep slate',
-    bgHex: '#0E0F12',
-    surfaceHex: '#181A20',
+    name: 'Material Dark',
+    subtitle: 'Accent-tinted dark',
+    bgHex: '#0E141F',
+    surfaceHex: '#192130',
   },
   {
     id: 'amoled',
-    name: 'AMOLED',
+    name: 'AMOLED Pure Dark',
     subtitle: 'Pure #000000',
     bgHex: '#000000',
-    surfaceHex: '#0C0C10',
+    surfaceHex: '#0A0B0E',
   },
 ];
 
@@ -159,6 +159,7 @@ export const PALETTE_TOKENS = {
     glassHighlight: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
     glassShadow: '0 14px 36px rgba(10, 15, 30, 0.12)',
     dialogFill: 'rgba(60, 66, 84, 0.34)',
+    amoledDialogFill: 'rgba(18, 18, 22, 0.78)',
     dialogBorder: 'rgba(255, 255, 255, 0.22)',
     dialogScrim: 'rgba(0, 0, 0, 0.28)',
   },
@@ -359,12 +360,59 @@ export function resolveAccentTokens(
   return generateTonalTokensFromSeed(preset.seedHex, mode);
 }
 
+export function resolveSeedAccentHex(
+  materialYouEnabled: boolean,
+  systemAccentHex: string,
+  accentPaletteId: AccentPaletteId = 'ocean'
+): string {
+  if (materialYouEnabled) {
+    return systemAccentHex || DEFAULT_SYSTEM_ACCENT_HEX;
+  }
+  const preset = ACCENT_PALETTES.find((p) => p.id === accentPaletteId);
+  return preset?.seedHex ?? DEFAULT_SYSTEM_ACCENT_HEX;
+}
+
+export interface MaterialDarkSurfaceTokens {
+  bg: string;
+  surfacePaper: string;
+  dialogFill: string;
+}
+
+export function resolveMaterialDarkSurfaces(
+  materialYouEnabled: boolean,
+  systemAccentHex: string,
+  accentPaletteId: AccentPaletteId = 'ocean'
+): MaterialDarkSurfaceTokens {
+  const seedHex = resolveSeedAccentHex(
+    materialYouEnabled,
+    systemAccentHex,
+    accentPaletteId
+  );
+  const { r, g, b } = hexToRgb(seedHex);
+  const { h, s } = rgbToHsl(r, g, b);
+  const surfaceSat = s < 10 ? 6 : Math.max(24, Math.min(38, Math.round(s * 0.48)));
+
+  const bg = hslToHex(h, surfaceSat, 8.5);
+  const surfacePaper = hslToHex(h, Math.max(18, surfaceSat - 4), 13.5);
+  const dialogFill = hexToRgba(hslToHex(h, Math.round(surfaceSat * 0.75), 22), 0.52);
+
+  return { bg, surfacePaper, dialogFill };
+}
+
 export function getBackgroundColorForMode(
   mode: 'light' | 'dark',
-  darkStyle: DarkThemeStyle = 'dusk'
+  darkStyle: DarkThemeStyle = 'dusk',
+  materialYouEnabled: boolean = false,
+  systemAccentHex: string = DEFAULT_SYSTEM_ACCENT_HEX,
+  accentPaletteId: AccentPaletteId = 'ocean'
 ): string {
   if (mode === 'light') return PALETTE_TOKENS.light.bg;
-  return darkStyle === 'amoled' ? PALETTE_TOKENS.dark.amoledBg : PALETTE_TOKENS.dark.bg;
+  if (darkStyle === 'amoled') return PALETTE_TOKENS.dark.amoledBg;
+  return resolveMaterialDarkSurfaces(
+    materialYouEnabled,
+    systemAccentHex,
+    accentPaletteId
+  ).bg;
 }
 
 export type HtmlThemeAttr = 'light' | 'dark' | 'amoled' | null;
@@ -392,15 +440,31 @@ export function applyThemeCssVariables(options: {
 
   root.classList.toggle('dark', !isLight);
 
-  if (themeMode === 'system') {
-    // Auto mode: no data-theme attribute on <html>
+  if (isAmoled) {
+    root.setAttribute('data-theme', 'amoled');
+  } else if (themeMode === 'system') {
+    // Auto mode: no data-theme attribute on <html> unless AMOLED dark is active
     root.removeAttribute('data-theme');
   } else if (themeMode === 'light') {
     root.setAttribute('data-theme', 'light');
-  } else if (isAmoled) {
-    root.setAttribute('data-theme', 'amoled');
   } else {
     root.setAttribute('data-theme', 'dark');
+  }
+
+  if (isLight) {
+    root.style.removeProperty('--bg');
+    root.style.removeProperty('--dlg');
+  } else if (isAmoled) {
+    root.style.setProperty('--bg', PALETTE_TOKENS.dark.amoledBg);
+    root.style.setProperty('--dlg', PALETTE_TOKENS.dark.amoledDialogFill);
+  } else {
+    const surfaces = resolveMaterialDarkSurfaces(
+      materialYouEnabled,
+      systemAccentHex,
+      accentPaletteId
+    );
+    root.style.setProperty('--bg', surfaces.bg);
+    root.style.setProperty('--dlg', surfaces.dialogFill);
   }
 
   if (materialYouEnabled || accentPaletteId !== 'ocean') {

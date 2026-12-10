@@ -167,7 +167,13 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       accentPaletteId,
     });
 
-    const bgHex = getBackgroundColorForMode(resolvedMode, darkThemeStyle);
+    const bgHex = getBackgroundColorForMode(
+      resolvedMode,
+      darkThemeStyle,
+      materialYouEnabled,
+      systemAccentHex,
+      accentPaletteId
+    );
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute('content', bgHex);
