@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Compass, List, LocateFixed, Plus } from 'lucide-react';
+import { AlertTriangle, Compass, Eye, List, LocateFixed, Plus } from 'lucide-react';
 import {
   APILoadingStatus,
   AdvancedMarker,
@@ -11,7 +11,17 @@ import {
   useMap,
   useMapsLibrary,
 } from '@vis.gl/react-google-maps';
-import { useExpenses, usePlaces, useTrips, type Place } from '../../db';
+import {
+  canEditTrip,
+  canViewTripBudget,
+  useExpenses,
+  usePlaces,
+  useTrips,
+  type Place,
+} from '../../db';
+import { useAuth } from '../../firebase/AuthContext';
+import { useMemberProfiles } from '../../firebase/useMemberProfiles';
+import { formatLastEditedBy } from '../../components/collab/collabFormatters';
 import { useGoogleMapsStatus } from '../../maps/mapsConfig';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import { resolveAccentTokens } from '../../theme/tokens';
@@ -339,6 +349,7 @@ export const MapPage: React.FC = () => {
   const { isConfigured: isMapsConfigured, isChecking: isMapsChecking } =
     useGoogleMapsStatus();
 
+  const { user } = useAuth();
   const { trips, isLoading: tripsLoading } = useTrips();
 
   const paramTripId = searchParams.get('tripId');
@@ -353,6 +364,9 @@ export const MapPage: React.FC = () => {
     () => trips.find((t) => t.id === activeTripId),
     [trips, activeTripId]
   );
+
+  const canEdit = canEditTrip(activeTrip, user?.uid);
+  const canViewBudget = canViewTripBudget(activeTrip, user?.uid);
 
   const { places, isLoading: placesLoading } = usePlaces(activeTripId);
   const { expenses } = useExpenses(activeTripId);
@@ -396,6 +410,12 @@ export const MapPage: React.FC = () => {
 
   const selectedPlace =
     selectedPlaceIndex >= 0 ? filteredPlaces[selectedPlaceIndex] : null;
+
+  const selectedPlaceEditorUids = useMemo(
+    () => (selectedPlace?.updatedBy ? [selectedPlace.updatedBy] : []),
+    [selectedPlace?.updatedBy]
+  );
+  const selectedPlaceProfiles = useMemberProfiles(selectedPlaceEditorUids);
 
   const routeHeaderTitle = useMemo(() => {
     if (selectedDay === 'all') return 'ALL DAYS ROUTE';
@@ -646,14 +666,23 @@ export const MapPage: React.FC = () => {
           <EL05Card padding="none" className="flex flex-col overflow-hidden flex-1 min-h-0">
             <div className="px-[22px] pt-[22px] pb-3 flex items-center justify-between gap-2 shrink-0">
               <span className="label">{routeHeaderTitle}</span>
-              <EL02Chip
-                tone="accent"
-                label={
-                  <span className="tabular-nums">
-                    {filteredPlaces.length} {filteredPlaces.length === 1 ? 'stop' : 'stops'}
-                  </span>
-                }
-              />
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!canEdit && (
+                  <EL02Chip
+                    tone="neutral"
+                    icon={<Eye size={11} strokeWidth={2.2} />}
+                    label="View only"
+                  />
+                )}
+                <EL02Chip
+                  tone="accent"
+                  label={
+                    <span className="tabular-nums">
+                      {filteredPlaces.length} {filteredPlaces.length === 1 ? 'stop' : 'stops'}
+                    </span>
+                  }
+                />
+              </div>
             </div>
 
             {filteredPlaces.length === 0 ? (
@@ -728,12 +757,21 @@ export const MapPage: React.FC = () => {
       <PlaceDetailSheet
         place={selectedPlace}
         linkedExpense={
-          selectedPlace?.id !== undefined
+          canViewBudget && selectedPlace?.id !== undefined
             ? expenses.find((e) => e.placeId === selectedPlace.id)
             : undefined
         }
         stopIndex={selectedPlaceIndex}
         tripStartDate={activeTrip.startDate}
+        lastEditedLabel={
+          activeTrip.cloudId && selectedPlace?.cloudId
+            ? formatLastEditedBy(
+                selectedPlace.updatedBy,
+                user?.uid,
+                selectedPlaceProfiles
+              )
+            : null
+        }
         onClose={() => setSelectedPlaceId(null)}
         onOpenItinerary={(id) => navigate(`/trips/${id}`)}
       />

@@ -18,6 +18,7 @@ import {
   EL15GlassDialog,
   GlassMenuPortal,
 } from '../../components/glass';
+import { CommentTriggerButton } from '../../components/collab/CommentTriggerButton';
 import { formatCurrency } from '../trips/tripCovers';
 import { ExpenseBadge } from './ExpenseBadge';
 import {
@@ -37,6 +38,11 @@ interface FlightCardProps {
   onEdit: (place: Place) => void;
   onMoveToDay: (place: Place, targetDay: number) => void;
   onDelete: (place: Place) => void;
+  readOnly?: boolean;
+  lastEditedLabel?: string | null;
+  commentCount?: number;
+  hasUnreadComments?: boolean;
+  onOpenComments?: (place: Place) => void;
 }
 
 const DIRECTION_LABEL: Record<string, string> = {
@@ -53,6 +59,11 @@ export const FlightCard: React.FC<FlightCardProps> = ({
   onEdit,
   onMoveToDay,
   onDelete,
+  readOnly = false,
+  lastEditedLabel,
+  commentCount = 0,
+  hasUnreadComments = false,
+  onOpenComments,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -116,7 +127,8 @@ export const FlightCard: React.FC<FlightCardProps> = ({
               label={<span className="tabular-nums">{dateLabel}</span>}
             />
 
-            <div ref={menuContainerRef} className="relative">
+            {!readOnly && (
+              <div ref={menuContainerRef} className="relative">
               <EL08IconButton
                 variant="ghost"
                 aria-label="Flight options"
@@ -191,7 +203,8 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                   <span>Remove flight</span>
                 </button>
               </GlassMenuPortal>
-            </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -250,7 +263,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
           </div>
         </div>
 
-        {/* Bottom Hairline: Expense + metadata left, View details pill right */}
+        {/* Bottom Hairline: Expense + metadata left, comments & View details right */}
         <div className="pt-2.5 min-[700px]:pt-3.5 border-t border-dashed border-[var(--glass-b)] flex items-center justify-between gap-2">
           <div className="flex flex-row min-[700px]:flex-col items-center min-[700px]:items-start flex-wrap gap-1.5 min-w-0 flex-1">
             <ExpenseBadge
@@ -264,16 +277,32 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                   ? `${airline} · ${flightNumber}`
                   : airline}
             </span>
+            {lastEditedLabel && (
+              <span className="text-[11px] font-medium text-[var(--t2)] truncate">
+                {lastEditedLabel}
+              </span>
+            )}
           </div>
 
-          <EL01Button
-            variant="primary"
-            size="sm"
-            className="max-[699px]:!h-8 max-[699px]:!px-3 max-[699px]:!text-[12px] shrink-0"
-            onClick={() => setDetailsOpen(true)}
-          >
-            View details
-          </EL01Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenComments && (
+              <CommentTriggerButton
+                compact
+                count={commentCount}
+                hasUnread={hasUnreadComments}
+                ariaLabel={`Comments for ${place.name}`}
+                onClick={() => onOpenComments(place)}
+              />
+            )}
+            <EL01Button
+              variant="primary"
+              size="sm"
+              className="max-[699px]:!h-8 max-[699px]:!px-3 max-[699px]:!text-[12px] shrink-0"
+              onClick={() => setDetailsOpen(true)}
+            >
+              View details
+            </EL01Button>
+          </div>
         </div>
       </EL05Card>
 
@@ -297,21 +326,27 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         title={airline}
         subtitle={`${flightNumber ? `${flightNumber} · ` : ''}${dateLabel}`}
         footer={
-          <div className="grid grid-cols-2 gap-2.5 w-full">
-            <EL01Button
-              variant="glass"
-              fullWidth
-              onClick={() => {
-                setDetailsOpen(false);
-                onEdit(place);
-              }}
-            >
-              Edit Flight
-            </EL01Button>
+          readOnly ? (
             <EL01Button variant="primary" fullWidth onClick={() => setDetailsOpen(false)}>
               Done
             </EL01Button>
-          </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5 w-full">
+              <EL01Button
+                variant="glass"
+                fullWidth
+                onClick={() => {
+                  setDetailsOpen(false);
+                  onEdit(place);
+                }}
+              >
+                Edit Flight
+              </EL01Button>
+              <EL01Button variant="primary" fullWidth onClick={() => setDetailsOpen(false)}>
+                Done
+              </EL01Button>
+            </div>
+          )
         }
       >
         <div className="flex flex-col gap-2.5 pt-0.5">

@@ -1,17 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Cloud,
   Compass,
   Plus,
   Search,
+  Share2,
   Sparkles,
   Trash2,
   TrendingUp,
   Wallet,
   X,
 } from 'lucide-react';
-import { collection, getDocs, query, where } from 'firebase/firestore';
 import {
+  canViewTripBudget,
   db,
   useAllExpenses,
   useTrips,
@@ -21,10 +23,8 @@ import {
   type Place,
   type Trip,
 } from '../../db';
-import { seedSampleTrips, seedSampleTripsCloud, seedSampleTripsIfEmpty } from '../../db/demoData';
+import { seedSampleTrips, seedSampleTripsIfEmpty } from '../../db/demoData';
 import { useAuth } from '../../firebase/AuthContext';
-import { firestoreDb } from '../../firebase/config';
-import { writeTripBundleCloud } from '../../firebase/syncService';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
   convertExpenseToDisplayCurrency,
@@ -38,10 +38,12 @@ import {
   EL06StatTile,
   EL08Fab,
   EL08IconButton,
+  EL15GlassDialog,
   EL16Toast,
 } from '../../components/glass';
 import { TripCard } from './TripCard';
 import { TripFormDialog } from './TripFormDialog';
+import { ShareTripDialog } from '../../components/collab/ShareTripDialog';
 import { splitFormattedCurrency } from './tripCovers';
 import { getLocalISODate } from '../../utils/localDate';
 
@@ -56,9 +58,9 @@ type TripDateFilter = 'upcoming' | 'completed' | 'all';
 
 export const TripsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, authReady } = useAuth();
+  const { user, authReady, signingIn, syncing, signInWithGoogle, shareTrip } = useAuth();
   const { defaultCurrency } = useCurrencyPreference();
-  const { trips, isLoading, addTrip, updateTrip, deleteTrip } = useTrips();
+  const { trips, isLoading, addTrip, updateTrip, deleteTrip, restoreDeletedTrip } = useTrips();
   const { expenses: allExpenses } = useAllExpenses(trips);
 
   const [dateFilter, setDateFilter] = useState<TripDateFilter>('upcoming');
@@ -69,6 +71,17 @@ export const TripsPage: React.FC = () => {
   const [editingTrip, setEditingTrip] = useState<Trip | null>(null);
   const [deletedSnapshot, setDeletedSnapshot] = useState<DeletedTripSnapshot | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [shareSignInTrip, setShareSignInTrip] = useState<Trip | null>(null);
+  const [shareDialogTripId, setShareDialogTripId] = useState<number | null>(null);
+  const [shareToast, setShareToast] = useState<string | null>(null);
+
+  const shareDialogTrip = useMemo(
+    () =>
+      shareDialogTripId !== null
+        ? trips.find((t) => t.id === shareDialogTripId) ?? null
+        : null,
+    [trips, shareDialogTripId]
+  );
 
   const todayISO = getLocalISODate(0);
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -110,7 +123,10 @@ export const TripsPage: React.FC = () => {
     });
 
     const totalBudget = trips.reduce(
-      (sum, t) => sum + convertTripBudgetToCurrency(t, primaryCurrency),
+      (sum, t) =>
+        canViewTripBudget(t, user?.uid)
+          ? sum + convertTripBudgetToCurrency(t, primaryCurrency)
+          : sum,
       0
     );
     const totalSpent = allExpenses.reduce((sum, exp) => {
@@ -146,7 +162,7 @@ export const TripsPage: React.FC = () => {
       hasConvertedTrips,
       pct,
     };
-  }, [trips, allExpenses, todayISO, defaultCurrency]);
+  }, [trips, allExpenses, todayISO, defaultCurrency, user?.uid]);
 
   useEffect(() => {
     if (searchOpen) {
@@ -167,11 +183,7 @@ export const TripsPage: React.FC = () => {
     if (seeding) return;
     setSeeding(true);
     try {
-      if (user) {
-        await seedSampleTripsCloud(user.uid);
-      } else {
-        await seedSampleTrips();
-      }
+      await seedSampleTrips();
     } finally {
       setSeeding(false);
     }
@@ -204,86 +216,11 @@ export const TripsPage: React.FC = () => {
     if (trip.id === undefined) return;
     const tripId = trip.id;
 
-    let places: Place[] = [];
-    let expenses: Expense[] = [];
-    let checklistItems: ChecklistItem[] = [];
-
-    if (user) {
-      const tid = String(tripId);
-      const [pSnap, eSnap, cSnap] = await Promise.all([
-        getDocs(
-          query(
-            collection(firestoreDb, 'users', user.uid, 'trips', tid, 'places'),
-            where('ownerId', '==', user.uid)
-          )
-        ),
-        getDocs(
-          query(
-            collection(firestoreDb, 'users', user.uid, 'trips', tid, 'expenses'),
-            where('ownerId', '==', user.uid)
-          )
-        ),
-        getDocs(
-          query(
-            collection(firestoreDb, 'users', user.uid, 'trips', tid, 'checklistItems'),
-            where('ownerId', '==', user.uid)
-          )
-        ),
-      ]);
-
-      places = pSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: Number(data.id ?? d.id),
-          tripId: Number(data.tripId ?? tid),
-          day: data.day,
-          order: data.order,
-          name: data.name,
-          lat: data.lat,
-          lng: data.lng,
-          notes: data.notes,
-          time: data.time,
-          category: data.category,
-          status: data.status,
-          flightDetails: data.flightDetails,
-          lodgingDetails: data.lodgingDetails,
-          transitDetails: data.transitDetails,
-        };
-      });
-
-      expenses = eSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: Number(data.id ?? d.id),
-          tripId: Number(data.tripId ?? tid),
-          amount: data.amount,
-          currency: data.currency,
-          category: data.category,
-          date: data.date,
-          note: data.note,
-          placeId: data.placeId,
-          paidBy: data.paidBy,
-        };
-      });
-
-      checklistItems = cSnap.docs.map((d) => {
-        const data = d.data();
-        return {
-          id: Number(data.id ?? d.id),
-          tripId: Number(data.tripId ?? tid),
-          text: data.text,
-          completed: Boolean(data.completed),
-          category: data.category,
-          order: data.order,
-        };
-      });
-    } else {
-      [places, expenses, checklistItems] = await Promise.all([
-        db.places.where('tripId').equals(tripId).toArray(),
-        db.expenses.where('tripId').equals(tripId).toArray(),
-        db.checklistItems.where('tripId').equals(tripId).toArray(),
-      ]);
-    }
+    const [places, expenses, checklistItems] = await Promise.all([
+      db.places.where('tripId').equals(tripId).toArray(),
+      db.expenses.where('tripId').equals(tripId).toArray(),
+      db.checklistItems.where('tripId').equals(tripId).toArray(),
+    ]);
 
     await deleteTrip(tripId);
     setDeletedSnapshot({ trip, places, expenses, checklistItems });
@@ -291,24 +228,38 @@ export const TripsPage: React.FC = () => {
 
   const handleUndoDelete = async () => {
     if (!deletedSnapshot) return;
-    const { trip, places, expenses, checklistItems } = deletedSnapshot;
-
-    if (user) {
-      await writeTripBundleCloud(user.uid, trip, places, expenses, checklistItems, false);
-    } else {
-      await db.transaction(
-        'rw',
-        [db.trips, db.places, db.expenses, db.checklistItems],
-        async () => {
-          await db.trips.put(trip);
-          if (places.length > 0) await db.places.bulkPut(places);
-          if (expenses.length > 0) await db.expenses.bulkPut(expenses);
-          if (checklistItems.length > 0) await db.checklistItems.bulkPut(checklistItems);
-        }
-      );
-    }
-
+    const snapshot = deletedSnapshot;
     setDeletedSnapshot(null);
+    await restoreDeletedTrip(snapshot);
+  };
+
+  const handleShareTrip = async (trip: Trip) => {
+    if (trip.id === undefined) return;
+    if (trip.cloudId) {
+      setShareDialogTripId(trip.id);
+      return;
+    }
+    if (!user) {
+      setShareSignInTrip(trip);
+      return;
+    }
+    const cloudId = await shareTrip(trip.id);
+    if (cloudId) {
+      setShareToast(`Shared "${trip.name}" to cloud`);
+      setShareDialogTripId(trip.id);
+    }
+  };
+
+  const handleConfirmSignInAndShare = async () => {
+    const target = shareSignInTrip;
+    const signedInUser = await signInWithGoogle();
+    if (!signedInUser || !target?.id) return;
+    setShareSignInTrip(null);
+    const cloudId = await shareTrip(target.id);
+    if (cloudId) {
+      setShareToast(`Shared "${target.name}" to cloud`);
+      setShareDialogTripId(target.id);
+    }
   };
 
   const handleSelectTrip = (trip: Trip) => {
@@ -526,6 +477,10 @@ export const TripsPage: React.FC = () => {
                   onSelect={handleSelectTrip}
                   onEdit={handleOpenEdit}
                   onDelete={handleDeleteTrip}
+                  onShare={handleShareTrip}
+                  onManageMembers={(t) => {
+                    if (t.id !== undefined) navigate(`/trips/${t.id}/members`);
+                  }}
                 />
               ))}
 
@@ -579,6 +534,38 @@ export const TripsPage: React.FC = () => {
         onSave={handleSaveTrip}
       />
 
+      {/* Sign In to Share Dialog (EL-15) */}
+      <EL15GlassDialog
+        open={Boolean(shareSignInTrip)}
+        onClose={() => setShareSignInTrip(null)}
+        title="Sign in to Share Trip"
+        subtitle="Upload this local trip to Firestore so you can collaborate and sync across devices."
+        footer={
+          <>
+            <EL01Button
+              variant="glass"
+              onClick={() => setShareSignInTrip(null)}
+              disabled={signingIn || syncing}
+            >
+              Cancel
+            </EL01Button>
+            <EL01Button
+              variant="primary"
+              loading={signingIn || syncing}
+              startIcon={<Share2 size={16} strokeWidth={2} />}
+              onClick={() => void handleConfirmSignInAndShare()}
+            >
+              Sign in with Google
+            </EL01Button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-2">
+          <strong className="text-[var(--t)]">{shareSignInTrip?.name}</strong> is currently stored
+          only on this device. Sign in with Google to migrate and share it in the cloud.
+        </p>
+      </EL15GlassDialog>
+
       {/* Delete Undo Toast (EL-16) */}
       <EL16Toast
         open={Boolean(deletedSnapshot)}
@@ -591,6 +578,21 @@ export const TripsPage: React.FC = () => {
             Undo
           </EL01Button>
         }
+      />
+
+      <ShareTripDialog
+        open={Boolean(shareDialogTrip)}
+        trip={shareDialogTrip}
+        onClose={() => setShareDialogTripId(null)}
+        onNotify={(msg) => setShareToast(msg)}
+      />
+
+      <EL16Toast
+        open={Boolean(shareToast)}
+        onClose={() => setShareToast(null)}
+        autoHideDuration={3500}
+        icon={<Cloud size={18} strokeWidth={2} />}
+        message={shareToast ?? ''}
       />
     </div>
   );

@@ -14,18 +14,28 @@ import {
   ChevronRight,
   Download,
   Hotel,
+  MessageSquare,
+  Pencil,
+  UserPlus,
   Wallet,
   X,
 } from 'lucide-react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  canViewTripBudget,
+  db,
   useAllChecklistItems,
   useAllExpenses,
   useAllPlaces,
   useTrips,
+  type Trip,
+  type TripActivity,
+  type TripComment,
 } from '../../db';
 import {
   dismissReminderKey,
   markReminderNotified,
+  recordCollabNotifWatermark,
   setOnboardingCompleted,
   snoozeReminderKey,
   updateReminderPreferences,
@@ -35,6 +45,7 @@ import {
   type ReminderType,
 } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
+import { isMyCollabEntity, markMyCollabEntity } from '../../firebase/syncStatusStore';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
   EL01Button,
@@ -43,6 +54,7 @@ import {
   EL08IconButton,
   EL14IconTile,
   EL15GlassDialog,
+  EL16Toast,
 } from '../../components/glass';
 import { exportWayfarerBackupJSON } from '../expenses/dataTransfer';
 import { formatCurrency } from '../trips/tripCovers';
@@ -68,6 +80,14 @@ interface OnboardingAndRemindersContextValue {
 interface ReminderSessionState {
   popupShown: boolean;
   shownKeys: string[];
+}
+
+interface CollabToastAlert {
+  dedupKey: string;
+  kind: 'member' | 'comment' | 'item';
+  title: string;
+  body: string;
+  route: string;
 }
 
 const MEMORY_SESSION_FALLBACK = new Map<string, ReminderSessionState>();
@@ -163,6 +183,27 @@ export const OnboardingAndRemindersProvider: React.FC<{
   const [sessionReadyForScope, setSessionReadyForScope] = useState<string | null>(
     null
   );
+  const [collabToastQueue, setCollabToastQueue] = useState<CollabToastAlert[]>([]);
+  const activeCollabToast = collabToastQueue[0] ?? null;
+
+  const anyCollabOptIn =
+    prefs.collabNewMember ||
+    prefs.collabCommentOnMyStop ||
+    prefs.collabChangesToMyItems;
+
+  const liveActivity = useLiveQuery(async () => {
+    if (!user || !prefs.masterEnabled || !anyCollabOptIn) return [] as TripActivity[];
+    const rows = await db.tripActivity.toArray();
+    return rows.filter((a) => !a.deleted);
+  }, [user?.uid, prefs.masterEnabled, anyCollabOptIn]);
+
+  const liveComments = useLiveQuery(async () => {
+    if (!user || !prefs.masterEnabled || !prefs.collabCommentOnMyStop) {
+      return [] as TripComment[];
+    }
+    const rows = await db.tripComments.toArray();
+    return rows.filter((c) => !c.deleted && c.targetType === 'stop');
+  }, [user?.uid, prefs.masterEnabled, prefs.collabCommentOnMyStop]);
 
   // Sync per-user session reminder tracking whenever user scope resolves/changes
   useEffect(() => {
@@ -399,6 +440,204 @@ export const OnboardingAndRemindersProvider: React.FC<{
     sessionState,
     activeDialogReminder,
     navigateToReminderScreen,
+  ]);
+
+  // Keep local ownership index warm across devices for shared items updated/paid by current user
+  useEffect(() => {
+    if (!user?.uid) return;
+    const sharedIds = new Set(
+      trips
+        .filter((t) => Boolean(t.cloudId) && t.id !== undefined)
+        .map((t) => t.id as number)
+    );
+    if (sharedIds.size === 0) return;
+
+    for (const place of places) {
+      if (sharedIds.has(place.tripId) && place.cloudId && place.updatedBy === user.uid) {
+        markMyCollabEntity(user.uid, 'stop', place.cloudId);
+      }
+    }
+    for (const exp of expenses) {
+      if (
+        sharedIds.has(exp.tripId) &&
+        exp.cloudId &&
+        (exp.updatedBy === user.uid || exp.paidBy === user.uid)
+      ) {
+        markMyCollabEntity(user.uid, 'expense', exp.cloudId);
+      }
+    }
+    for (const item of checklistItems) {
+      if (sharedIds.has(item.tripId) && item.cloudId && item.updatedBy === user.uid) {
+        markMyCollabEntity(user.uid, 'packing', item.cloudId);
+      }
+    }
+  }, [user?.uid, trips, places, expenses, checklistItems]);
+
+  // Opt-in collaboration notifications: new member, comment on my stop, changes to my items
+  useEffect(() => {
+    if (
+      !authReady ||
+      !user?.uid ||
+      !prefsReady ||
+      !runtimeReady ||
+      !prefs.masterEnabled ||
+      !anyCollabOptIn
+    ) {
+      return;
+    }
+
+    const watermark = runtimeState.collabEnabledAt;
+    if (watermark === null || watermark === undefined) {
+      void recordCollabNotifWatermark(Date.now());
+      return;
+    }
+
+    const tripById = new Map<number, Trip>();
+    for (const t of trips) {
+      if (t.id !== undefined && t.cloudId) {
+        tripById.set(t.id, t);
+      }
+    }
+
+    const placeNameByCloudId = new Map<string, string>();
+    for (const p of places) {
+      if (p.cloudId) placeNameByCloudId.set(p.cloudId, p.name);
+    }
+
+    const expensePaidByMe = new Set<string>();
+    for (const exp of expenses) {
+      if (exp.cloudId && exp.paidBy === user.uid) {
+        expensePaidByMe.add(exp.cloudId);
+      }
+    }
+
+    const pendingAlerts: CollabToastAlert[] = [];
+
+    if (prefs.collabNewMember && liveActivity) {
+      for (const act of liveActivity) {
+        if (act.action !== 'member_joined') continue;
+        if (!act.cloudId || act.actorId === user.uid) continue;
+        if (act.createdAt < watermark) continue;
+        const trip = tripById.get(act.tripId);
+        if (!trip || trip.id === undefined) continue;
+
+        const dedupKey = `collab:member:${act.cloudId}`;
+        if (runtimeState.notifiedKeys[dedupKey]) continue;
+
+        pendingAlerts.push({
+          dedupKey,
+          kind: 'member',
+          title: `New member in ${trip.name}`,
+          body: act.summary || `${act.actorName} joined the trip`,
+          route: `/trips/${trip.id}/members`,
+        });
+      }
+    }
+
+    if (prefs.collabCommentOnMyStop && liveComments) {
+      for (const comment of liveComments) {
+        if (!comment.cloudId || !comment.targetId) continue;
+        if (comment.authorId === user.uid) continue;
+        if (comment.createdAt < watermark) continue;
+        if (!isMyCollabEntity(user.uid, 'stop', comment.targetId)) continue;
+
+        const trip = tripById.get(comment.tripId);
+        if (!trip || trip.id === undefined) continue;
+
+        const dedupKey = `collab:comment:${comment.cloudId}`;
+        if (runtimeState.notifiedKeys[dedupKey]) continue;
+
+        const stopName = placeNameByCloudId.get(comment.targetId) ?? 'your stop';
+        pendingAlerts.push({
+          dedupKey,
+          kind: 'comment',
+          title: `${comment.authorName} commented on ${stopName}`,
+          body: comment.text.slice(0, 120),
+          route: `/trips/${trip.id}`,
+        });
+      }
+    }
+
+    if (prefs.collabChangesToMyItems && liveActivity) {
+      for (const act of liveActivity) {
+        if (!act.cloudId || !act.targetId) continue;
+        if (act.actorId === user.uid) continue;
+        if (act.createdAt < watermark) continue;
+        if (act.action === 'comment_added') continue;
+        if (
+          act.targetType !== 'stop' &&
+          act.targetType !== 'expense' &&
+          act.targetType !== 'packing'
+        ) {
+          continue;
+        }
+
+        const trip = tripById.get(act.tripId);
+        if (!trip || trip.id === undefined) continue;
+        if (act.targetType === 'expense' && !canViewTripBudget(trip, user.uid)) {
+          continue;
+        }
+
+        const owned =
+          isMyCollabEntity(user.uid, act.targetType, act.targetId) ||
+          (act.targetType === 'expense' && expensePaidByMe.has(act.targetId));
+        if (!owned) continue;
+
+        const dedupKey = `collab:item:${act.cloudId}`;
+        if (runtimeState.notifiedKeys[dedupKey]) continue;
+
+        const route =
+          act.targetType === 'expense'
+            ? `/budget?tripId=${trip.id}`
+            : act.targetType === 'packing'
+              ? `/trips/${trip.id}?tab=packing`
+              : `/trips/${trip.id}`;
+
+        pendingAlerts.push({
+          dedupKey,
+          kind: 'item',
+          title: `Update in ${trip.name}`,
+          body: act.summary || `${act.actorName} updated your item`,
+          route,
+        });
+      }
+    }
+
+    if (pendingAlerts.length === 0) return;
+
+    for (const alert of pendingAlerts) {
+      void markReminderNotified(alert.dedupKey);
+      if (permissionState === 'granted') {
+        void dispatchLocalNotification(alert.title, alert.body, alert.dedupKey, () => {
+          navigate(alert.route);
+        });
+      }
+    }
+
+    setCollabToastQueue((prev) => {
+      const existingKeys = new Set(prev.map((item) => item.dedupKey));
+      const fresh = pendingAlerts.filter((item) => !existingKeys.has(item.dedupKey));
+      return fresh.length > 0 ? [...prev, ...fresh].slice(0, 6) : prev;
+    });
+  }, [
+    authReady,
+    user?.uid,
+    prefsReady,
+    runtimeReady,
+    prefs.masterEnabled,
+    prefs.collabNewMember,
+    prefs.collabCommentOnMyStop,
+    prefs.collabChangesToMyItems,
+    anyCollabOptIn,
+    runtimeState.collabEnabledAt,
+    runtimeState.notifiedKeys,
+    trips,
+    places,
+    expenses,
+    liveActivity,
+    liveComments,
+    permissionState,
+    navigate,
   ]);
 
   const handlePermissionAllow = async () => {
@@ -951,6 +1190,42 @@ export const OnboardingAndRemindersProvider: React.FC<{
           </button>
         )}
       </EL15GlassDialog>
+
+      {/* Opt-in Collaboration Notification Toast (EL-16) */}
+      <EL16Toast
+        open={Boolean(activeCollabToast)}
+        autoHideDuration={5200}
+        onClose={() => setCollabToastQueue((prev) => prev.slice(1))}
+        icon={
+          activeCollabToast?.kind === 'member' ? (
+            <UserPlus size={18} strokeWidth={2} style={{ color: 'var(--a)' }} />
+          ) : activeCollabToast?.kind === 'comment' ? (
+            <MessageSquare size={18} strokeWidth={2} style={{ color: 'var(--a)' }} />
+          ) : (
+            <Pencil size={18} strokeWidth={2} style={{ color: 'var(--a)' }} />
+          )
+        }
+        message={
+          activeCollabToast
+            ? `${activeCollabToast.title} — ${activeCollabToast.body}`
+            : ''
+        }
+        action={
+          activeCollabToast ? (
+            <EL01Button
+              variant="tinted"
+              size="sm"
+              onClick={() => {
+                const targetRoute = activeCollabToast.route;
+                setCollabToastQueue((prev) => prev.slice(1));
+                navigate(targetRoute);
+              }}
+            >
+              Open
+            </EL01Button>
+          ) : undefined
+        }
+      />
     </OnboardingAndRemindersContext.Provider>
   );
 };

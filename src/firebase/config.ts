@@ -5,6 +5,8 @@ import {
   getDocFromServer,
   getFirestore,
   initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
 } from 'firebase/firestore';
 import defaultConfig from '../../firebase-applet-config.json';
 
@@ -100,11 +102,27 @@ function createFirestoreInstance() {
   try {
     return initializeFirestore(
       app,
-      { experimentalAutoDetectLongPolling: true },
+      {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+        experimentalAutoDetectLongPolling: true,
+      },
       dbId
     );
   } catch {
-    return dbId ? getFirestore(app, dbId) : getFirestore(app);
+    try {
+      return initializeFirestore(
+        app,
+        {
+          localCache: persistentLocalCache(),
+          experimentalAutoDetectLongPolling: true,
+        },
+        dbId
+      );
+    } catch {
+      return dbId ? getFirestore(app, dbId) : getFirestore(app);
+    }
   }
 }
 

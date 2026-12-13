@@ -16,6 +16,7 @@ import {
   EL14IconTile,
   GlassMenuPortal,
 } from '../../components/glass';
+import { CommentTriggerButton } from '../../components/collab/CommentTriggerButton';
 import { ExpenseBadge } from './ExpenseBadge';
 import {
   computeNights,
@@ -32,6 +33,11 @@ interface LodgingCardProps {
   onEdit: (place: Place) => void;
   onMoveToDay: (place: Place, targetDay: number) => void;
   onDelete: (place: Place) => void;
+  readOnly?: boolean;
+  lastEditedLabel?: string | null;
+  commentCount?: number;
+  hasUnreadComments?: boolean;
+  onOpenComments?: (place: Place) => void;
 }
 
 export const LodgingCard: React.FC<LodgingCardProps> = ({
@@ -42,6 +48,11 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
   onEdit,
   onMoveToDay,
   onDelete,
+  readOnly = false,
+  lastEditedLabel,
+  commentCount = 0,
+  hasUnreadComments = false,
+  onOpenComments,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -98,7 +109,8 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
           </div>
         </div>
 
-        <div ref={menuContainerRef} className="relative shrink-0">
+        {!readOnly && (
+          <div ref={menuContainerRef} className="relative shrink-0">
           <EL08IconButton
             variant="ghost"
             aria-label="Lodging options"
@@ -173,7 +185,8 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
               <span>Remove lodging</span>
             </button>
           </GlassMenuPortal>
-        </div>
+          </div>
+        )}
       </div>
 
       {(checkInDate || checkOutDate || checkInTime || checkOutTime) && (
@@ -218,6 +231,23 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
         <p className="mt-2 min-[700px]:mt-3 text-[12px] min-[700px]:text-[13px] text-[var(--t2)] line-clamp-2">
           {place.notes}
         </p>
+      )}
+
+      {(lastEditedLabel || onOpenComments) && (
+        <div className="mt-2.5 pt-2 border-t border-dashed border-[var(--glass-b)] flex items-center justify-between gap-2 min-w-0">
+          <span className="text-[11px] font-medium text-[var(--t2)] truncate">
+            {lastEditedLabel ?? ''}
+          </span>
+          {onOpenComments && (
+            <CommentTriggerButton
+              compact
+              count={commentCount}
+              hasUnread={hasUnreadComments}
+              ariaLabel={`Comments for ${hotelName}`}
+              onClick={() => onOpenComments(place)}
+            />
+          )}
+        </div>
       )}
     </EL05Card>
   );

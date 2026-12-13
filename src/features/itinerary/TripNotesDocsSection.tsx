@@ -24,6 +24,7 @@ import {
 interface TripNotesDocsSectionProps {
   trip: Trip;
   compact?: boolean;
+  readOnly?: boolean;
   onUpdateTrip: (
     id: number,
     changes: Partial<Pick<Trip, 'notes' | 'documents'>>
@@ -76,6 +77,7 @@ const DOC_TYPES: Array<{
 export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   trip,
   compact = false,
+  readOnly = false,
   onUpdateTrip,
   onNotify,
 }) => {
@@ -97,7 +99,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   const documents = trip.documents ?? [];
 
   const handleSaveNotes = async () => {
-    if (trip.id === undefined || !notesDirty) return;
+    if (readOnly || trip.id === undefined || !notesDirty) return;
     await onUpdateTrip(trip.id, { notes });
     setNotesDirty(false);
     onNotify('Trip notes saved');
@@ -105,7 +107,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
 
   const handleAddDocument = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!docTitle.trim() || trip.id === undefined || savingDoc) return;
+    if (readOnly || !docTitle.trim() || trip.id === undefined || savingDoc) return;
 
     setSavingDoc(true);
     try {
@@ -133,7 +135,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   };
 
   const handleDeleteDocument = async (docId: string) => {
-    if (trip.id === undefined) return;
+    if (readOnly || trip.id === undefined) return;
     await onUpdateTrip(trip.id, {
       documents: documents.filter((d) => d.id !== docId),
     });
@@ -155,19 +157,23 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
       <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3.5">
           <h3 className="section text-[var(--t)]">Bookings &amp; Documents</h3>
-          <EL01Button
-            size="sm"
-            variant="tinted"
-            startIcon={<Plus size={16} strokeWidth={2} />}
-            onClick={() => setDocDialogOpen(true)}
-          >
-            Add
-          </EL01Button>
+          {!readOnly && (
+            <EL01Button
+              size="sm"
+              variant="tinted"
+              startIcon={<Plus size={16} strokeWidth={2} />}
+              onClick={() => setDocDialogOpen(true)}
+            >
+              Add
+            </EL01Button>
+          )}
         </div>
 
         {documents.length === 0 ? (
           <p className="text-[13px] text-[var(--t2)] leading-relaxed">
-            Save flight confirmation numbers, hotel check-in codes, eSIM details, or policy numbers for offline access.
+            {readOnly
+              ? 'No bookings or documents have been added to this trip yet.'
+              : 'Save flight confirmation numbers, hotel check-in codes, eSIM details, or policy numbers for offline access.'}
           </p>
         ) : (
           <div className="flex flex-col gap-2.5">
@@ -212,13 +218,15 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                     )}
                   </div>
 
-                  <EL08IconButton
-                    variant="ghost"
-                    aria-label="Delete document"
-                    onClick={() => void handleDeleteDocument(doc.id)}
-                  >
-                    <Trash2 size={16} strokeWidth={2} className="text-[var(--t2)]" />
-                  </EL08IconButton>
+                  {!readOnly && (
+                    <EL08IconButton
+                      variant="ghost"
+                      aria-label="Delete document"
+                      onClick={() => void handleDeleteDocument(doc.id)}
+                    >
+                      <Trash2 size={16} strokeWidth={2} className="text-[var(--t2)]" />
+                    </EL08IconButton>
+                  )}
                 </div>
               );
             })}
@@ -230,7 +238,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
       <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3">
           <h3 className="section text-[var(--t)]">Trip Notes</h3>
-          {notesDirty && (
+          {!readOnly && notesDirty && (
             <EL01Button
               size="sm"
               variant="primary"
@@ -245,14 +253,22 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
         <textarea
           rows={compact ? 5 : 6}
           maxLength={10000}
-          placeholder="Jot down local phrases, emergency contacts, transit tips, or restaurant recommendations..."
+          readOnly={readOnly}
+          placeholder={
+            readOnly
+              ? 'No trip notes added yet.'
+              : 'Jot down local phrases, emergency contacts, transit tips, or restaurant recommendations...'
+          }
           aria-label="Trip Notes"
           value={notes}
           onChange={(e) => {
+            if (readOnly) return;
             setNotes(e.target.value);
             setNotesDirty(true);
           }}
-          onBlur={() => void handleSaveNotes()}
+          onBlur={() => {
+            if (!readOnly) void handleSaveNotes();
+          }}
           className="input w-full py-3.5 resize-y min-h-[132px] h-auto outline-none focus:outline-none focus-visible:outline-none"
           style={{ height: 'auto' }}
         />

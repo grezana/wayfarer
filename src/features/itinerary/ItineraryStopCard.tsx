@@ -16,6 +16,7 @@ import {
   GlassMenuPortal,
   type GlassChipTone,
 } from '../../components/glass';
+import { CommentTriggerButton } from '../../components/collab/CommentTriggerButton';
 import { ExpenseBadge } from './ExpenseBadge';
 import {
   PLACE_STATUS_OPTIONS,
@@ -43,6 +44,11 @@ interface ItineraryStopCardProps {
   onChangeStatus: (place: Place, status: PlaceStatus) => void;
   onMoveToDay: (place: Place, targetDay: number) => void;
   onDelete: (place: Place) => void;
+  readOnly?: boolean;
+  lastEditedLabel?: string | null;
+  commentCount?: number;
+  hasUnreadComments?: boolean;
+  onOpenComments?: (place: Place) => void;
 }
 
 function getStatusChipTone(status: PlaceStatus): GlassChipTone {
@@ -82,6 +88,11 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
   onChangeStatus,
   onMoveToDay,
   onDelete,
+  readOnly = false,
+  lastEditedLabel,
+  commentCount = 0,
+  hasUnreadComments = false,
+  onOpenComments,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -98,13 +109,14 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
 
   return (
     <EL05Card
-      draggable
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onDragEnd={onDragEnd}
+      draggable={!readOnly}
+      onDragStart={!readOnly ? onDragStart : undefined}
+      onDragOver={!readOnly ? onDragOver : undefined}
+      onDrop={!readOnly ? onDrop : undefined}
+      onDragEnd={!readOnly ? onDragEnd : undefined}
       className={[
-        'relative cursor-grab active:cursor-grabbing transition-all duration-150 max-[699px]:!p-3 max-[699px]:!rounded-[var(--r-tile)]',
+        'relative transition-all duration-150 max-[699px]:!p-3 max-[699px]:!rounded-[var(--r-tile)]',
+        !readOnly ? 'cursor-grab active:cursor-grabbing' : '',
         isDragging ? 'opacity-45' : 'opacity-100',
         isDropTarget ? 'ring-2 ring-[var(--a)]' : '',
       ].join(' ')}
@@ -112,11 +124,13 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
       <div className="flex items-start gap-2.5 min-[700px]:gap-3">
         {/* Drag handle & numbered badge */}
         <div className="flex flex-col items-center gap-1 min-[700px]:gap-1.5 pt-0.5 text-[var(--t2)] shrink-0">
-          <GripVertical
-            size={15}
-            strokeWidth={2}
-            className="opacity-60 min-[700px]:w-[17px] min-[700px]:h-[17px]"
-          />
+          {!readOnly && (
+            <GripVertical
+              size={15}
+              strokeWidth={2}
+              className="opacity-60 min-[700px]:w-[17px] min-[700px]:h-[17px]"
+            />
+          )}
           <span
             className="inline-flex items-center justify-center w-[22px] h-[22px] min-[700px]:w-6 min-[700px]:h-6 rounded-full text-[11px] min-[700px]:text-[12px] font-bold text-white tabular-nums"
             style={{ backgroundColor: badgeColor }}
@@ -170,10 +184,28 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
               {place.notes}
             </p>
           )}
+
+          {(lastEditedLabel || onOpenComments) && (
+            <div className="mt-2 flex items-center justify-between gap-2 min-w-0">
+              <span className="text-[11px] font-medium text-[var(--t2)] truncate">
+                {lastEditedLabel ?? ''}
+              </span>
+              {onOpenComments && (
+                <CommentTriggerButton
+                  compact
+                  count={commentCount}
+                  hasUnread={hasUnreadComments}
+                  ariaLabel={`Comments for ${place.name}`}
+                  onClick={() => onOpenComments(place)}
+                />
+              )}
+            </div>
+          )}
         </div>
 
         {/* Overflow menu button (EL-08) */}
-        <div ref={menuContainerRef} className="relative shrink-0">
+        {!readOnly && (
+          <div ref={menuContainerRef} className="relative shrink-0">
           <EL08IconButton
             variant="ghost"
             aria-label="Stop options"
@@ -286,7 +318,8 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
               <span>Remove stop</span>
             </button>
           </GlassMenuPortal>
-        </div>
+          </div>
+        )}
       </div>
     </EL05Card>
   );

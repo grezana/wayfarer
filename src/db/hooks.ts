@@ -1,128 +1,108 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import {
-  collection,
-  deleteDoc,
-  deleteField,
-  doc,
-  getDocs,
-  onSnapshot,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  writeBatch,
-} from 'firebase/firestore';
 import { db } from './index';
-import type {
-  ChecklistItem,
-  Expense,
-  NewChecklistItem,
-  NewExpense,
-  NewPlace,
-  NewTrip,
-  Place,
-  Trip,
-} from './types';
-import { firestoreDb } from '../firebase/config';
-import { useAuth } from '../firebase/AuthContext';
-import { OperationType, handleFirestoreError } from '../firebase/errorHandling';
-import { deleteTripCascadeCloud } from '../firebase/syncService';
 import {
-  buildChecklistCreatePayload,
-  buildChecklistUpdatePayload,
-  buildExpenseCreatePayload,
-  buildExpenseUpdatePayload,
-  buildPlaceCreatePayload,
-  buildPlaceUpdatePayload,
-  buildTripCreatePayload,
-  buildTripUpdatePayload,
-  generateEntityId,
-  timestampToMillis,
-} from '../firebase/validators';
+  canEditTrip,
+  canViewTripBudget,
+  getTripRole,
+  isTripOwner,
+  type ChecklistItem,
+  type Expense,
+  type NewChecklistItem,
+  type NewExpense,
+  type NewPlace,
+  type NewTrip,
+  type Place,
+  type Trip,
+  type TripActivity,
+  type TripComment,
+  type TripNote,
+  type TripSettlement,
+} from './types';
+import { useAuth } from '../firebase/AuthContext';
+import {
+  acquireSharedTripChildrenSync,
+  createSharedExpenseCloud,
+  createSharedPackingCloud,
+  createSharedSettlementCloud,
+  createSharedStopCloud,
+  postTripCommentCloud,
+  reorderSharedStopsCloud,
+  restoreSharedExpenseCloud,
+  restoreSharedPackingCloud,
+  restoreSharedSettlementCloud,
+  restoreSharedStopCloud,
+  restoreSharedTripCloud,
+  softDeleteSharedExpenseCloud,
+  softDeleteSharedPackingCloud,
+  softDeleteSharedSettlementCloud,
+  softDeleteSharedStopCloud,
+  softDeleteSharedTripCloud,
+  softDeleteTripCommentCloud,
+  updateSharedExpenseCloud,
+  updateSharedPackingCloud,
+  updateSharedStopCloud,
+  updateSharedTripCloud,
+} from '../firebase/syncService';
+import { generateCollabId } from '../firebase/validators';
+import { markMyCollabEntity } from '../firebase/syncStatusStore';
+import {
+  computeExpenseLockedFx,
+  getTripMemberUids,
+} from '../features/budget/splitSettle';
+
+function isTripVisibleToUser(trip: Trip, uid?: string): boolean {
+  if (trip.deleted) return false;
+  if (!trip.cloudId) return true;
+  if (!uid) return false;
+  return Boolean(trip.members?.[uid] || trip.ownerId === uid);
+}
+
+function useSharedTripChildrenListener(
+  trip: Trip | undefined,
+  uid: string | undefined,
+  authReady: boolean,
+  onError?: (err: Error) => void
+): void {
+  const localId = trip?.id;
+  const cloudId = trip?.cloudId;
+  const role = getTripRole(trip, uid);
+  const hideBudget = Boolean(trip?.hideBudgetFromViewers);
+
+  useEffect(() => {
+    if (!authReady || !uid || localId === undefined || !cloudId || !role) {
+      return;
+    }
+    return acquireSharedTripChildrenSync(
+      localId,
+      cloudId,
+      role,
+      hideBudget,
+      onError
+    );
+  }, [authReady, uid, localId, cloudId, role, hideBudget, onError]);
+}
 
 export function useTrips() {
   const { user, authReady } = useAuth();
-  const [cloudTrips, setCloudTrips] = useState<Trip[] | undefined>(undefined);
-  const [syncError, setSyncError] = useState<Error | null>(null);
 
-  if (syncError) throw syncError;
-
-  const localTrips = useLiveQuery(
-    () => (user ? Promise.resolve([] as Trip[]) : db.trips.orderBy('startDate').reverse().toArray()),
-    [user?.uid]
+  const rawTrips = useLiveQuery(
+    () => db.trips.orderBy('startDate').reverse().toArray(),
+    []
   );
 
-  useEffect(() => {
-    setSyncError(null);
-    if (!authReady || !user) {
-      setCloudTrips(undefined);
-      return;
-    }
-
-    setCloudTrips(undefined);
-    const tripsPath = `users/${user.uid}/trips`;
-    const q = query(
-      collection(firestoreDb, 'users', user.uid, 'trips'),
-      where('ownerId', '==', user.uid)
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const next: Trip[] = snapshot.docs
-          .map((d) => {
-            const data = d.data();
-            return {
-              id: Number(data.id ?? d.id),
-              name: data.name,
-              destination: data.destination,
-              startDate: data.startDate,
-              endDate: data.endDate,
-              currency: data.currency,
-              budget: data.budget,
-              exchangeRates: data.exchangeRates,
-              notes: data.notes,
-              documents: data.documents,
-              cover: data.cover,
-              createdAt: timestampToMillis(data.createdAt),
-              updatedAt: timestampToMillis(data.updatedAt),
-            };
-          })
-          .sort((a, b) => b.startDate.localeCompare(a.startDate));
-        setCloudTrips(next);
-      },
-      (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, tripsPath);
-        } catch (wrapped) {
-          setSyncError(wrapped as Error);
-        }
-      }
-    );
-
-    return () => unsubscribe();
-  }, [authReady, user]);
+  const trips = useMemo(
+    () => (rawTrips ?? []).filter((t) => isTripVisibleToUser(t, user?.uid)),
+    [rawTrips, user?.uid]
+  );
 
   const addTrip = async (data: NewTrip): Promise<number> => {
-    if (user) {
-      const id = generateEntityId();
-      const path = `users/${user.uid}/trips/${id}`;
-      try {
-        await setDoc(
-          doc(firestoreDb, 'users', user.uid, 'trips', String(id)),
-          buildTripCreatePayload(user.uid, id, data)
-        );
-        return id;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, path);
-      }
-    }
-
     const now = Date.now();
+    // Local trips always stay local until the user explicitly taps Share
     const id = await db.trips.add({
       ...data,
+      isShared: false,
+      deleted: false,
       createdAt: now,
       updatedAt: now,
     });
@@ -133,410 +113,472 @@ export function useTrips() {
     id: number,
     changes: Partial<Omit<Trip, 'id' | 'createdAt'>>
   ) => {
-    if (user) {
-      const path = `users/${user.uid}/trips/${id}`;
-      try {
-        await updateDoc(
-          doc(firestoreDb, 'users', user.uid, 'trips', String(id)),
-          buildTripUpdatePayload(changes)
-        );
-        return;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
+    const existing = await db.trips.get(id);
+    if (!existing) return;
+
+    const now = Date.now();
+    if (existing.cloudId) {
+      if (!user || !canEditTrip(existing, user.uid)) {
+        throw new Error('You do not have edit permissions for this shared trip.');
       }
+      await db.trips.update(id, {
+        ...changes,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await updateSharedTripCloud(existing.cloudId, user.uid, changes, {
+        isOwner: isTripOwner(existing, user.uid),
+        ownerId: existing.ownerId,
+      });
+      return;
     }
 
     await db.trips.update(id, {
       ...changes,
-      updatedAt: Date.now(),
+      updatedAt: now,
     });
   };
 
   const deleteTrip = async (id: number) => {
-    if (user) {
-      await deleteTripCascadeCloud(user.uid, id);
+    const existing = await db.trips.get(id);
+    if (!existing) return;
+
+    if (existing.cloudId) {
+      if (!user || !isTripOwner(existing, user.uid)) {
+        throw new Error('Only the trip owner can delete a shared trip.');
+      }
+      await db.trips.update(id, {
+        deleted: true,
+        updatedAt: Date.now(),
+        updatedBy: user.uid,
+      });
+      await softDeleteSharedTripCloud(
+        existing.cloudId,
+        user.uid,
+        existing.ownerId ?? user.uid
+      );
       return;
     }
+
     await db.deleteTripCascade(id);
   };
 
-  const isCloud = Boolean(user);
+  const restoreDeletedTrip = async (snapshot: {
+    trip: Trip;
+    places: Place[];
+    expenses: Expense[];
+    checklistItems: ChecklistItem[];
+  }) => {
+    const { trip, places, expenses, checklistItems } = snapshot;
+
+    if (trip.cloudId && trip.id !== undefined) {
+      if (!user || !isTripOwner(trip, user.uid)) {
+        throw new Error('Only the trip owner can restore this shared trip.');
+      }
+      await db.trips.update(trip.id, {
+        deleted: false,
+        updatedAt: Date.now(),
+        updatedBy: user.uid,
+      });
+      await restoreSharedTripCloud(
+        trip.cloudId,
+        user.uid,
+        trip.ownerId ?? user.uid
+      );
+      return;
+    }
+
+    await db.transaction(
+      'rw',
+      [db.trips, db.places, db.expenses, db.checklistItems],
+      async () => {
+        await db.trips.put(trip);
+        if (places.length > 0) await db.places.bulkPut(places);
+        if (expenses.length > 0) await db.expenses.bulkPut(expenses);
+        if (checklistItems.length > 0) await db.checklistItems.bulkPut(checklistItems);
+      }
+    );
+  };
 
   return {
-    trips: isCloud ? (cloudTrips ?? []) : (localTrips ?? []),
-    isLoading: !authReady || (isCloud ? cloudTrips === undefined : localTrips === undefined),
+    trips,
+    isLoading: !authReady || rawTrips === undefined,
     addTrip,
     updateTrip,
     deleteTrip,
+    restoreDeletedTrip,
   };
 }
 
 export function useTrip(tripId: number | undefined) {
   const { user, authReady } = useAuth();
-  const [cloudTrip, setCloudTrip] = useState<Trip | null | undefined>(undefined);
   const [syncError, setSyncError] = useState<Error | null>(null);
 
   if (syncError) throw syncError;
 
-  const localTrip = useLiveQuery(
-    () => (!user && tripId !== undefined ? db.trips.get(tripId) : undefined),
-    [user?.uid, tripId]
+  const rawTrip = useLiveQuery(
+    async () => (tripId !== undefined ? db.trips.get(tripId) : undefined),
+    [tripId]
   );
 
-  useEffect(() => {
-    setSyncError(null);
-    if (!authReady || !user || tripId === undefined) {
-      setCloudTrip(undefined);
-      return;
-    }
+  const visibleTrip =
+    rawTrip && isTripVisibleToUser(rawTrip, user?.uid) ? rawTrip : undefined;
 
-    setCloudTrip(undefined);
-    const path = `users/${user.uid}/trips/${tripId}`;
-    const ref = doc(firestoreDb, 'users', user.uid, 'trips', String(tripId));
+  useSharedTripChildrenListener(visibleTrip, user?.uid, authReady, setSyncError);
 
-    const unsubscribe = onSnapshot(
-      ref,
-      (snap) => {
-        if (!snap.exists()) {
-          setCloudTrip(null);
-          return;
-        }
-        const data = snap.data();
-        setCloudTrip({
-          id: Number(data.id ?? snap.id),
-          name: data.name,
-          destination: data.destination,
-          startDate: data.startDate,
-          endDate: data.endDate,
-          currency: data.currency,
-          budget: data.budget,
-          exchangeRates: data.exchangeRates,
-          notes: data.notes,
-          documents: data.documents,
-          cover: data.cover,
-          createdAt: timestampToMillis(data.createdAt),
-          updatedAt: timestampToMillis(data.updatedAt),
-        });
-      },
-      (error) => {
-        try {
-          handleFirestoreError(error, OperationType.GET, path);
-        } catch (wrapped) {
-          setSyncError(wrapped as Error);
-        }
-      }
-    );
-
-    return () => unsubscribe();
-  }, [authReady, user, tripId]);
-
-  const isCloud = Boolean(user);
+  const role = getTripRole(visibleTrip, user?.uid);
+  const owner = isTripOwner(visibleTrip, user?.uid);
+  const editable = canEditTrip(visibleTrip, user?.uid);
+  const budgetVisible = canViewTripBudget(visibleTrip, user?.uid);
 
   return {
-    trip: isCloud ? (cloudTrip ?? undefined) : localTrip,
+    trip: visibleTrip,
+    role,
+    isOwner: owner,
+    canEdit: editable,
+    canViewBudget: budgetVisible,
     isLoading:
-      !authReady ||
-      (tripId !== undefined &&
-        (isCloud ? cloudTrip === undefined : localTrip === undefined)),
+      !authReady || (tripId !== undefined && rawTrip === undefined),
   };
 }
 
 export function usePlaces(tripId: number | undefined) {
   const { user, authReady } = useAuth();
-  const [cloudPlaces, setCloudPlaces] = useState<Place[] | undefined>(undefined);
   const [syncError, setSyncError] = useState<Error | null>(null);
 
   if (syncError) throw syncError;
 
-  const localPlaces = useLiveQuery(async () => {
-    if (user || tripId === undefined) return [];
+  const parentTrip = useLiveQuery(
+    async () => (tripId !== undefined ? db.trips.get(tripId) : undefined),
+    [tripId]
+  );
+
+  const visibleParentTrip =
+    parentTrip && isTripVisibleToUser(parentTrip, user?.uid) ? parentTrip : undefined;
+
+  useSharedTripChildrenListener(visibleParentTrip, user?.uid, authReady, setSyncError);
+
+  const rawPlaces = useLiveQuery(async () => {
+    if (tripId === undefined) return [] as Place[];
     const items = await db.places.where('tripId').equals(tripId).toArray();
-    return items.sort((a, b) => (a.day !== b.day ? a.day - b.day : a.order - b.order));
-  }, [user?.uid, tripId]);
-
-  useEffect(() => {
-    setSyncError(null);
-    if (!authReady || !user || tripId === undefined) {
-      setCloudPlaces(undefined);
-      return;
-    }
-
-    setCloudPlaces(undefined);
-    const path = `users/${user.uid}/trips/${tripId}/places`;
-    const q = query(
-      collection(firestoreDb, 'users', user.uid, 'trips', String(tripId), 'places'),
-      where('ownerId', '==', user.uid)
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const next: Place[] = snapshot.docs
-          .map((d) => {
-            const data = d.data();
-            return {
-              id: Number(data.id ?? d.id),
-              tripId: Number(data.tripId ?? tripId),
-              day: data.day,
-              order: data.order,
-              name: data.name,
-              lat: data.lat,
-              lng: data.lng,
-              notes: data.notes,
-              time: data.time,
-              category: data.category,
-              status: data.status,
-              flightDetails: data.flightDetails,
-              lodgingDetails: data.lodgingDetails,
-              transitDetails: data.transitDetails,
-            };
-          })
-          .sort((a, b) => (a.day !== b.day ? a.day - b.day : a.order - b.order));
-        setCloudPlaces(next);
-      },
-      (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, path);
-        } catch (wrapped) {
-          setSyncError(wrapped as Error);
-        }
-      }
-    );
-
-    return () => unsubscribe();
-  }, [authReady, user, tripId]);
+    return items
+      .filter((p) => !p.deleted)
+      .sort((a, b) => (a.day !== b.day ? a.day - b.day : a.order - b.order));
+  }, [tripId]);
 
   const addPlace = async (data: NewPlace): Promise<number> => {
-    if (user) {
-      const id = generateEntityId();
-      const path = `users/${user.uid}/trips/${data.tripId}/places/${id}`;
-      try {
-        await setDoc(
-          doc(firestoreDb, 'users', user.uid, 'trips', String(data.tripId), 'places', String(id)),
-          buildPlaceCreatePayload(user.uid, id, data)
-        );
-        await updateDoc(doc(firestoreDb, 'users', user.uid, 'trips', String(data.tripId)), {
-          updatedAt: serverTimestamp(),
-        });
-        return id;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, path);
+    const trip = await db.trips.get(data.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot edit this shared itinerary.');
       }
+      const stopCloudId = generateCollabId('stp');
+      markMyCollabEntity(user.uid, 'stop', stopCloudId);
+      const localId = (await db.places.add({
+        ...data,
+        cloudId: stopCloudId,
+        createdAt: now,
+        updatedAt: now,
+        updatedBy: user.uid,
+        deleted: false,
+      })) as number;
+      await db.trips.update(data.tripId, { updatedAt: now, updatedBy: user.uid });
+      await createSharedStopCloud(trip.cloudId, user.uid, data, stopCloudId);
+      return localId;
     }
 
-    const id = await db.places.add(data);
-    await db.trips.update(data.tripId, { updatedAt: Date.now() });
+    const id = await db.places.add({
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+      deleted: false,
+    });
+    await db.trips.update(data.tripId, { updatedAt: now });
     return id as number;
   };
 
   const updatePlace = async (id: number, changes: Partial<Omit<Place, 'id'>>) => {
-    if (user && tripId !== undefined) {
-      const path = `users/${user.uid}/trips/${tripId}/places/${id}`;
-      try {
-        await updateDoc(
-          doc(firestoreDb, 'users', user.uid, 'trips', String(tripId), 'places', String(id)),
-          buildPlaceUpdatePayload(changes)
-        );
-        await updateDoc(doc(firestoreDb, 'users', user.uid, 'trips', String(tripId)), {
-          updatedAt: serverTimestamp(),
-        });
-        return;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
+    const existing = await db.places.get(id);
+    if (!existing) return;
+    const trip = await db.trips.get(existing.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && existing.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot edit this shared itinerary.');
       }
+      markMyCollabEntity(user.uid, 'stop', existing.cloudId);
+      await db.places.update(id, {
+        ...changes,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await db.trips.update(existing.tripId, { updatedAt: now, updatedBy: user.uid });
+      await updateSharedStopCloud(
+        trip.cloudId,
+        existing.cloudId,
+        user.uid,
+        changes,
+        existing.name
+      );
+      return;
     }
 
-    const existing = await db.places.get(id);
-    await db.places.update(id, changes);
-    if (existing) {
-      await db.trips.update(existing.tripId, { updatedAt: Date.now() });
-    }
+    await db.places.update(id, { ...changes, updatedAt: now });
+    await db.trips.update(existing.tripId, { updatedAt: now });
   };
 
   const deletePlace = async (id: number) => {
-    if (user && tripId !== undefined) {
-      const path = `users/${user.uid}/trips/${tripId}/places/${id}`;
-      try {
-        const expSnap = await getDocs(
-          query(
-            collection(firestoreDb, 'users', user.uid, 'trips', String(tripId), 'expenses'),
-            where('ownerId', '==', user.uid)
-          )
-        );
-        const batch = writeBatch(firestoreDb);
-        expSnap.docs.forEach((docSnap) => {
-          if (docSnap.data().placeId === id) {
-            batch.update(docSnap.ref, {
-              placeId: deleteField(),
-              updatedAt: serverTimestamp(),
-            });
-          }
-        });
-        batch.delete(
-          doc(firestoreDb, 'users', user.uid, 'trips', String(tripId), 'places', String(id))
-        );
-        batch.update(doc(firestoreDb, 'users', user.uid, 'trips', String(tripId)), {
-          updatedAt: serverTimestamp(),
-        });
-        await batch.commit();
-        return;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+    const existing = await db.places.get(id);
+    if (!existing) return;
+    const trip = await db.trips.get(existing.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && existing.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot delete stops in this shared trip.');
       }
+      const linkedExpenses = await db.expenses
+        .where('placeId')
+        .equals(id)
+        .toArray();
+      const linkedCloudIds = linkedExpenses
+        .map((e) => e.cloudId)
+        .filter((cid): cid is string => Boolean(cid));
+
+      await db.transaction('rw', [db.places, db.expenses, db.trips], async () => {
+        await db.expenses
+          .where('placeId')
+          .equals(id)
+          .modify({ placeId: undefined, stopId: undefined, updatedAt: now });
+        await db.places.update(id, {
+          deleted: true,
+          updatedAt: now,
+          updatedBy: user.uid,
+        });
+        await db.trips.update(existing.tripId, {
+          updatedAt: now,
+          updatedBy: user.uid,
+        });
+      });
+
+      await softDeleteSharedStopCloud(
+        trip.cloudId,
+        existing.cloudId,
+        user.uid,
+        linkedCloudIds,
+        existing.name
+      );
+      return;
     }
 
-    const existing = await db.places.get(id);
     await db.transaction('rw', [db.places, db.expenses, db.trips], async () => {
       await db.expenses.where('placeId').equals(id).modify({ placeId: undefined });
       await db.places.delete(id);
-      if (existing) {
-        await db.trips.update(existing.tripId, { updatedAt: Date.now() });
+      await db.trips.update(existing.tripId, { updatedAt: now });
+    });
+  };
+
+  const restorePlace = async (snapshot: Place, linkedExpense?: Expense) => {
+    const trip = await db.trips.get(snapshot.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && snapshot.cloudId && snapshot.id !== undefined) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot restore stops in this shared trip.');
       }
+      const linkedCloudIds =
+        linkedExpense?.cloudId && linkedExpense.id !== undefined
+          ? [linkedExpense.cloudId]
+          : [];
+
+      markMyCollabEntity(user.uid, 'stop', snapshot.cloudId);
+      await db.transaction('rw', [db.places, db.expenses, db.trips], async () => {
+        await db.places.put({
+          ...snapshot,
+          deleted: false,
+          updatedAt: now,
+          updatedBy: user.uid,
+        });
+        if (linkedExpense?.id !== undefined) {
+          await db.expenses.update(linkedExpense.id, {
+            placeId: snapshot.id,
+            stopId: snapshot.cloudId,
+            updatedAt: now,
+            updatedBy: user.uid,
+          });
+        }
+        await db.trips.update(snapshot.tripId, {
+          updatedAt: now,
+          updatedBy: user.uid,
+        });
+      });
+
+      await restoreSharedStopCloud(
+        trip.cloudId,
+        snapshot.cloudId,
+        user.uid,
+        snapshot.name,
+        linkedCloudIds
+      );
+      return;
+    }
+
+    await db.transaction('rw', [db.places, db.expenses, db.trips], async () => {
+      const restoredId = (await db.places.put({
+        ...snapshot,
+        deleted: false,
+        updatedAt: now,
+      })) as number;
+      if (linkedExpense?.id !== undefined) {
+        await db.expenses.update(linkedExpense.id, {
+          placeId: restoredId,
+          updatedAt: now,
+        });
+      }
+      await db.trips.update(snapshot.tripId, { updatedAt: now });
     });
   };
 
   const reorderPlaces = async (
     updates: Array<{ id: number; day: number; order: number }>
   ) => {
-    if (user && tripId !== undefined) {
-      const path = `users/${user.uid}/trips/${tripId}/places`;
-      try {
-        const batch = writeBatch(firestoreDb);
-        updates.forEach((item) => {
-          batch.update(
-            doc(
-              firestoreDb,
-              'users',
-              user.uid,
-              'trips',
-              String(tripId),
-              'places',
-              String(item.id)
-            ),
-            {
-              day: Math.trunc(item.day),
-              order: Math.trunc(item.order),
-              updatedAt: serverTimestamp(),
-            }
-          );
-        });
-        await batch.commit();
-        return;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
+    if (updates.length === 0) return;
+    const targetTripId = tripId ?? (await db.places.get(updates[0].id))?.tripId;
+    const trip = targetTripId !== undefined ? await db.trips.get(targetTripId) : undefined;
+    const now = Date.now();
+
+    if (trip?.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot reorder stops in this shared trip.');
       }
+      const cloudUpdates: Array<{ cloudId: string; day: number; order: number }> = [];
+      await db.transaction('rw', db.places, async () => {
+        for (const item of updates) {
+          const row = await db.places.get(item.id);
+          await db.places.update(item.id, {
+            day: item.day,
+            order: item.order,
+            updatedAt: now,
+            updatedBy: user.uid,
+          });
+          if (row?.cloudId) {
+            cloudUpdates.push({
+              cloudId: row.cloudId,
+              day: item.day,
+              order: item.order,
+            });
+          }
+        }
+      });
+      await reorderSharedStopsCloud(trip.cloudId, user.uid, cloudUpdates);
+      return;
     }
 
     await db.transaction('rw', db.places, async () => {
       for (const item of updates) {
-        await db.places.update(item.id, { day: item.day, order: item.order });
+        await db.places.update(item.id, {
+          day: item.day,
+          order: item.order,
+          updatedAt: now,
+        });
       }
     });
   };
 
-  const isCloud = Boolean(user);
-
   return {
-    places: isCloud ? (cloudPlaces ?? []) : (localPlaces ?? []),
-    isLoading:
-      !authReady ||
-      (tripId !== undefined &&
-        (isCloud ? cloudPlaces === undefined : localPlaces === undefined)),
+    places: rawPlaces ?? [],
+    isLoading: !authReady || (tripId !== undefined && rawPlaces === undefined),
     addPlace,
     updatePlace,
     deletePlace,
+    restorePlace,
     reorderPlaces,
   };
 }
 
 export function useExpenses(tripId: number | undefined) {
   const { user, authReady } = useAuth();
-  const [cloudExpenses, setCloudExpenses] = useState<Expense[] | undefined>(undefined);
   const [syncError, setSyncError] = useState<Error | null>(null);
 
   if (syncError) throw syncError;
 
-  const localExpenses = useLiveQuery(async () => {
-    if (user || tripId === undefined) return [];
+  const parentTrip = useLiveQuery(
+    async () => (tripId !== undefined ? db.trips.get(tripId) : undefined),
+    [tripId]
+  );
+
+  const visibleParentTrip =
+    parentTrip && isTripVisibleToUser(parentTrip, user?.uid) ? parentTrip : undefined;
+  const budgetAllowed =
+    !visibleParentTrip || canViewTripBudget(visibleParentTrip, user?.uid);
+
+  useSharedTripChildrenListener(visibleParentTrip, user?.uid, authReady, setSyncError);
+
+  const rawExpenses = useLiveQuery(async () => {
+    if (tripId === undefined || !budgetAllowed) return [] as Expense[];
     const items = await db.expenses.where('tripId').equals(tripId).toArray();
-    return items.sort((a, b) => b.date.localeCompare(a.date));
-  }, [user?.uid, tripId]);
-
-  useEffect(() => {
-    setSyncError(null);
-    if (!authReady || !user || tripId === undefined) {
-      setCloudExpenses(undefined);
-      return;
-    }
-
-    setCloudExpenses(undefined);
-    const path = `users/${user.uid}/trips/${tripId}/expenses`;
-    const q = query(
-      collection(firestoreDb, 'users', user.uid, 'trips', String(tripId), 'expenses'),
-      where('ownerId', '==', user.uid)
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const next: Expense[] = snapshot.docs
-          .map((d) => {
-            const data = d.data();
-            return {
-              id: Number(data.id ?? d.id),
-              tripId: Number(data.tripId ?? tripId),
-              amount: data.amount,
-              currency: data.currency,
-              category: data.category,
-              date: data.date,
-              note: data.note,
-              placeId: data.placeId,
-              paidBy: data.paidBy,
-            };
-          })
-          .sort((a, b) => b.date.localeCompare(a.date));
-        setCloudExpenses(next);
-      },
-      (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, path);
-        } catch (wrapped) {
-          setSyncError(wrapped as Error);
-        }
-      }
-    );
-
-    return () => unsubscribe();
-  }, [authReady, user, tripId]);
+    return items
+      .filter((e) => !e.deleted)
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [tripId, budgetAllowed]);
 
   const addExpense = async (data: NewExpense): Promise<number> => {
-    if (user) {
-      const id = generateEntityId();
-      const path = `users/${user.uid}/trips/${data.tripId}/expenses/${id}`;
-      try {
-        await setDoc(
-          doc(
-            firestoreDb,
-            'users',
-            user.uid,
-            'trips',
-            String(data.tripId),
-            'expenses',
-            String(id)
-          ),
-          buildExpenseCreatePayload(user.uid, id, data)
-        );
-        await updateDoc(doc(firestoreDb, 'users', user.uid, 'trips', String(data.tripId)), {
-          updatedAt: serverTimestamp(),
-        });
-        return id;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, path);
+    const trip = await db.trips.get(data.tripId);
+    const now = Date.now();
+    const fx = trip ? computeExpenseLockedFx(data.currency, trip) : undefined;
+    const enriched: NewExpense = {
+      ...data,
+      paidBy: data.paidBy ?? (trip?.cloudId ? user?.uid : undefined),
+      splitBetween:
+        data.splitBetween && data.splitBetween.length > 0
+          ? data.splitBetween
+          : trip?.cloudId
+            ? getTripMemberUids(trip, user?.uid)
+            : undefined,
+      lockedFxRate: data.lockedFxRate ?? fx?.lockedFxRate,
+      lockedHomeCurrency: data.lockedHomeCurrency ?? fx?.lockedHomeCurrency,
+    };
+
+    if (trip?.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot add expenses to this shared trip.');
       }
+      const linkedPlace =
+        enriched.placeId !== undefined ? await db.places.get(enriched.placeId) : undefined;
+      const stopCloudId = linkedPlace?.cloudId ?? enriched.stopId;
+      const expCloudId = generateCollabId('exp');
+      markMyCollabEntity(user.uid, 'expense', expCloudId);
+
+      const localId = (await db.expenses.add({
+        ...enriched,
+        cloudId: expCloudId,
+        stopId: stopCloudId,
+        createdAt: now,
+        updatedAt: now,
+        updatedBy: user.uid,
+        deleted: false,
+      })) as number;
+      await db.trips.update(enriched.tripId, { updatedAt: now, updatedBy: user.uid });
+      await createSharedExpenseCloud(
+        trip.cloudId,
+        user.uid,
+        enriched,
+        stopCloudId,
+        expCloudId
+      );
+      return localId;
     }
 
-    const id = await db.expenses.add(data);
-    await db.trips.update(data.tripId, { updatedAt: Date.now() });
+    const id = await db.expenses.add({
+      ...enriched,
+      createdAt: now,
+      updatedAt: now,
+      deleted: false,
+    });
+    await db.trips.update(enriched.tripId, { updatedAt: now });
     return id as number;
   };
 
@@ -544,545 +586,665 @@ export function useExpenses(tripId: number | undefined) {
     id: number,
     changes: Partial<Omit<Expense, 'id'>>
   ) => {
-    if (user && tripId !== undefined) {
-      const path = `users/${user.uid}/trips/${tripId}/expenses/${id}`;
-      try {
-        await updateDoc(
-          doc(
-            firestoreDb,
-            'users',
-            user.uid,
-            'trips',
-            String(tripId),
-            'expenses',
-            String(id)
-          ),
-          buildExpenseUpdatePayload(changes)
-        );
-        await updateDoc(doc(firestoreDb, 'users', user.uid, 'trips', String(tripId)), {
-          updatedAt: serverTimestamp(),
-        });
-        return;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
-      }
+    const existing = await db.expenses.get(id);
+    if (!existing) return;
+    const trip = await db.trips.get(existing.tripId);
+    const now = Date.now();
+
+    let nextChanges = { ...changes };
+    if (
+      trip &&
+      ('amount' in nextChanges || 'currency' in nextChanges) &&
+      !('lockedFxRate' in nextChanges)
+    ) {
+      const targetCurrency = nextChanges.currency ?? existing.currency;
+      const fx = computeExpenseLockedFx(targetCurrency, trip);
+      nextChanges = {
+        ...nextChanges,
+        lockedFxRate: fx.lockedFxRate,
+        lockedHomeCurrency: fx.lockedHomeCurrency,
+      };
     }
 
-    const existing = await db.expenses.get(id);
-    await db.expenses.update(id, changes);
-    if (existing) {
-      await db.trips.update(existing.tripId, { updatedAt: Date.now() });
+    if (trip?.cloudId && existing.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot edit expenses in this shared trip.');
+      }
+      let nextStopCloudId: string | null | undefined = undefined;
+      if ('placeId' in nextChanges) {
+        if (nextChanges.placeId !== undefined && nextChanges.placeId > 0) {
+          const linkedPlace = await db.places.get(nextChanges.placeId);
+          nextStopCloudId = linkedPlace?.cloudId ?? nextChanges.stopId ?? null;
+        } else {
+          nextStopCloudId = null;
+        }
+      }
+
+      markMyCollabEntity(user.uid, 'expense', existing.cloudId);
+      await db.expenses.update(id, {
+        ...nextChanges,
+        ...(nextStopCloudId !== undefined
+          ? { stopId: nextStopCloudId ?? undefined }
+          : {}),
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await db.trips.update(existing.tripId, { updatedAt: now, updatedBy: user.uid });
+      await updateSharedExpenseCloud(
+        trip.cloudId,
+        existing.cloudId,
+        user.uid,
+        nextChanges,
+        nextStopCloudId,
+        existing.note
+      );
+      return;
     }
+
+    await db.expenses.update(id, { ...nextChanges, updatedAt: now });
+    await db.trips.update(existing.tripId, { updatedAt: now });
   };
 
   const deleteExpense = async (id: number) => {
-    if (user && tripId !== undefined) {
-      const path = `users/${user.uid}/trips/${tripId}/expenses/${id}`;
-      try {
-        await deleteDoc(
-          doc(
-            firestoreDb,
-            'users',
-            user.uid,
-            'trips',
-            String(tripId),
-            'expenses',
-            String(id)
-          )
-        );
-        await updateDoc(doc(firestoreDb, 'users', user.uid, 'trips', String(tripId)), {
-          updatedAt: serverTimestamp(),
-        });
-        return;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+    const existing = await db.expenses.get(id);
+    if (!existing) return;
+    const trip = await db.trips.get(existing.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && existing.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot delete expenses in this shared trip.');
       }
+      await db.expenses.update(id, {
+        deleted: true,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await db.trips.update(existing.tripId, { updatedAt: now, updatedBy: user.uid });
+      await softDeleteSharedExpenseCloud(
+        trip.cloudId,
+        existing.cloudId,
+        user.uid,
+        existing.note
+      );
+      return;
     }
 
-    const existing = await db.expenses.get(id);
     await db.expenses.delete(id);
-    if (existing) {
-      await db.trips.update(existing.tripId, { updatedAt: Date.now() });
-    }
+    await db.trips.update(existing.tripId, { updatedAt: now });
   };
 
-  const isCloud = Boolean(user);
+  const restoreExpense = async (snapshot: Expense) => {
+    const trip = await db.trips.get(snapshot.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && snapshot.cloudId && snapshot.id !== undefined) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot restore expenses in this shared trip.');
+      }
+      markMyCollabEntity(user.uid, 'expense', snapshot.cloudId);
+      await db.expenses.put({
+        ...snapshot,
+        deleted: false,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await db.trips.update(snapshot.tripId, { updatedAt: now, updatedBy: user.uid });
+      await restoreSharedExpenseCloud(
+        trip.cloudId,
+        snapshot.cloudId,
+        user.uid,
+        snapshot.note,
+        snapshot.stopId
+      );
+      return;
+    }
+
+    await db.expenses.put({
+      ...snapshot,
+      deleted: false,
+      updatedAt: now,
+    });
+    await db.trips.update(snapshot.tripId, { updatedAt: now });
+  };
 
   return {
-    expenses: isCloud ? (cloudExpenses ?? []) : (localExpenses ?? []),
-    isLoading:
-      !authReady ||
-      (tripId !== undefined &&
-        (isCloud ? cloudExpenses === undefined : localExpenses === undefined)),
+    expenses: rawExpenses ?? [],
+    isLoading: !authReady || (tripId !== undefined && rawExpenses === undefined),
     addExpense,
     updateExpense,
     deleteExpense,
+    restoreExpense,
+  };
+}
+
+export function useSettlements(tripId: number | undefined) {
+  const { user, authReady } = useAuth();
+  const [syncError, setSyncError] = useState<Error | null>(null);
+
+  if (syncError) throw syncError;
+
+  const parentTrip = useLiveQuery(
+    async () => (tripId !== undefined ? db.trips.get(tripId) : undefined),
+    [tripId]
+  );
+
+  const visibleParentTrip =
+    parentTrip && isTripVisibleToUser(parentTrip, user?.uid) ? parentTrip : undefined;
+  const budgetAllowed =
+    !visibleParentTrip || canViewTripBudget(visibleParentTrip, user?.uid);
+
+  useSharedTripChildrenListener(visibleParentTrip, user?.uid, authReady, setSyncError);
+
+  const rawSettlements = useLiveQuery(async () => {
+    if (tripId === undefined || !budgetAllowed) return [] as TripSettlement[];
+    const items = await db.tripSettlements.where('tripId').equals(tripId).toArray();
+    return items
+      .filter((s) => !s.deleted)
+      .sort((a, b) => {
+        const dateDiff = b.date.localeCompare(a.date);
+        if (dateDiff !== 0) return dateDiff;
+        return b.createdAt - a.createdAt;
+      });
+  }, [tripId, budgetAllowed]);
+
+  const addSettlement = async (
+    input: {
+      tripId: number;
+      fromUid: string;
+      toUid: string;
+      amount: number;
+      currency: string;
+      date: string;
+      note?: string;
+    },
+    activitySummary?: string
+  ): Promise<number> => {
+    const trip = await db.trips.get(input.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot record settlements on this shared trip.');
+      }
+      const stlCloudId = generateCollabId('stl');
+      const record: Omit<TripSettlement, 'id'> = {
+        cloudId: stlCloudId,
+        tripId: input.tripId,
+        fromUid: input.fromUid,
+        toUid: input.toUid,
+        amount: input.amount,
+        currency: input.currency,
+        note: input.note?.trim() || undefined,
+        date: input.date,
+        createdAt: now,
+        updatedAt: now,
+        updatedBy: user.uid,
+        deleted: false,
+      };
+      const localId = (await db.tripSettlements.add(record)) as number;
+      await db.trips.update(input.tripId, { updatedAt: now, updatedBy: user.uid });
+      await createSharedSettlementCloud(
+        trip.cloudId,
+        user.uid,
+        record,
+        stlCloudId,
+        activitySummary
+      );
+      return localId;
+    }
+
+    const id = (await db.tripSettlements.add({
+      tripId: input.tripId,
+      fromUid: input.fromUid,
+      toUid: input.toUid,
+      amount: input.amount,
+      currency: input.currency,
+      note: input.note?.trim() || undefined,
+      date: input.date,
+      createdAt: now,
+      updatedAt: now,
+      deleted: false,
+    })) as number;
+    await db.trips.update(input.tripId, { updatedAt: now });
+    return id;
+  };
+
+  const deleteSettlement = async (
+    settlement: TripSettlement,
+    activitySummary?: string
+  ) => {
+    if (settlement.id === undefined) return;
+    const trip = await db.trips.get(settlement.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && settlement.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot remove settlements on this shared trip.');
+      }
+      await db.tripSettlements.update(settlement.id, {
+        deleted: true,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await db.trips.update(settlement.tripId, { updatedAt: now, updatedBy: user.uid });
+      await softDeleteSharedSettlementCloud(
+        trip.cloudId,
+        settlement.cloudId,
+        user.uid,
+        activitySummary
+      );
+      return;
+    }
+
+    await db.tripSettlements.delete(settlement.id);
+    await db.trips.update(settlement.tripId, { updatedAt: now });
+  };
+
+  const restoreSettlement = async (
+    snapshot: TripSettlement,
+    activitySummary?: string
+  ) => {
+    const trip = await db.trips.get(snapshot.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && snapshot.cloudId && snapshot.id !== undefined) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot restore settlements on this shared trip.');
+      }
+      await db.tripSettlements.put({
+        ...snapshot,
+        deleted: false,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await db.trips.update(snapshot.tripId, { updatedAt: now, updatedBy: user.uid });
+      await restoreSharedSettlementCloud(
+        trip.cloudId,
+        snapshot.cloudId,
+        user.uid,
+        activitySummary
+      );
+      return;
+    }
+
+    await db.tripSettlements.put({
+      ...snapshot,
+      deleted: false,
+      updatedAt: now,
+    });
+    await db.trips.update(snapshot.tripId, { updatedAt: now });
+  };
+
+  return {
+    settlements: rawSettlements ?? [],
+    isLoading: !authReady || (tripId !== undefined && rawSettlements === undefined),
+    addSettlement,
+    deleteSettlement,
+    restoreSettlement,
   };
 }
 
 export function useAllExpenses(trips: Trip[]) {
   const { user, authReady } = useAuth();
-  const [cloudExpensesByTrip, setCloudExpensesByTrip] = useState<
-    Record<number, Expense[]>
-  >({});
 
-  const localExpenses = useLiveQuery(
-    () => (user ? Promise.resolve([] as Expense[]) : db.expenses.toArray()),
-    [user?.uid]
-  );
-
-  const tripIdsKey = trips
-    .map((t) => t.id)
-    .filter((id): id is number => id !== undefined)
-    .sort((a, b) => a - b)
-    .join(',');
+  const sharedTripsKey = trips
+    .filter((t) => Boolean(t.cloudId) && t.id !== undefined)
+    .map((t) => `${t.id}:${t.cloudId}:${getTripRole(t, user?.uid) ?? ''}:${t.hideBudgetFromViewers ? 1 : 0}`)
+    .sort()
+    .join('|');
 
   useEffect(() => {
-    if (!authReady || !user || !tripIdsKey) {
-      setCloudExpensesByTrip({});
-      return;
-    }
-
-    const ids = tripIdsKey.split(',').map(Number).filter(Number.isFinite);
-    const activeSet = new Set(ids);
-
-    setCloudExpensesByTrip((prev) => {
-      const next: Record<number, Expense[]> = {};
-      for (const id of ids) {
-        if (Object.prototype.hasOwnProperty.call(prev, id)) {
-          next[id] = prev[id];
-        }
+    if (!authReady || !user || !sharedTripsKey) return;
+    const unsubs: Array<() => void> = [];
+    for (const trip of trips) {
+      const role = getTripRole(trip, user.uid);
+      if (trip.cloudId && trip.id !== undefined && role) {
+        unsubs.push(
+          acquireSharedTripChildrenSync(
+            trip.id,
+            trip.cloudId,
+            role,
+            Boolean(trip.hideBudgetFromViewers)
+          )
+        );
       }
-      return next;
-    });
-
-    const unsubscribers = ids.map((tid) => {
-      const q = query(
-        collection(firestoreDb, 'users', user.uid, 'trips', String(tid), 'expenses'),
-        where('ownerId', '==', user.uid)
-      );
-      return onSnapshot(
-        q,
-        (snapshot) => {
-          if (!activeSet.has(tid)) return;
-          const items: Expense[] = snapshot.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: Number(data.id ?? d.id),
-              tripId: Number(data.tripId ?? tid),
-              amount: data.amount,
-              currency: data.currency,
-              category: data.category,
-              date: data.date,
-              note: data.note,
-              placeId: data.placeId,
-              paidBy: data.paidBy,
-            };
-          });
-          setCloudExpensesByTrip((prev) => ({ ...prev, [tid]: items }));
-        },
-        () => {
-          if (!activeSet.has(tid)) return;
-          setCloudExpensesByTrip((prev) => ({ ...prev, [tid]: prev[tid] ?? [] }));
-        }
-      );
-    });
-
+    }
     return () => {
-      unsubscribers.forEach((unsub) => unsub());
+      unsubs.forEach((fn) => fn());
     };
-  }, [authReady, user, tripIdsKey]);
+  }, [authReady, user?.uid, sharedTripsKey]);
 
-  const expenses = user
-    ? Object.values(cloudExpensesByTrip).flat()
-    : (localExpenses ?? []);
+  const rawExpenses = useLiveQuery(() => db.expenses.toArray(), []);
 
-  const tripIds = tripIdsKey ? tripIdsKey.split(',').map(Number).filter(Number.isFinite) : [];
-  const cloudReady =
-    tripIds.length === 0 ||
-    tripIds.every((id) => Object.prototype.hasOwnProperty.call(cloudExpensesByTrip, id));
-  const isLoading = !authReady || (user ? !cloudReady : localExpenses === undefined);
+  const expenses = useMemo(() => {
+    if (!rawExpenses) return [];
+    const allowedTripIds = new Set(
+      trips
+        .filter((t) => t.id !== undefined && canViewTripBudget(t, user?.uid))
+        .map((t) => t.id as number)
+    );
+    return rawExpenses.filter((e) => !e.deleted && allowedTripIds.has(e.tripId));
+  }, [rawExpenses, trips, user?.uid]);
 
   return {
     expenses,
-    isLoading,
+    isLoading: !authReady || rawExpenses === undefined,
   };
 }
 
 export function useAllPlaces(trips: Trip[]) {
-  const { user, authReady } = useAuth();
-  const [cloudPlacesByTrip, setCloudPlacesByTrip] = useState<
-    Record<number, Place[]>
-  >({});
+  const { authReady } = useAuth();
+  const rawPlaces = useLiveQuery(() => db.places.toArray(), []);
 
-  const localPlaces = useLiveQuery(
-    () => (user ? Promise.resolve([] as Place[]) : db.places.toArray()),
-    [user?.uid]
-  );
+  const places = useMemo(() => {
+    if (!rawPlaces) return [];
+    const visibleTripIds = new Set(
+      trips.map((t) => t.id).filter((id): id is number => id !== undefined)
+    );
+    return rawPlaces.filter((p) => !p.deleted && visibleTripIds.has(p.tripId));
+  }, [rawPlaces, trips]);
 
-  const tripIdsKey = trips
-    .map((t) => t.id)
-    .filter((id): id is number => id !== undefined)
-    .sort((a, b) => a - b)
-    .join(',');
-
-  useEffect(() => {
-    if (!authReady || !user || !tripIdsKey) {
-      setCloudPlacesByTrip({});
-      return;
-    }
-
-    const ids = tripIdsKey.split(',').map(Number).filter(Number.isFinite);
-    const activeSet = new Set(ids);
-
-    setCloudPlacesByTrip((prev) => {
-      const next: Record<number, Place[]> = {};
-      for (const id of ids) {
-        if (Object.prototype.hasOwnProperty.call(prev, id)) {
-          next[id] = prev[id];
-        }
-      }
-      return next;
-    });
-
-    const unsubscribers = ids.map((tid) => {
-      const q = query(
-        collection(firestoreDb, 'users', user.uid, 'trips', String(tid), 'places'),
-        where('ownerId', '==', user.uid)
-      );
-      return onSnapshot(
-        q,
-        (snapshot) => {
-          if (!activeSet.has(tid)) return;
-          const items: Place[] = snapshot.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: Number(data.id ?? d.id),
-              tripId: Number(data.tripId ?? tid),
-              day: data.day,
-              order: data.order,
-              name: data.name,
-              lat: data.lat,
-              lng: data.lng,
-              notes: data.notes,
-              time: data.time,
-              category: data.category,
-              status: data.status,
-              flightDetails: data.flightDetails,
-              lodgingDetails: data.lodgingDetails,
-              transitDetails: data.transitDetails,
-            };
-          });
-          setCloudPlacesByTrip((prev) => ({ ...prev, [tid]: items }));
-        },
-        () => {
-          if (!activeSet.has(tid)) return;
-          setCloudPlacesByTrip((prev) => ({ ...prev, [tid]: prev[tid] ?? [] }));
-        }
-      );
-    });
-
-    return () => {
-      unsubscribers.forEach((unsub) => unsub());
-    };
-  }, [authReady, user, tripIdsKey]);
-
-  const places = user
-    ? Object.values(cloudPlacesByTrip).flat()
-    : (localPlaces ?? []);
-
-  const tripIds = tripIdsKey ? tripIdsKey.split(',').map(Number).filter(Number.isFinite) : [];
-  const cloudReady =
-    tripIds.length === 0 ||
-    tripIds.every((id) => Object.prototype.hasOwnProperty.call(cloudPlacesByTrip, id));
-  const isLoading = !authReady || (user ? !cloudReady : localPlaces === undefined);
-
-  return { places, isLoading };
+  return { places, isLoading: !authReady || rawPlaces === undefined };
 }
 
 export function useAllChecklistItems(trips: Trip[]) {
-  const { user, authReady } = useAuth();
-  const [cloudChecklistByTrip, setCloudChecklistByTrip] = useState<
-    Record<number, ChecklistItem[]>
-  >({});
+  const { authReady } = useAuth();
+  const rawItems = useLiveQuery(() => db.checklistItems.toArray(), []);
 
-  const localItems = useLiveQuery(
-    () => (user ? Promise.resolve([] as ChecklistItem[]) : db.checklistItems.toArray()),
-    [user?.uid]
-  );
+  const checklistItems = useMemo(() => {
+    if (!rawItems) return [];
+    const visibleTripIds = new Set(
+      trips.map((t) => t.id).filter((id): id is number => id !== undefined)
+    );
+    return rawItems.filter((c) => !c.deleted && visibleTripIds.has(c.tripId));
+  }, [rawItems, trips]);
 
-  const tripIdsKey = trips
-    .map((t) => t.id)
-    .filter((id): id is number => id !== undefined)
-    .sort((a, b) => a - b)
-    .join(',');
-
-  useEffect(() => {
-    if (!authReady || !user || !tripIdsKey) {
-      setCloudChecklistByTrip({});
-      return;
-    }
-
-    const ids = tripIdsKey.split(',').map(Number).filter(Number.isFinite);
-    const activeSet = new Set(ids);
-
-    setCloudChecklistByTrip((prev) => {
-      const next: Record<number, ChecklistItem[]> = {};
-      for (const id of ids) {
-        if (Object.prototype.hasOwnProperty.call(prev, id)) {
-          next[id] = prev[id];
-        }
-      }
-      return next;
-    });
-
-    const unsubscribers = ids.map((tid) => {
-      const q = query(
-        collection(
-          firestoreDb,
-          'users',
-          user.uid,
-          'trips',
-          String(tid),
-          'checklistItems'
-        ),
-        where('ownerId', '==', user.uid)
-      );
-      return onSnapshot(
-        q,
-        (snapshot) => {
-          if (!activeSet.has(tid)) return;
-          const items: ChecklistItem[] = snapshot.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: Number(data.id ?? d.id),
-              tripId: Number(data.tripId ?? tid),
-              text: data.text,
-              completed: Boolean(data.completed),
-              category: data.category,
-              order: data.order,
-            };
-          });
-          setCloudChecklistByTrip((prev) => ({ ...prev, [tid]: items }));
-        },
-        () => {
-          if (!activeSet.has(tid)) return;
-          setCloudChecklistByTrip((prev) => ({ ...prev, [tid]: prev[tid] ?? [] }));
-        }
-      );
-    });
-
-    return () => {
-      unsubscribers.forEach((unsub) => unsub());
-    };
-  }, [authReady, user, tripIdsKey]);
-
-  const checklistItems = user
-    ? Object.values(cloudChecklistByTrip).flat()
-    : (localItems ?? []);
-
-  const tripIds = tripIdsKey ? tripIdsKey.split(',').map(Number).filter(Number.isFinite) : [];
-  const cloudReady =
-    tripIds.length === 0 ||
-    tripIds.every((id) => Object.prototype.hasOwnProperty.call(cloudChecklistByTrip, id));
-  const isLoading = !authReady || (user ? !cloudReady : localItems === undefined);
-
-  return { checklistItems, isLoading };
+  return { checklistItems, isLoading: !authReady || rawItems === undefined };
 }
 
 export function useChecklist(tripId: number | undefined) {
   const { user, authReady } = useAuth();
-  const [cloudItems, setCloudItems] = useState<ChecklistItem[] | undefined>(undefined);
   const [syncError, setSyncError] = useState<Error | null>(null);
 
   if (syncError) throw syncError;
 
-  const localItems = useLiveQuery(async () => {
-    if (user || tripId === undefined) return [];
+  const parentTrip = useLiveQuery(
+    async () => (tripId !== undefined ? db.trips.get(tripId) : undefined),
+    [tripId]
+  );
+
+  const visibleParentTrip =
+    parentTrip && isTripVisibleToUser(parentTrip, user?.uid) ? parentTrip : undefined;
+
+  useSharedTripChildrenListener(visibleParentTrip, user?.uid, authReady, setSyncError);
+
+  const rawItems = useLiveQuery(async () => {
+    if (tripId === undefined) return [] as ChecklistItem[];
     const list = await db.checklistItems.where('tripId').equals(tripId).toArray();
-    return list.sort((a, b) => {
-      if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
-      return a.order - b.order;
-    });
-  }, [user?.uid, tripId]);
-
-  useEffect(() => {
-    setSyncError(null);
-    if (!authReady || !user || tripId === undefined) {
-      setCloudItems(undefined);
-      return;
-    }
-
-    setCloudItems(undefined);
-    const path = `users/${user.uid}/trips/${tripId}/checklistItems`;
-    const q = query(
-      collection(
-        firestoreDb,
-        'users',
-        user.uid,
-        'trips',
-        String(tripId),
-        'checklistItems'
-      ),
-      where('ownerId', '==', user.uid)
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const next: ChecklistItem[] = snapshot.docs
-          .map((d) => {
-            const data = d.data();
-            return {
-              id: Number(data.id ?? d.id),
-              tripId: Number(data.tripId ?? tripId),
-              text: data.text,
-              completed: Boolean(data.completed),
-              category: data.category,
-              order: data.order,
-            };
-          })
-          .sort((a, b) => {
-            if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
-            return a.order - b.order;
-          });
-        setCloudItems(next);
-      },
-      (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, path);
-        } catch (wrapped) {
-          setSyncError(wrapped as Error);
-        }
-      }
-    );
-
-    return () => unsubscribe();
-  }, [authReady, user, tripId]);
+    return list
+      .filter((i) => !i.deleted)
+      .sort((a, b) => {
+        if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
+        return a.order - b.order;
+      });
+  }, [tripId]);
 
   const addChecklistItem = async (data: NewChecklistItem): Promise<number> => {
-    if (user) {
-      const id = generateEntityId();
-      const path = `users/${user.uid}/trips/${data.tripId}/checklistItems/${id}`;
-      try {
-        await setDoc(
-          doc(
-            firestoreDb,
-            'users',
-            user.uid,
-            'trips',
-            String(data.tripId),
-            'checklistItems',
-            String(id)
-          ),
-          buildChecklistCreatePayload(user.uid, id, data)
-        );
-        return id;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, path);
+    const trip = await db.trips.get(data.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot edit packing items in this shared trip.');
       }
+      const pkgCloudId = generateCollabId('pkg');
+      markMyCollabEntity(user.uid, 'packing', pkgCloudId);
+      const localId = (await db.checklistItems.add({
+        ...data,
+        cloudId: pkgCloudId,
+        createdAt: now,
+        updatedAt: now,
+        updatedBy: user.uid,
+        deleted: false,
+      })) as number;
+      await createSharedPackingCloud(trip.cloudId, user.uid, data, pkgCloudId);
+      return localId;
     }
 
-    const id = await db.checklistItems.add(data);
+    const id = await db.checklistItems.add({
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+      deleted: false,
+    });
     return id as number;
   };
 
   const toggleChecklistItem = async (id: number) => {
-    if (user && tripId !== undefined) {
-      const current = cloudItems?.find((i) => i.id === id);
-      if (!current) return;
-      const path = `users/${user.uid}/trips/${tripId}/checklistItems/${id}`;
-      try {
-        await updateDoc(
-          doc(
-            firestoreDb,
-            'users',
-            user.uid,
-            'trips',
-            String(tripId),
-            'checklistItems',
-            String(id)
-          ),
-          {
-            completed: !current.completed,
-            updatedAt: serverTimestamp(),
-          }
-        );
-        return;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
+    const item = await db.checklistItems.get(id);
+    if (!item) return;
+    const trip = await db.trips.get(item.tripId);
+    const now = Date.now();
+    const nextCompleted = !item.completed;
+
+    if (trip?.cloudId && item.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot check off packing items in this shared trip.');
       }
+      await db.checklistItems.update(id, {
+        completed: nextCompleted,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await updateSharedPackingCloud(
+        trip.cloudId,
+        item.cloudId,
+        user.uid,
+        { completed: nextCompleted },
+        item.text
+      );
+      return;
     }
 
-    const item = await db.checklistItems.get(id);
-    if (item) {
-      await db.checklistItems.update(id, { completed: !item.completed });
-    }
+    await db.checklistItems.update(id, { completed: nextCompleted, updatedAt: now });
   };
 
   const updateChecklistItem = async (
     id: number,
     changes: Partial<Omit<ChecklistItem, 'id'>>
   ) => {
-    if (user && tripId !== undefined) {
-      const path = `users/${user.uid}/trips/${tripId}/checklistItems/${id}`;
-      try {
-        await updateDoc(
-          doc(
-            firestoreDb,
-            'users',
-            user.uid,
-            'trips',
-            String(tripId),
-            'checklistItems',
-            String(id)
-          ),
-          buildChecklistUpdatePayload(changes)
-        );
-        return;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, path);
+    const item = await db.checklistItems.get(id);
+    if (!item) return;
+    const trip = await db.trips.get(item.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && item.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot edit packing items in this shared trip.');
       }
+      markMyCollabEntity(user.uid, 'packing', item.cloudId);
+      await db.checklistItems.update(id, {
+        ...changes,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await updateSharedPackingCloud(
+        trip.cloudId,
+        item.cloudId,
+        user.uid,
+        changes,
+        item.text
+      );
+      return;
     }
 
-    await db.checklistItems.update(id, changes);
+    await db.checklistItems.update(id, { ...changes, updatedAt: now });
   };
 
   const deleteChecklistItem = async (id: number) => {
-    if (user && tripId !== undefined) {
-      const path = `users/${user.uid}/trips/${tripId}/checklistItems/${id}`;
-      try {
-        await deleteDoc(
-          doc(
-            firestoreDb,
-            'users',
-            user.uid,
-            'trips',
-            String(tripId),
-            'checklistItems',
-            String(id)
-          )
-        );
-        return;
-      } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, path);
+    const item = await db.checklistItems.get(id);
+    if (!item) return;
+    const trip = await db.trips.get(item.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && item.cloudId) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot delete packing items in this shared trip.');
       }
+      await db.checklistItems.update(id, {
+        deleted: true,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await softDeleteSharedPackingCloud(trip.cloudId, item.cloudId, user.uid, item.text);
+      return;
     }
 
     await db.checklistItems.delete(id);
   };
 
-  const isCloud = Boolean(user);
+  const restoreChecklistItem = async (snapshot: ChecklistItem) => {
+    const trip = await db.trips.get(snapshot.tripId);
+    const now = Date.now();
+
+    if (trip?.cloudId && snapshot.cloudId && snapshot.id !== undefined) {
+      if (!user || !canEditTrip(trip, user.uid)) {
+        throw new Error('Viewers cannot restore packing items in this shared trip.');
+      }
+      markMyCollabEntity(user.uid, 'packing', snapshot.cloudId);
+      await db.checklistItems.put({
+        ...snapshot,
+        deleted: false,
+        updatedAt: now,
+        updatedBy: user.uid,
+      });
+      await restoreSharedPackingCloud(
+        trip.cloudId,
+        snapshot.cloudId,
+        user.uid,
+        snapshot.text
+      );
+      return;
+    }
+
+    await db.checklistItems.put({
+      ...snapshot,
+      deleted: false,
+      updatedAt: now,
+    });
+  };
 
   return {
-    items: isCloud ? (cloudItems ?? []) : (localItems ?? []),
-    isLoading:
-      !authReady ||
-      (tripId !== undefined &&
-        (isCloud ? cloudItems === undefined : localItems === undefined)),
+    items: rawItems ?? [],
+    isLoading: !authReady || (tripId !== undefined && rawItems === undefined),
     addChecklistItem,
     toggleChecklistItem,
     updateChecklistItem,
     deleteChecklistItem,
+    restoreChecklistItem,
   };
 }
+
+export function useTripNotes(tripId: number | undefined): TripNote[] {
+  const rows = useLiveQuery(async () => {
+    if (tripId === undefined) return [] as TripNote[];
+    const items = await db.tripNotes.where('tripId').equals(tripId).toArray();
+    return items
+      .filter((n) => !n.deleted)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [tripId]);
+
+  return rows ?? [];
+}
+
+export function useTripComments(tripId: number | undefined): TripComment[] {
+  const rows = useLiveQuery(async () => {
+    if (tripId === undefined) return [] as TripComment[];
+    const items = await db.tripComments.where('tripId').equals(tripId).toArray();
+    return items
+      .filter((c) => !c.deleted)
+      .sort((a, b) => a.createdAt - b.createdAt);
+  }, [tripId]);
+
+  return rows ?? [];
+}
+
+export function useTripActivity(tripId: number | undefined): TripActivity[] {
+  const rows = useLiveQuery(async () => {
+    if (tripId === undefined) return [] as TripActivity[];
+    const items = await db.tripActivity.where('tripId').equals(tripId).toArray();
+    return items
+      .filter((a) => !a.deleted)
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }, [tripId]);
+
+  return rows ?? [];
+}
+
+export function useCommentActions(trip: Trip | undefined) {
+  const { user } = useAuth();
+
+  const addComment = async (
+    targetType: TripComment['targetType'],
+    targetId: string | undefined,
+    text: string,
+    targetLabel?: string
+  ) => {
+    const trimmed = text.trim();
+    if (!trimmed || !trip?.id || !trip.cloudId) return;
+    if (!user || !canEditTrip(trip, user.uid)) {
+      throw new Error('Viewers cannot post comments on this shared trip.');
+    }
+
+    const authorName =
+      user.displayName?.trim() || user.email?.split('@')[0] || 'Collaborator';
+    const commentCloudId = await postTripCommentCloud(
+      trip.cloudId,
+      user.uid,
+      authorName,
+      user.photoURL,
+      {
+        targetType,
+        targetId,
+        text: trimmed,
+        targetLabel,
+      }
+    );
+
+    const now = Date.now();
+    await db.tripComments.put({
+      cloudId: commentCloudId,
+      tripId: trip.id,
+      targetType,
+      targetId,
+      authorId: user.uid,
+      authorName,
+      authorPhoto: user.photoURL ?? undefined,
+      text: trimmed,
+      createdAt: now,
+      updatedAt: now,
+      updatedBy: user.uid,
+      deleted: false,
+    });
+  };
+
+  const deleteComment = async (comment: TripComment) => {
+    if (!trip?.cloudId || !comment.cloudId || comment.id === undefined || !user) return;
+    const isAuthor = comment.authorId === user.uid;
+    const owner = isTripOwner(trip, user.uid);
+    if (!isAuthor && !owner) {
+      throw new Error('Only the comment author or trip owner can remove this comment.');
+    }
+
+    await db.tripComments.update(comment.id, {
+      deleted: true,
+      updatedAt: Date.now(),
+      updatedBy: user.uid,
+    });
+    await softDeleteTripCommentCloud(trip.cloudId, comment.cloudId, user.uid);
+  };
+
+  return { addComment, deleteComment };
+}
+

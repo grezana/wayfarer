@@ -5,15 +5,20 @@ import {
   CheckSquare,
   Download,
   Hotel,
+  MessageSquare,
+  Pencil,
   Sparkles,
+  UserPlus,
   Wallet,
 } from 'lucide-react';
 import {
+  recordCollabNotifWatermark,
   updateReminderPreferences,
   useReminderPreferences,
   useReminderRuntimeState,
   type ReminderType,
 } from '../../db/settingsStorage';
+import { useAuth } from '../../firebase/AuthContext';
 import { formatLastBackupLabel } from '../reminders/reminderEngine';
 import { useOnboardingAndReminders } from '../onboarding/OnboardingAndRemindersProvider';
 import {
@@ -26,6 +31,7 @@ import {
 import { SettingsSplitLayout } from './SettingsMasterColumn';
 
 export const SettingsRemindersContent: React.FC = () => {
+  const { user } = useAuth();
   const { prefs } = useReminderPreferences();
   const { state: runtimeState } = useReminderRuntimeState();
   const {
@@ -43,6 +49,19 @@ export const SettingsRemindersContent: React.FC = () => {
   };
 
   const handleCategoryToggle = async (key: ReminderType, checked: boolean) => {
+    await updateReminderPreferences({ [key]: checked });
+  };
+
+  const handleCollabToggle = async (
+    key: 'collabNewMember' | 'collabCommentOnMyStop' | 'collabChangesToMyItems',
+    checked: boolean
+  ) => {
+    if (checked) {
+      await recordCollabNotifWatermark(Date.now());
+      if (permissionState === 'default') {
+        await requestBrowserNotifications();
+      }
+    }
     await updateReminderPreferences({ [key]: checked });
   };
 
@@ -171,6 +190,63 @@ export const SettingsRemindersContent: React.FC = () => {
               onChange={(checked) => void handleCategoryToggle('backup', checked)}
               label="Backup reminders"
               description={`Prompt when no JSON backup exists or after 7 days · ${formatLastBackupLabel(runtimeState.lastBackupAt)}`}
+            />
+          </div>
+
+          <div className="h-px bg-[var(--glass-b)] opacity-70 my-1" />
+
+          <div className="flex items-center justify-between gap-2">
+            <span className="label">Shared Trip Alerts (Opt-in)</span>
+            {!user && (
+              <span className="text-[11px] font-medium text-[var(--t2)]">
+                Sign in to sync alerts
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <EL14IconTile>
+              <UserPlus size={17} strokeWidth={2} />
+            </EL14IconTile>
+            <EL10Switch
+              className="flex-1"
+              checked={prefs.collabNewMember}
+              disabled={!prefs.masterEnabled}
+              onChange={(checked) => void handleCollabToggle('collabNewMember', checked)}
+              label="New trip members"
+              description="Notify when someone accepts an invite and joins a shared trip"
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <EL14IconTile>
+              <MessageSquare size={17} strokeWidth={2} />
+            </EL14IconTile>
+            <EL10Switch
+              className="flex-1"
+              checked={prefs.collabCommentOnMyStop}
+              disabled={!prefs.masterEnabled}
+              onChange={(checked) =>
+                void handleCollabToggle('collabCommentOnMyStop', checked)
+              }
+              label="Comments on my stops"
+              description="Notify when a collaborator comments on a stop you added or edited"
+            />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <EL14IconTile>
+              <Pencil size={17} strokeWidth={2} />
+            </EL14IconTile>
+            <EL10Switch
+              className="flex-1"
+              checked={prefs.collabChangesToMyItems}
+              disabled={!prefs.masterEnabled}
+              onChange={(checked) =>
+                void handleCollabToggle('collabChangesToMyItems', checked)
+              }
+              label="Changes to my items"
+              description="Notify when someone edits or removes your stops, expenses, or packing items"
             />
           </div>
         </div>

@@ -1,25 +1,59 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Calendar, Compass, Map as MapIcon, MapPin, Plus } from 'lucide-react';
+import {
+  Calendar,
+  Cloud,
+  Compass,
+  Eye,
+  History,
+  Map as MapIcon,
+  MapPin,
+  Plus,
+  Share2,
+  Trash2,
+} from 'lucide-react';
 import {
   useChecklist,
   useExpenses,
   usePlaces,
   useTrip,
+  useTripComments,
   useTrips,
   type Expense,
   type NewPlace,
   type Place,
   type PlaceStatus,
 } from '../../db';
+import { useAuth } from '../../firebase/AuthContext';
+import {
+  clearActiveEditingEntity,
+  setActiveEditingEntity,
+  useCommentReadVersion,
+} from '../../firebase/syncStatusStore';
+import { useMemberProfiles } from '../../firebase/useMemberProfiles';
+import { useTripPresence } from '../../firebase/useTripPresence';
 import {
   EL01Button,
+  EL02Chip,
   EL04Segmented,
   EL05Card,
   EL08Fab,
   EL14IconTile,
+  EL15GlassDialog,
   EL16Toast,
 } from '../../components/glass';
+import { MemberAvatarStack } from '../../components/collab/MemberAvatarStack';
+import { ShareTripDialog } from '../../components/collab/ShareTripDialog';
+import {
+  TripActivityCard,
+  TripActivitySheet,
+} from '../../components/collab/TripActivityFeed';
+import {
+  CommentThreadSheet,
+  getThreadCommentStats,
+  type CommentTargetContext,
+} from '../../components/collab/CommentThreadSheet';
+import { formatLastEditedBy } from '../../components/collab/collabFormatters';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { getEffectiveExchangeRatesForTarget } from '../expenses/expenseCategories';
 import { getTripDurationDays } from '../trips/tripCovers';
@@ -111,8 +145,15 @@ export const TripDetailPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const { trip, isLoading: tripLoading } = useTrip(numericTripId);
+  const {
+    trip,
+    role,
+    canEdit,
+    canViewBudget,
+    isLoading: tripLoading,
+  } = useTrip(numericTripId);
   const { updateTrip } = useTrips();
+  const { user, signingIn, syncing, signInWithGoogle, shareTrip } = useAuth();
   const { defaultCurrency } = useCurrencyPreference();
   const {
     places,
@@ -120,6 +161,7 @@ export const TripDetailPage: React.FC = () => {
     addPlace,
     updatePlace,
     deletePlace,
+    restorePlace,
     reorderPlaces,
   } = usePlaces(numericTripId);
   const {
@@ -129,6 +171,8 @@ export const TripDetailPage: React.FC = () => {
     deleteExpense,
   } = useExpenses(numericTripId);
   const { items: checklistItems } = useChecklist(numericTripId);
+  const tripComments = useTripComments(numericTripId);
+  const commentReadVersion = useCommentReadVersion();
 
   const [section, setSection] = useState<TripSection>('itinerary');
   const [selectedDay, setSelectedDay] = useState<number>(1);
@@ -163,6 +207,38 @@ export const TripDetailPage: React.FC = () => {
   const [dropTargetPlaceId, setDropTargetPlaceId] = useState<number | null>(null);
   const [dropTargetTabDay, setDropTargetTabDay] = useState<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [deletedPlaceSnapshot, setDeletedPlaceSnapshot] = useState<{
+    place: Place;
+    linkedExpense?: Expense;
+  } | null>(null);
+  const [shareSignInOpen, setShareSignInOpen] = useState(false);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [activitySheetOpen, setActivitySheetOpen] = useState(false);
+  const [activeCommentTarget, setActiveCommentTarget] =
+    useState<CommentTargetContext | null>(null);
+
+  const memberUids = useMemo(() => {
+    const uids = new Set<string>();
+    if (trip?.cloudId) {
+      Object.keys(trip.members ?? {}).forEach((uid) => uids.add(uid));
+      if (trip.ownerId) uids.add(trip.ownerId);
+    }
+    places.forEach((p) => {
+      if (p.updatedBy) uids.add(p.updatedBy);
+    });
+    return Array.from(uids);
+  }, [trip?.cloudId, trip?.members, trip?.ownerId, places]);
+  const memberProfiles = useMemberProfiles(memberUids);
+  const { activeUids } = useTripPresence(trip);
+
+  useEffect(() => {
+    if (!dialogOpen || !editingPlace?.cloudId) return;
+    const key = `stop:${editingPlace.cloudId}`;
+    setActiveEditingEntity(key);
+    return () => {
+      clearActiveEditingEntity(key);
+    };
+  }, [dialogOpen, editingPlace?.cloudId]);
 
   const sideChecklistRef = useRef<HTMLDivElement | null>(null);
   const sideNotesRef = useRef<HTMLDivElement | null>(null);
@@ -207,22 +283,54 @@ export const TripDetailPage: React.FC = () => {
 
   const expenseByPlaceId = useMemo(() => {
     const map = new Map<number, Expense>();
+    if (!canViewBudget) return map;
     expenses.forEach((exp) => {
       if (exp.placeId !== undefined) {
         map.set(exp.placeId, exp);
       }
     });
     return map;
-  }, [expenses]);
+  }, [expenses, canViewBudget]);
 
   const handleOpenAdd = () => {
+    if (!canEdit) return;
     setEditingPlace(null);
     setDialogOpen(true);
   };
 
   const handleOpenEdit = (place: Place) => {
+    if (!canEdit) return;
     setEditingPlace(place);
     setDialogOpen(true);
+  };
+
+  const handleShareClick = async () => {
+    if (!trip?.id) return;
+    if (trip.cloudId) {
+      setShareDialogOpen(true);
+      return;
+    }
+    if (!user) {
+      setShareSignInOpen(true);
+      return;
+    }
+    const cloudId = await shareTrip(trip.id);
+    if (cloudId) {
+      setToastMessage(`Shared "${trip.name}" to cloud`);
+      setShareDialogOpen(true);
+    }
+  };
+
+  const handleConfirmSignInAndShare = async () => {
+    if (!trip?.id) return;
+    const signedInUser = await signInWithGoogle();
+    if (!signedInUser) return;
+    setShareSignInOpen(false);
+    const cloudId = await shareTrip(trip.id);
+    if (cloudId) {
+      setToastMessage(`Shared "${trip.name}" to cloud`);
+      setShareDialogOpen(true);
+    }
   };
 
   const handleSavePlace = async (
@@ -230,6 +338,7 @@ export const TripDetailPage: React.FC = () => {
     existingId?: number,
     expenseInput?: PlaceExpenseInput | null
   ) => {
+    if (!canEdit) return;
     let savedPlaceId: number;
     if (existingId !== undefined) {
       await updatePlace(existingId, data);
@@ -275,7 +384,7 @@ export const TripDetailPage: React.FC = () => {
   };
 
   const handleMoveToDay = async (place: Place, targetDay: number) => {
-    if (place.id === undefined) return;
+    if (!canEdit || place.id === undefined) return;
     const targetDayCount = places.filter((p) => p.day === targetDay).length;
     await updatePlace(place.id, {
       day: targetDay,
@@ -297,13 +406,67 @@ export const TripDetailPage: React.FC = () => {
   };
 
   const handleChangeStatus = async (place: Place, status: PlaceStatus) => {
-    if (place.id === undefined) return;
+    if (!canEdit || place.id === undefined) return;
     await updatePlace(place.id, { status });
     setToastMessage(`Marked "${place.name}" as ${getPlaceStatusMeta(status).label}`);
   };
 
+  const handleDeletePlace = async (place: Place) => {
+    if (!canEdit || place.id === undefined) return;
+    const snapshotPlace: Place = { ...place };
+    const linked = expenseByPlaceId.get(place.id);
+    const snapshotExpense = linked ? { ...linked } : undefined;
+    setToastMessage(null);
+    await deletePlace(place.id);
+    setDeletedPlaceSnapshot({
+      place: snapshotPlace,
+      linkedExpense: snapshotExpense,
+    });
+  };
+
+  const handleUndoDeletePlace = async () => {
+    if (!canEdit || !deletedPlaceSnapshot) return;
+    const snapshot = deletedPlaceSnapshot;
+    setDeletedPlaceSnapshot(null);
+    await restorePlace(snapshot.place, snapshot.linkedExpense);
+    setToastMessage(`Restored "${snapshot.place.name}"`);
+  };
+
+  const openStopComments = (place: Place) => {
+    if (!trip?.cloudId || !place.cloudId) return;
+    const dayLabel =
+      place.day === 0
+        ? 'Saved Idea'
+        : `Day ${place.day} · ${getDateForTripDay(trip.startDate, place.day)}`;
+    setActiveCommentTarget({
+      targetType: 'stop',
+      targetId: place.cloudId,
+      title: place.name,
+      subtitle: dayLabel,
+    });
+  };
+
+  const getStopCollabProps = (place: Place) => {
+    if (!trip?.cloudId || !place.cloudId) return {};
+    void commentReadVersion;
+    const stats = getThreadCommentStats(
+      tripComments,
+      trip.cloudId,
+      'stop',
+      place.cloudId,
+      user?.uid
+    );
+    return {
+      lastEditedLabel: formatLastEditedBy(place.updatedBy, user?.uid, memberProfiles),
+      commentCount: stats.count,
+      hasUnreadComments: stats.hasUnread,
+      onOpenComments: openStopComments,
+    };
+  };
+
   const handleDropOnCard = async (targetPlace: Place) => {
     if (
+      !canEdit ||
       draggedPlaceId === null ||
       targetPlace.id === undefined ||
       draggedPlaceId === targetPlace.id
@@ -340,7 +503,7 @@ export const TripDetailPage: React.FC = () => {
   };
 
   const handleDropOnDayTab = async (targetDay: number) => {
-    if (draggedPlaceId === null) return;
+    if (!canEdit || draggedPlaceId === null) return;
     const draggedPlace = places.find((p) => p.id === draggedPlaceId);
     setDraggedPlaceId(null);
     setDropTargetTabDay(null);
@@ -407,11 +570,13 @@ export const TripDetailPage: React.FC = () => {
             aria-selected={isSelected}
             onClick={() => setSelectedDay(dayNum)}
             onDragOver={(e) => {
+              if (!canEdit) return;
               e.preventDefault();
               setDropTargetTabDay(dayNum);
             }}
             onDragLeave={() => setDropTargetTabDay(null)}
             onDrop={(e) => {
+              if (!canEdit) return;
               e.preventDefault();
               void handleDropOnDayTab(dayNum);
             }}
@@ -463,11 +628,13 @@ export const TripDetailPage: React.FC = () => {
         aria-selected={activeDay === 0}
         onClick={() => setSelectedDay(0)}
         onDragOver={(e) => {
+          if (!canEdit) return;
           e.preventDefault();
           setDropTargetTabDay(0);
         }}
         onDragLeave={() => setDropTargetTabDay(null)}
         onDrop={(e) => {
+          if (!canEdit) return;
           e.preventDefault();
           void handleDropOnDayTab(0);
         }}
@@ -521,10 +688,16 @@ export const TripDetailPage: React.FC = () => {
             ? 'SAVED IDEAS'
             : `DAY ${activeDay} · ${getDateForTripDay(trip.startDate, activeDay).toUpperCase()}`}
         </span>
-        {dayStops.length > 1 && (
+        {!canEdit ? (
           <span className="text-[12px] font-medium text-[var(--t2)]">
-            Drag stops to reorder
+            View only
           </span>
+        ) : (
+          dayStops.length > 1 && (
+            <span className="text-[12px] font-medium text-[var(--t2)]">
+              Drag stops to reorder
+            </span>
+          )
         )}
       </div>
 
@@ -540,16 +713,20 @@ export const TripDetailPage: React.FC = () => {
             {activeDay === 0 ? 'No saved ideas yet' : `Nothing planned for Day ${activeDay}`}
           </h3>
           <p className="max-w-[290px] text-[13px] text-[var(--t2)]">
-            Add flights, lodging, transit, restaurants, or landmarks to build out your route.
+            {canEdit
+              ? 'Add flights, lodging, transit, restaurants, or landmarks to build out your route.'
+              : 'No stops have been scheduled for this day yet.'}
           </p>
-          <EL01Button
-            variant="tinted"
-            size="sm"
-            startIcon={<Plus size={16} strokeWidth={2} />}
-            onClick={handleOpenAdd}
-          >
-            Add Place
-          </EL01Button>
+          {canEdit && (
+            <EL01Button
+              variant="tinted"
+              size="sm"
+              startIcon={<Plus size={16} strokeWidth={2} />}
+              onClick={handleOpenAdd}
+            >
+              Add Place
+            </EL01Button>
+          )}
         </EL05Card>
       ) : (
         <div className="flex flex-col gap-3.5 min-[700px]:gap-5">
@@ -566,14 +743,11 @@ export const TripDetailPage: React.FC = () => {
                     }
                     totalDays={totalDays}
                     tripStartDate={trip.startDate}
+                    readOnly={!canEdit}
                     onEdit={handleOpenEdit}
                     onMoveToDay={handleMoveToDay}
-                    onDelete={async (p) => {
-                      if (p.id !== undefined) {
-                        await deletePlace(p.id);
-                        setToastMessage(`Removed "${p.name}"`);
-                      }
-                    }}
+                    onDelete={(p) => void handleDeletePlace(p)}
+                    {...getStopCollabProps(place)}
                   />
                 ))}
               </div>
@@ -593,14 +767,11 @@ export const TripDetailPage: React.FC = () => {
                     }
                     totalDays={totalDays}
                     tripStartDate={trip.startDate}
+                    readOnly={!canEdit}
                     onEdit={handleOpenEdit}
                     onMoveToDay={handleMoveToDay}
-                    onDelete={async (p) => {
-                      if (p.id !== undefined) {
-                        await deletePlace(p.id);
-                        setToastMessage(`Removed "${p.name}"`);
-                      }
-                    }}
+                    onDelete={(p) => void handleDeletePlace(p)}
+                    {...getStopCollabProps(place)}
                   />
                 ))}
               </div>
@@ -620,14 +791,11 @@ export const TripDetailPage: React.FC = () => {
                     }
                     totalDays={totalDays}
                     tripStartDate={trip.startDate}
+                    readOnly={!canEdit}
                     onEdit={handleOpenEdit}
                     onMoveToDay={handleMoveToDay}
-                    onDelete={async (p) => {
-                      if (p.id !== undefined) {
-                        await deletePlace(p.id);
-                        setToastMessage(`Removed "${p.name}"`);
-                      }
-                    }}
+                    onDelete={(p) => void handleDeletePlace(p)}
+                    {...getStopCollabProps(place)}
                   />
                 ))}
               </div>
@@ -650,18 +818,21 @@ export const TripDetailPage: React.FC = () => {
                     index={index}
                     totalDays={totalDays}
                     tripStartDate={trip.startDate}
+                    readOnly={!canEdit}
                     isDragging={draggedPlaceId === place.id}
                     isDropTarget={dropTargetPlaceId === place.id}
                     onDragStart={() => {
-                      if (place.id !== undefined) setDraggedPlaceId(place.id);
+                      if (canEdit && place.id !== undefined) setDraggedPlaceId(place.id);
                     }}
                     onDragOver={(e) => {
+                      if (!canEdit) return;
                       e.preventDefault();
                       if (place.id !== undefined && place.id !== draggedPlaceId) {
                         setDropTargetPlaceId(place.id);
                       }
                     }}
                     onDrop={(e) => {
+                      if (!canEdit) return;
                       e.preventDefault();
                       void handleDropOnCard(place);
                     }}
@@ -672,12 +843,8 @@ export const TripDetailPage: React.FC = () => {
                     onEdit={handleOpenEdit}
                     onChangeStatus={handleChangeStatus}
                     onMoveToDay={handleMoveToDay}
-                    onDelete={async (p) => {
-                      if (p.id !== undefined) {
-                        await deletePlace(p.id);
-                        setToastMessage(`Removed "${p.name}"`);
-                      }
-                    }}
+                    onDelete={(p) => void handleDeletePlace(p)}
+                    {...getStopCollabProps(place)}
                   />
                 ))}
               </div>
@@ -740,7 +907,40 @@ export const TripDetailPage: React.FC = () => {
       <div className="relative z-10 flex flex-col gap-4 min-[700px]:hidden">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="title text-[var(--t)]">{trip.name}</h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="title text-[var(--t)]">{trip.name}</h1>
+              {trip.cloudId && (
+                <>
+                  <EL02Chip
+                    tone="accent"
+                    icon={<Cloud size={11} strokeWidth={2} />}
+                    label="Shared"
+                  />
+                  {(role === 'viewer' || role === 'editor') && (
+                    <EL02Chip
+                      tone={role === 'editor' ? 'success' : 'neutral'}
+                      icon={
+                        role === 'viewer' ? (
+                          <Eye size={11} strokeWidth={2.2} />
+                        ) : undefined
+                      }
+                      label={role === 'editor' ? 'Editor' : 'View only'}
+                    />
+                  )}
+                  <MemberAvatarStack
+                    members={trip.members}
+                    ownerId={trip.ownerId}
+                    profiles={memberProfiles}
+                    currentUid={user?.uid}
+                    activeUids={activeUids}
+                    maxVisible={4}
+                    size={24}
+                    onClick={() => navigate(`/trips/${trip.id}/members`)}
+                    ariaLabel="Open trip members and roles"
+                  />
+                </>
+              )}
+            </div>
             {(heroMeta.destinationText || heroMeta.dateText) && (
               <div className="mt-1.5 flex flex-col gap-1 text-[13px] font-medium text-[var(--t2)]">
                 {heroMeta.destinationText && (
@@ -769,22 +969,72 @@ export const TripDetailPage: React.FC = () => {
             )}
           </div>
 
-          <EL01Button
-            variant="glass"
-            size="sm"
-            startIcon={<MapIcon size={14} strokeWidth={2} />}
-            onClick={() => navigate(`/map?tripId=${trip.id}`)}
-            className="!h-[34px] !px-3 !gap-1.5 !text-[12.5px]"
-            style={{
-              background: 'color-mix(in srgb, var(--glass) 56%, transparent)',
-              borderColor: 'color-mix(in srgb, var(--glass-b) 90%, transparent)',
-              backdropFilter: 'blur(20px) saturate(180%)',
-              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-              boxShadow: 'var(--hi), 0 4px 14px rgba(15, 23, 42, 0.08)',
-            }}
-          >
-            View Map
-          </EL01Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {trip.cloudId && (
+              <EL01Button
+                variant="glass"
+                size="sm"
+                aria-label="Activity feed"
+                startIcon={<History size={14} strokeWidth={2} />}
+                onClick={() => setActivitySheetOpen(true)}
+                className="!h-[34px] !px-2.5 !gap-1.5 !text-[12.5px]"
+                style={{
+                  background: 'color-mix(in srgb, var(--glass) 56%, transparent)',
+                  borderColor: 'color-mix(in srgb, var(--glass-b) 90%, transparent)',
+                  backdropFilter: 'blur(20px) saturate(180%)',
+                  WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                  boxShadow: 'var(--hi), 0 4px 14px rgba(15, 23, 42, 0.08)',
+                }}
+              >
+                Activity
+              </EL01Button>
+            )}
+
+            <EL01Button
+              variant={trip.cloudId ? 'tinted' : 'glass'}
+              size="sm"
+              loading={syncing}
+              startIcon={
+                trip.cloudId ? (
+                  <Cloud size={14} strokeWidth={2} />
+                ) : (
+                  <Share2 size={14} strokeWidth={2} />
+                )
+              }
+              onClick={() => void handleShareClick()}
+              className="!h-[34px] !px-2.5 !gap-1.5 !text-[12.5px]"
+              style={
+                !trip.cloudId
+                  ? {
+                      background: 'color-mix(in srgb, var(--glass) 56%, transparent)',
+                      borderColor: 'color-mix(in srgb, var(--glass-b) 90%, transparent)',
+                      backdropFilter: 'blur(20px) saturate(180%)',
+                      WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                      boxShadow: 'var(--hi), 0 4px 14px rgba(15, 23, 42, 0.08)',
+                    }
+                  : undefined
+              }
+            >
+              {trip.cloudId ? 'Shared' : 'Share'}
+            </EL01Button>
+
+            <EL01Button
+              variant="glass"
+              size="sm"
+              startIcon={<MapIcon size={14} strokeWidth={2} />}
+              onClick={() => navigate(`/map?tripId=${trip.id}`)}
+              className="!h-[34px] !px-2.5 !gap-1.5 !text-[12.5px]"
+              style={{
+                background: 'color-mix(in srgb, var(--glass) 56%, transparent)',
+                borderColor: 'color-mix(in srgb, var(--glass-b) 90%, transparent)',
+                backdropFilter: 'blur(20px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+                boxShadow: 'var(--hi), 0 4px 14px rgba(15, 23, 42, 0.08)',
+              }}
+            >
+              Map
+            </EL01Button>
+          </div>
         </div>
 
         <TripSummaryCard
@@ -792,6 +1042,7 @@ export const TripDetailPage: React.FC = () => {
           places={places}
           expenses={expenses}
           checklistItems={checklistItems}
+          hideBudget={!canViewBudget}
           onNavigateBudget={() => navigate(`/budget?tripId=${trip.id}`)}
           onSwitchSection={handleStatSwitchSection}
         />
@@ -809,11 +1060,14 @@ export const TripDetailPage: React.FC = () => {
 
         {section === 'itinerary' && itineraryContent}
 
-        {section === 'checklist' && <TripChecklistSection tripId={numericTripId} />}
+        {section === 'checklist' && (
+          <TripChecklistSection tripId={numericTripId} readOnly={!canEdit} />
+        )}
 
         {section === 'notes' && (
           <TripNotesDocsSection
             trip={trip}
+            readOnly={!canEdit}
             onUpdateTrip={updateTrip}
             onNotify={(msg) => setToastMessage(msg)}
           />
@@ -875,7 +1129,40 @@ export const TripDetailPage: React.FC = () => {
             <div className="relative z-10 flex flex-col gap-5">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div className="min-w-0">
-                  <h1 className="title text-[var(--t)]">{trip.name}</h1>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h1 className="title text-[var(--t)]">{trip.name}</h1>
+                    {trip.cloudId && (
+                      <>
+                        <EL02Chip
+                          tone="accent"
+                          icon={<Cloud size={12} strokeWidth={2} />}
+                          label="Shared"
+                        />
+                        {(role === 'viewer' || role === 'editor') && (
+                          <EL02Chip
+                            tone={role === 'editor' ? 'success' : 'neutral'}
+                            icon={
+                              role === 'viewer' ? (
+                                <Eye size={12} strokeWidth={2.2} />
+                              ) : undefined
+                            }
+                            label={role === 'editor' ? 'Editor' : 'View only'}
+                          />
+                        )}
+                        <MemberAvatarStack
+                          members={trip.members}
+                          ownerId={trip.ownerId}
+                          profiles={memberProfiles}
+                          currentUid={user?.uid}
+                          activeUids={activeUids}
+                          maxVisible={4}
+                          size={28}
+                          onClick={() => navigate(`/trips/${trip.id}/members`)}
+                          ariaLabel="Open trip members and roles"
+                        />
+                      </>
+                    )}
+                  </div>
                   {(heroMeta.destinationText || heroMeta.dateText) && (
                     <div className="mt-1.5 flex flex-col gap-1 text-[14px] font-medium text-[var(--t2)]">
                       {heroMeta.destinationText && (
@@ -906,6 +1193,21 @@ export const TripDetailPage: React.FC = () => {
 
                 <div className="flex items-center gap-2 shrink-0">
                   <EL01Button
+                    variant={trip.cloudId ? 'tinted' : 'glass'}
+                    size="sm"
+                    loading={syncing}
+                    startIcon={
+                      trip.cloudId ? (
+                        <Cloud size={16} strokeWidth={2} />
+                      ) : (
+                        <Share2 size={16} strokeWidth={2} />
+                      )
+                    }
+                    onClick={() => void handleShareClick()}
+                  >
+                    {trip.cloudId ? 'Shared' : 'Share'}
+                  </EL01Button>
+                  <EL01Button
                     variant="glass"
                     size="sm"
                     startIcon={<MapIcon size={16} strokeWidth={2} />}
@@ -913,14 +1215,16 @@ export const TripDetailPage: React.FC = () => {
                   >
                     View Map
                   </EL01Button>
-                  <EL01Button
-                    variant="primary"
-                    size="sm"
-                    startIcon={<Plus size={16} strokeWidth={2} />}
-                    onClick={handleOpenAdd}
-                  >
-                    Add Place
-                  </EL01Button>
+                  {canEdit && (
+                    <EL01Button
+                      variant="primary"
+                      size="sm"
+                      startIcon={<Plus size={16} strokeWidth={2} />}
+                      onClick={handleOpenAdd}
+                    >
+                      Add Place
+                    </EL01Button>
+                  )}
                 </div>
               </div>
 
@@ -929,6 +1233,7 @@ export const TripDetailPage: React.FC = () => {
                 places={places}
                 expenses={expenses}
                 checklistItems={checklistItems}
+                hideBudget={!canViewBudget}
                 onNavigateBudget={() => navigate(`/budget?tripId=${trip.id}`)}
                 onSwitchSection={handleStatSwitchSection}
               />
@@ -940,13 +1245,23 @@ export const TripDetailPage: React.FC = () => {
 
         {/* Side Pane (2-col stacked below in tablet portrait / 310px side rail in tablet landscape / 380px desktop) */}
         <aside className="min-w-0 grid grid-cols-1 min-[700px]:grid-cols-2 min-[900px]:flex min-[900px]:flex-col gap-5 min-[900px]:sticky min-[900px]:top-[28px]">
+          {trip.cloudId && (
+            <div className="min-[700px]:col-span-2 min-[900px]:col-span-1">
+              <TripActivityCard trip={trip} role={role} />
+            </div>
+          )}
           <div ref={sideChecklistRef}>
-            <TripChecklistSection tripId={numericTripId} compact />
+            <TripChecklistSection
+              tripId={numericTripId}
+              compact
+              readOnly={!canEdit}
+            />
           </div>
           <div ref={sideNotesRef}>
             <TripNotesDocsSection
               trip={trip}
               compact
+              readOnly={!canEdit}
               onUpdateTrip={updateTrip}
               onNotify={(msg) => setToastMessage(msg)}
             />
@@ -955,45 +1270,131 @@ export const TripDetailPage: React.FC = () => {
       </div>
 
       {/* Add Place FAB (EL-08: Phone Itinerary tab & Tablet/Desktop) */}
-      <div
-        className={[
-          'fixed bottom-[calc(108px+env(safe-area-inset-bottom))] right-[20px] min-[700px]:bottom-7 min-[700px]:right-[28px] z-30',
-          section !== 'itinerary' ? 'hidden min-[700px]:block' : '',
-        ].join(' ')}
-      >
-        <EL08Fab
-          aria-label="Add Place"
-          title="Add Place"
-          icon={<Plus size={24} strokeWidth={2} />}
-          onClick={handleOpenAdd}
-        />
-      </div>
+      {canEdit && (
+        <div
+          className={[
+            'fixed bottom-[calc(108px+env(safe-area-inset-bottom))] right-[20px] min-[700px]:bottom-7 min-[700px]:right-[28px] z-30',
+            section !== 'itinerary' ? 'hidden min-[700px]:block' : '',
+          ].join(' ')}
+        >
+          <EL08Fab
+            aria-label="Add Place"
+            title="Add Place"
+            icon={<Plus size={24} strokeWidth={2} />}
+            onClick={handleOpenAdd}
+          />
+        </div>
+      )}
 
-      <PlaceFormDialog
-        open={dialogOpen}
-        tripId={numericTripId}
-        tripStartDate={trip.startDate}
-        tripCurrency={defaultCurrency}
-        tripExchangeRates={getEffectiveExchangeRatesForTarget(trip, defaultCurrency)}
-        totalDays={totalDays}
-        defaultDay={activeDay}
-        nextOrder={dayPlaces.length}
-        initialPlace={editingPlace}
-        initialExpense={
-          editingPlace?.id !== undefined
-            ? expenseByPlaceId.get(editingPlace.id)
-            : undefined
+      {canEdit && (
+        <PlaceFormDialog
+          open={dialogOpen}
+          tripId={numericTripId}
+          tripStartDate={trip.startDate}
+          tripCurrency={defaultCurrency}
+          tripExchangeRates={getEffectiveExchangeRatesForTarget(trip, defaultCurrency)}
+          totalDays={totalDays}
+          defaultDay={activeDay}
+          nextOrder={dayPlaces.length}
+          initialPlace={editingPlace}
+          initialExpense={
+            editingPlace?.id !== undefined
+              ? expenseByPlaceId.get(editingPlace.id)
+              : undefined
+          }
+          destinationHint={trip.destination}
+          onClose={() => setDialogOpen(false)}
+          onSave={handleSavePlace}
+        />
+      )}
+
+      {/* Sign In to Share Trip Dialog (EL-15) */}
+      <EL15GlassDialog
+        open={shareSignInOpen}
+        onClose={() => setShareSignInOpen(false)}
+        title="Sign in to Share Trip"
+        subtitle="Upload this local trip to Firestore so you can collaborate and sync across devices."
+        footer={
+          <>
+            <EL01Button
+              variant="glass"
+              onClick={() => setShareSignInOpen(false)}
+              disabled={signingIn || syncing}
+            >
+              Cancel
+            </EL01Button>
+            <EL01Button
+              variant="primary"
+              loading={signingIn || syncing}
+              startIcon={<Share2 size={16} strokeWidth={2} />}
+              onClick={() => void handleConfirmSignInAndShare()}
+            >
+              Sign in with Google
+            </EL01Button>
+          </>
         }
-        destinationHint={trip.destination}
-        onClose={() => setDialogOpen(false)}
-        onSave={handleSavePlace}
+      >
+        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-2">
+          <strong className="text-[var(--t)]">{trip.name}</strong> is currently stored only on
+          this device. Sign in with Google to upload it to cloud sync.
+        </p>
+      </EL15GlassDialog>
+
+      {/* COL-01 Share & Collaborators Dialog (EL-15) */}
+      <ShareTripDialog
+        open={shareDialogOpen}
+        trip={trip}
+        onClose={() => setShareDialogOpen(false)}
+        onNotify={(msg) => setToastMessage(msg)}
       />
+
+      {/* COL-04 Activity Feed Sheet (Phone) */}
+      {trip.cloudId && (
+        <TripActivitySheet
+          open={activitySheetOpen}
+          trip={trip}
+          role={role}
+          onClose={() => setActivitySheetOpen(false)}
+        />
+      )}
+
+      {/* COL-05 Stop Comment Thread Sheet */}
+      {trip.cloudId && (
+        <CommentThreadSheet
+          open={Boolean(activeCommentTarget)}
+          trip={trip}
+          target={activeCommentTarget}
+          canEdit={canEdit}
+          onClose={() => setActiveCommentTarget(null)}
+          onNotify={(msg) => setToastMessage(msg)}
+        />
+      )}
 
       <EL16Toast
         open={Boolean(toastMessage)}
         autoHideDuration={3000}
         onClose={() => setToastMessage(null)}
         message={toastMessage ?? ''}
+      />
+
+      {/* Soft-Delete Stop Undo Toast (EL-16) */}
+      <EL16Toast
+        open={Boolean(deletedPlaceSnapshot)}
+        onClose={() => setDeletedPlaceSnapshot(null)}
+        autoHideDuration={5000}
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        message={
+          deletedPlaceSnapshot ? `Removed "${deletedPlaceSnapshot.place.name}"` : ''
+        }
+        action={
+          <EL01Button
+            variant="tinted"
+            size="sm"
+            onClick={() => void handleUndoDeletePlace()}
+          >
+            Undo
+          </EL01Button>
+        }
       />
     </div>
   );

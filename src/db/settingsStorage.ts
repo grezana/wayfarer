@@ -14,10 +14,14 @@ export interface ReminderPreferences {
   packing: boolean;
   budget: boolean;
   backup: boolean;
+  collabNewMember: boolean;
+  collabCommentOnMyStop: boolean;
+  collabChangesToMyItems: boolean;
 }
 
 export interface ReminderRuntimeState {
   lastBackupAt: number | null;
+  collabEnabledAt: number | null;
   snoozedUntil: Record<string, number>;
   dismissedKeys: Record<string, number>;
   notifiedKeys: Record<string, number>;
@@ -30,10 +34,14 @@ export const DEFAULT_REMINDER_PREFS: ReminderPreferences = {
   packing: true,
   budget: true,
   backup: true,
+  collabNewMember: false,
+  collabCommentOnMyStop: false,
+  collabChangesToMyItems: false,
 };
 
 export const DEFAULT_REMINDER_STATE: ReminderRuntimeState = {
   lastBackupAt: null,
+  collabEnabledAt: null,
   snoozedUntil: {},
   dismissedKeys: {},
   notifiedKeys: {},
@@ -185,6 +193,15 @@ export async function markReminderNotified(key: string): Promise<void> {
       ...prev.notifiedKeys,
       [key]: Date.now(),
     },
+  }));
+}
+
+export async function recordCollabNotifWatermark(
+  timestamp = Date.now()
+): Promise<void> {
+  await mutateReminderState((prev) => ({
+    ...prev,
+    collabEnabledAt: prev.collabEnabledAt ?? timestamp,
   }));
 }
 

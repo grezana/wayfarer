@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ChevronRight,
   Cloud,
-  CloudUpload,
   History,
   Info,
   LogOut,
@@ -28,7 +27,7 @@ import {
   EL16Toast,
 } from '../../components/glass';
 
-const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0';
+const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.0';
 
 export type SettingsSectionId = 'general' | 'appearance' | 'reminders' | 'backup' | 'about';
 
@@ -50,11 +49,8 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
   const {
     user,
     signingIn,
-    syncing,
-    unmigratedLocalCount,
     signInWithGoogle,
     signOutUser,
-    migrateLocalTrips,
   } = useAuth();
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -77,19 +73,6 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
   const remindersSubtitle = !reminderPrefs.masterEnabled
     ? 'Paused'
     : `${enabledReminderCount} of 4 reminder types active`;
-
-  const handleMigrateLocal = async () => {
-    try {
-      const count = await migrateLocalTrips();
-      if (count > 0) {
-        setToastMessage(
-          `Uploaded ${count} local ${count === 1 ? 'trip' : 'trips'} to your cloud account`
-        );
-      }
-    } catch (err) {
-      setErrorMessage((err as Error).message || 'Failed to upload local trips');
-    }
-  };
 
   const handleSignOut = async () => {
     try {
@@ -215,19 +198,6 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
             <div className="h-px bg-[var(--glass-b)] opacity-70" />
 
             <div className="flex flex-col gap-2">
-              {unmigratedLocalCount > 0 && (
-                <EL01Button
-                  variant="primary"
-                  fullWidth
-                  loading={syncing}
-                  startIcon={<CloudUpload size={16} strokeWidth={2} />}
-                  onClick={handleMigrateLocal}
-                >
-                  Upload {unmigratedLocalCount} Local{' '}
-                  {unmigratedLocalCount === 1 ? 'Trip' : 'Trips'}
-                </EL01Button>
-              )}
-
               <EL01Button
                 variant="glass"
                 fullWidth
@@ -255,7 +225,7 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
             </div>
 
             <p className="text-[13px] text-[var(--t2)] leading-relaxed">
-              Sign in with Google to sync your trips, itineraries, checklists, and multi-currency budgets across devices.
+              Sign in with Google to share trips with friends and sync shared itineraries, checklists, and budgets across devices. Local trips stay private on this device until shared.
             </p>
 
             <EL01Button

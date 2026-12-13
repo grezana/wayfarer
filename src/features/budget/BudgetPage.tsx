@@ -4,8 +4,10 @@ import {
   AlertCircle,
   AlertTriangle,
   Check,
+  Eye,
   Filter,
   Info,
+  Lock,
   Pencil,
   Plus,
   RefreshCw,
@@ -13,8 +15,11 @@ import {
   Wallet,
 } from 'lucide-react';
 import {
+  canEditTrip,
+  canViewTripBudget,
   useExpenses,
   usePlaces,
+  useTripComments,
   useTrips,
   type Expense,
   type ExpenseCategory,
@@ -22,6 +27,23 @@ import {
   type NewPlace,
   type Place,
 } from '../../db';
+import { useAuth } from '../../firebase/AuthContext';
+import {
+  clearActiveEditingEntity,
+  setActiveEditingEntity,
+  useCommentReadVersion,
+} from '../../firebase/syncStatusStore';
+import { useMemberProfiles } from '../../firebase/useMemberProfiles';
+import {
+  CommentThreadSheet,
+  getThreadCommentStats,
+  type CommentTargetContext,
+} from '../../components/collab/CommentThreadSheet';
+import { CommentTriggerButton } from '../../components/collab/CommentTriggerButton';
+import {
+  formatLastEditedBy,
+  resolveMemberFirstName,
+} from '../../components/collab/collabFormatters';
 import {
   EL01Button,
   EL02Chip,
@@ -60,6 +82,7 @@ import {
   type CategoryChartDatum,
   type DailyChartDatum,
 } from './BudgetCharts';
+import { SplitSettleSection } from './SplitSettleSection';
 import { SwipeableExpenseCard } from './SwipeableExpenseCard';
 
 function getCategoryColor(category: ExpenseCategory, fallbackColor: string): string {
@@ -85,6 +108,7 @@ export const BudgetPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const { user } = useAuth();
   const { trips, isLoading: tripsLoading, updateTrip } = useTrips();
   const { defaultCurrency } = useCurrencyPreference();
 
@@ -101,15 +125,34 @@ export const BudgetPage: React.FC = () => {
     [trips, activeTripId]
   );
 
+  const canEdit = canEditTrip(activeTrip, user?.uid);
+  const canViewBudget = canViewTripBudget(activeTrip, user?.uid);
+
   const {
     expenses,
     isLoading: expensesLoading,
     addExpense,
     updateExpense,
     deleteExpense,
+    restoreExpense,
   } = useExpenses(activeTripId);
 
   const { places, updatePlace } = usePlaces(activeTripId);
+  const tripComments = useTripComments(activeTripId);
+  const commentReadVersion = useCommentReadVersion();
+
+  const updatedByUids = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          expenses
+            .flatMap((e) => [e.updatedBy, e.paidBy])
+            .filter((uid): uid is string => Boolean(uid))
+        )
+      ),
+    [expenses]
+  );
+  const memberProfiles = useMemberProfiles(updatedByUids);
 
   const [expenseSheetOpen, setExpenseSheetOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -117,6 +160,8 @@ export const BudgetPage: React.FC = () => {
   const [editingLinkedPlace, setEditingLinkedPlace] = useState<Place | null>(null);
   const [editingLinkedExpense, setEditingLinkedExpense] = useState<Expense | null>(null);
   const [ratesDialogOpen, setRatesDialogOpen] = useState(false);
+  const [activeCommentTarget, setActiveCommentTarget] =
+    useState<CommentTargetContext | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<'all' | ExpenseCategory>('all');
@@ -146,8 +191,18 @@ export const BudgetPage: React.FC = () => {
     setFilterMenuOpen(false);
     setSwipedExpenseId(null);
     setDeletedExpenseSnapshot(null);
+    setActiveCommentTarget(null);
     setShowAllTabletRows(false);
   }, [activeTripId]);
+
+  useEffect(() => {
+    if (!expenseSheetOpen || !editingExpense?.cloudId) return;
+    const key = `expense:${editingExpense.cloudId}`;
+    setActiveEditingEntity(key);
+    return () => {
+      clearActiveEditingEntity(key);
+    };
+  }, [expenseSheetOpen, editingExpense?.cloudId]);
 
   const placeById = useMemo(() => {
     const map = new Map<number, Place>();
@@ -272,6 +327,7 @@ export const BudgetPage: React.FC = () => {
   const isNearBudget = budget > 0 && rawPct >= 80 && !isOverBudget;
 
   const handleSaveExpense = async (data: NewExpense, existingId?: number) => {
+    if (!canEdit) return;
     setDeletedExpenseSnapshot(null);
     if (existingId !== undefined) {
       await updateExpense(existingId, data);
@@ -283,6 +339,7 @@ export const BudgetPage: React.FC = () => {
   };
 
   const handleOpenEditExpense = (expense: Expense) => {
+    if (!canEdit) return;
     const linkedPlace =
       expense.placeId !== undefined ? placeById.get(expense.placeId) : undefined;
     if (linkedPlace) {
@@ -300,7 +357,7 @@ export const BudgetPage: React.FC = () => {
     existingPlaceId?: number,
     expenseInput?: PlaceExpenseInput | null
   ) => {
-    if (!activeTrip || existingPlaceId === undefined) return;
+    if (!canEdit || !activeTrip || existingPlaceId === undefined) return;
     await updatePlace(existingPlaceId, data);
 
     const expenseDate = getISODateForTripDay(activeTrip.startDate, data.day);
@@ -335,29 +392,64 @@ export const BudgetPage: React.FC = () => {
   };
 
   const handleDeleteExpense = async (expense: Expense) => {
-    if (expense.id !== undefined) {
-      const snapshot: Expense = { ...expense };
-      await deleteExpense(expense.id);
-      setToastMessage(null);
-      setDeletedExpenseSnapshot(snapshot);
-    }
+    if (!canEdit || expense.id === undefined) return;
+    const snapshot: Expense = { ...expense };
+    await deleteExpense(expense.id);
+    setToastMessage(null);
+    setDeletedExpenseSnapshot(snapshot);
   };
 
   const handleUndoDeleteExpense = async () => {
-    if (!deletedExpenseSnapshot) return;
+    if (!canEdit || !deletedExpenseSnapshot) return;
     const snapshot = deletedExpenseSnapshot;
     setDeletedExpenseSnapshot(null);
-    await addExpense({
-      tripId: snapshot.tripId,
-      amount: snapshot.amount,
-      currency: snapshot.currency,
-      category: snapshot.category,
-      date: snapshot.date,
-      note: snapshot.note,
-      placeId: snapshot.placeId,
-      paidBy: snapshot.paidBy,
-    });
+    await restoreExpense(snapshot);
     setToastMessage('Expense restored');
+  };
+
+  const openExpenseComments = (expense: Expense) => {
+    if (!activeTrip?.cloudId || !expense.cloudId) return;
+    const meta = getExpenseCategoryMeta(expense.category);
+    const title = expense.note?.trim() || meta.label;
+    setActiveCommentTarget({
+      targetType: 'expense',
+      targetId: expense.cloudId,
+      title,
+      subtitle: `${formatCurrency(expense.amount, expense.currency)} · ${expense.date}`,
+    });
+  };
+
+  const getExpenseCollabProps = (expense: Expense) => {
+    if (!activeTrip?.cloudId || !expense.cloudId) return {};
+    void commentReadVersion;
+    const stats = getThreadCommentStats(
+      tripComments,
+      activeTrip.cloudId,
+      'expense',
+      expense.cloudId,
+      user?.uid
+    );
+    const payerName = resolveMemberFirstName(
+      expense.paidBy,
+      user?.uid,
+      memberProfiles,
+      'Member'
+    );
+    const splitCount = expense.splitBetween?.length;
+    const splitSummary = payerName
+      ? splitCount && splitCount > 0
+        ? `Paid by ${payerName} · Split ${splitCount}`
+        : `Paid by ${payerName}`
+      : null;
+    const editedLabel = formatLastEditedBy(expense.updatedBy, user?.uid, memberProfiles);
+    const combinedSubtitle = [splitSummary, editedLabel].filter(Boolean).join(' · ') || null;
+
+    return {
+      lastEditedLabel: combinedSubtitle,
+      commentCount: stats.count,
+      hasUnreadComments: stats.hasUnread,
+      onOpenComments: openExpenseComments,
+    };
   };
 
   if (tripsLoading) {
@@ -392,6 +484,55 @@ export const BudgetPage: React.FC = () => {
     );
   }
 
+  if (!canViewBudget) {
+    return (
+      <div className="flex flex-col gap-3 min-[700px]:gap-4 flex-1 min-w-0 w-full">
+        <div className="flex items-center gap-2 min-[700px]:gap-2.5 min-w-0">
+          <GlassSelect
+            variant="pill"
+            id="budget-active-trip-select"
+            label="Active Trip"
+            value={String(activeTripId ?? '')}
+            onChange={(nextVal) => setSearchParams({ tripId: nextVal })}
+            options={trips.map((trip) => ({
+              value: String(trip.id ?? ''),
+              label: `${trip.name} (${displayCurrency})`,
+            }))}
+            className="flex-1 min-w-0 max-[699px]:!min-h-[40px] max-[699px]:!px-3.5 max-[699px]:!py-1"
+            menuMaxWidth={248}
+          />
+          {!canEdit && (
+            <EL02Chip
+              tone="neutral"
+              icon={<Eye size={12} strokeWidth={2.2} />}
+              label="View only"
+            />
+          )}
+        </div>
+
+        <EL05Card
+          style={{ borderColor: 'var(--glass-b)' }}
+          className="mt-2 border-dashed border-2 text-center flex flex-col items-center gap-3 py-8"
+        >
+          <EL14IconTile>
+            <Lock size={22} strokeWidth={2} />
+          </EL14IconTile>
+          <h2 className="section text-[var(--t)]">Budget hidden by trip owner</h2>
+          <p className="text-[14px] text-[var(--t2)] max-w-[320px] leading-relaxed">
+            The trip owner hid budget totals and expenses from viewers on this shared trip.
+          </p>
+          <EL01Button
+            variant="tinted"
+            onClick={() => navigate(`/trips/${activeTrip.id}`)}
+            className="mt-1"
+          >
+            Back to Itinerary
+          </EL01Button>
+        </EL05Card>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3 min-[700px]:gap-4 flex-1 min-w-0 w-full">
       {/* Top Bar: Trip Selector + FX Rates Button */}
@@ -411,14 +552,22 @@ export const BudgetPage: React.FC = () => {
             menuMaxWidth={248}
           />
 
-          <EL01Button
-            variant="glass"
-            onClick={() => setRatesDialogOpen(true)}
-            startIcon={<RefreshCw size={15} strokeWidth={2} />}
-            className="max-[699px]:!h-[40px] max-[699px]:!px-3 max-[699px]:!text-[12.5px]"
-          >
-            FX Rates
-          </EL01Button>
+          {canEdit ? (
+            <EL01Button
+              variant="glass"
+              onClick={() => setRatesDialogOpen(true)}
+              startIcon={<RefreshCw size={15} strokeWidth={2} />}
+              className="max-[699px]:!h-[40px] max-[699px]:!px-3 max-[699px]:!text-[12.5px]"
+            >
+              FX Rates
+            </EL01Button>
+          ) : (
+            <EL02Chip
+              tone="neutral"
+              icon={<Eye size={12} strokeWidth={2.2} />}
+              label="View only"
+            />
+          )}
         </div>
 
         {/* Phone/Tablet Portrait quick rate chips (Tablet Landscape & Desktop show dedicated FX card) */}
@@ -428,7 +577,7 @@ export const BudgetPage: React.FC = () => {
               <EL02Chip
                 key={code}
                 tone="neutral"
-                onClick={() => setRatesDialogOpen(true)}
+                onClick={canEdit ? () => setRatesDialogOpen(true) : undefined}
                 className="max-[699px]:!min-h-[28px] max-[699px]:!px-2.5 max-[699px]:!py-1 max-[699px]:!text-[11px]"
                 label={
                   <span className="tabular-nums">
@@ -505,14 +654,16 @@ export const BudgetPage: React.FC = () => {
               Missing exchange rate for {unconfiguredCurrencies.join(', ')} (currently counted 1:1).
             </span>
           </div>
-          <EL01Button
-            variant="tinted"
-            size="sm"
-            onClick={() => setRatesDialogOpen(true)}
-            className="max-[699px]:!h-8 max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
-          >
-            Set Rate
-          </EL01Button>
+          {canEdit && (
+            <EL01Button
+              variant="tinted"
+              size="sm"
+              onClick={() => setRatesDialogOpen(true)}
+              className="max-[699px]:!h-8 max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
+            >
+              Set Rate
+            </EL01Button>
+          )}
         </div>
       )}
 
@@ -588,14 +739,16 @@ export const BudgetPage: React.FC = () => {
                 1 {displayCurrency} = other currency
               </h3>
             </div>
-            <EL01Button
-              variant="tinted"
-              size="sm"
-              startIcon={<RefreshCw size={14} strokeWidth={2} />}
-              onClick={() => setRatesDialogOpen(true)}
-            >
-              Manage
-            </EL01Button>
+            {canEdit && (
+              <EL01Button
+                variant="tinted"
+                size="sm"
+                startIcon={<RefreshCw size={14} strokeWidth={2} />}
+                onClick={() => setRatesDialogOpen(true)}
+              >
+                Manage
+              </EL01Button>
+            )}
           </div>
 
           {configuredRateEntries.length > 0 ? (
@@ -604,8 +757,12 @@ export const BudgetPage: React.FC = () => {
                 <button
                   key={code}
                   type="button"
-                  onClick={() => setRatesDialogOpen(true)}
-                  className="glass tile text-left hover:bg-[var(--tint)] transition-colors cursor-pointer"
+                  onClick={canEdit ? () => setRatesDialogOpen(true) : undefined}
+                  disabled={!canEdit}
+                  className={[
+                    'glass tile text-left transition-colors',
+                    canEdit ? 'hover:bg-[var(--tint)] cursor-pointer' : 'cursor-default',
+                  ].join(' ')}
                 >
                   <div className="label">1 {displayCurrency} → {code}</div>
                   <b
@@ -623,15 +780,19 @@ export const BudgetPage: React.FC = () => {
               className="glass p-4 flex items-center justify-between gap-3"
             >
               <p className="text-[13px] text-[var(--t2)] leading-snug">
-                Add manual exchange rates to convert foreign spend to {displayCurrency}.
+                {canEdit
+                  ? `Add manual exchange rates to convert foreign spend to ${displayCurrency}.`
+                  : `No custom exchange rates configured for ${displayCurrency}.`}
               </p>
-              <EL01Button
-                variant="glass"
-                size="sm"
-                onClick={() => setRatesDialogOpen(true)}
-              >
-                Set Rates
-              </EL01Button>
+              {canEdit && (
+                <EL01Button
+                  variant="glass"
+                  size="sm"
+                  onClick={() => setRatesDialogOpen(true)}
+                >
+                  Set Rates
+                </EL01Button>
+              )}
             </div>
           )}
         </EL05Card>
@@ -645,6 +806,16 @@ export const BudgetPage: React.FC = () => {
         dailyData={dailyData}
       />
 
+      {/* Row 2b: COL-07 Split & Settle (Shared Trips Only) */}
+      {activeTrip.cloudId && (
+        <SplitSettleSection
+          trip={activeTrip}
+          expenses={expenses}
+          canEdit={canEdit}
+          onNotify={(msg) => setToastMessage(msg)}
+        />
+      )}
+
       {/* Row 3: Expenses List (Phone) / Table (Tablet 3 rows & Desktop) */}
       <section className="flex flex-col gap-2 min-[700px]:gap-3 min-w-0">
         <div className="flex items-center justify-between gap-2 px-0.5 min-[700px]:px-1">
@@ -654,7 +825,7 @@ export const BudgetPage: React.FC = () => {
             </span>
             {filteredExpenses.length > 0 && (
               <span className="min-[700px]:hidden text-[10.5px] font-medium text-[var(--t2)] truncate">
-                · Tap to edit · Swipe to delete
+                {canEdit ? '· Tap to edit · Swipe to delete' : '· View only'}
               </span>
             )}
           </div>
@@ -677,8 +848,8 @@ export const BudgetPage: React.FC = () => {
               anchorRef={filterMenuRef}
               onClose={() => setFilterMenuOpen(false)}
               align="right"
-              width={186}
-              maxHeight={260}
+              width={196}
+              maxHeight={380}
               ariaLabel="Filter expenses by category"
             >
               <button
@@ -762,19 +933,23 @@ export const BudgetPage: React.FC = () => {
               No expenses recorded yet
             </h3>
             <p className="text-[12px] min-[700px]:text-[13px] text-[var(--t2)] max-w-[300px]">
-              Tap the + button to log meals, flights, transit, or shopping in any currency.
+              {canEdit
+                ? 'Tap the + button to log meals, flights, transit, or shopping in any currency.'
+                : 'No expenses have been added to this shared trip yet.'}
             </p>
-            <EL01Button
-              variant="tinted"
-              size="sm"
-              startIcon={<Plus size={15} strokeWidth={2} />}
-              onClick={() => {
-                setEditingExpense(null);
-                setExpenseSheetOpen(true);
-              }}
-            >
-              Add First Expense
-            </EL01Button>
+            {canEdit && (
+              <EL01Button
+                variant="tinted"
+                size="sm"
+                startIcon={<Plus size={15} strokeWidth={2} />}
+                onClick={() => {
+                  setEditingExpense(null);
+                  setExpenseSheetOpen(true);
+                }}
+              >
+                Add First Expense
+              </EL01Button>
+            )}
           </EL05Card>
         ) : filteredExpenses.length === 0 ? (
           <EL05Card
@@ -823,19 +998,23 @@ export const BudgetPage: React.FC = () => {
                     formattedConvertedAmount={
                       isForeign ? formatCurrency(converted, displayCurrency) : undefined
                     }
-                    isSwipeOpen={expense.id !== undefined && swipedExpenseId === expense.id}
+                    isSwipeOpen={canEdit && expense.id !== undefined && swipedExpenseId === expense.id}
+                    readOnly={!canEdit}
                     onSwipeOpenChange={(open) => {
-                      if (expense.id === undefined) return;
+                      if (!canEdit || expense.id === undefined) return;
                       setSwipedExpenseId(open ? expense.id : null);
                     }}
                     onEdit={(exp) => {
+                      if (!canEdit) return;
                       setSwipedExpenseId(null);
                       handleOpenEditExpense(exp);
                     }}
                     onDelete={(exp) => {
+                      if (!canEdit) return;
                       setSwipedExpenseId(null);
                       void handleDeleteExpense(exp);
                     }}
+                    {...getExpenseCollabProps(expense)}
                   />
                 );
               })}
@@ -852,7 +1031,9 @@ export const BudgetPage: React.FC = () => {
                       <th className="label px-3 py-3.5">Date</th>
                       <th className="label px-3 py-3.5 text-right">Original</th>
                       <th className="label px-3 py-3.5 text-right">Converted</th>
-                      <th className="label px-[22px] py-3.5 text-right">Actions</th>
+                      {(canEdit || Boolean(activeTrip.cloudId)) && (
+                        <th className="label px-[22px] py-3.5 text-right">Actions</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--glass-b)]">
@@ -866,12 +1047,17 @@ export const BudgetPage: React.FC = () => {
                         activeTrip,
                         displayCurrency
                       );
+                      const collabProps = getExpenseCollabProps(expense);
 
                       return (
                         <tr
                           key={expense.id}
-                          onClick={() => handleOpenEditExpense(expense)}
-                          className="hover:bg-[var(--tint)] transition-colors cursor-pointer"
+                          onClick={canEdit ? () => handleOpenEditExpense(expense) : undefined}
+                          className={
+                            canEdit
+                              ? 'hover:bg-[var(--tint)] transition-colors cursor-pointer'
+                              : ''
+                          }
                         >
                           <td className="px-[22px] py-3">
                             <div className="flex items-center gap-3 min-w-0">
@@ -883,9 +1069,16 @@ export const BudgetPage: React.FC = () => {
                               >
                                 {getExpenseCategoryLucideIcon(expense.category, 16)}
                               </EL14IconTile>
-                              <span className="text-[15px] font-bold text-[var(--t)] truncate max-w-[240px]">
-                                {expense.note || meta.label}
-                              </span>
+                              <div className="min-w-0 max-w-[240px]">
+                                <div className="text-[15px] font-bold text-[var(--t)] truncate">
+                                  {expense.note || meta.label}
+                                </div>
+                                {collabProps.lastEditedLabel && (
+                                  <div className="text-[11px] font-medium text-[var(--t2)] truncate mt-0.5">
+                                    {collabProps.lastEditedLabel}
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap">
@@ -910,31 +1103,45 @@ export const BudgetPage: React.FC = () => {
                               ? formatCurrency(converted, displayCurrency)
                               : formatCurrency(expense.amount, displayCurrency)}
                           </td>
-                          <td className="px-[22px] py-3 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center justify-end gap-1">
-                              <EL08IconButton
-                                variant="ghost"
-                                aria-label="Edit expense"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenEditExpense(expense);
-                                }}
-                              >
-                                <Pencil size={16} strokeWidth={2} />
-                              </EL08IconButton>
-                              <EL08IconButton
-                                variant="ghost"
-                                aria-label="Delete expense"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void handleDeleteExpense(expense);
-                                }}
-                                className="hover:text-[var(--danger)]"
-                              >
-                                <Trash2 size={16} strokeWidth={2} />
-                              </EL08IconButton>
-                            </div>
-                          </td>
+                          {(canEdit || Boolean(activeTrip.cloudId)) && (
+                            <td className="px-[22px] py-3 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center justify-end gap-1">
+                                {collabProps.onOpenComments && (
+                                  <CommentTriggerButton
+                                    count={collabProps.commentCount ?? 0}
+                                    hasUnread={Boolean(collabProps.hasUnreadComments)}
+                                    ariaLabel={`Comments for ${expense.note || meta.label}`}
+                                    onClick={() => collabProps.onOpenComments?.(expense)}
+                                  />
+                                )}
+                                {canEdit && (
+                                  <>
+                                    <EL08IconButton
+                                      variant="ghost"
+                                      aria-label="Edit expense"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenEditExpense(expense);
+                                      }}
+                                    >
+                                      <Pencil size={16} strokeWidth={2} />
+                                    </EL08IconButton>
+                                    <EL08IconButton
+                                      variant="ghost"
+                                      aria-label="Delete expense"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void handleDeleteExpense(expense);
+                                      }}
+                                      className="hover:text-[var(--danger)]"
+                                    >
+                                      <Trash2 size={16} strokeWidth={2} />
+                                    </EL08IconButton>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          )}
                         </tr>
                       );
                     })}
@@ -964,30 +1171,34 @@ export const BudgetPage: React.FC = () => {
       </section>
 
       {/* Add New Expense FAB (EL-08) */}
-      <div className="fixed right-[20px] bottom-[calc(108px+env(safe-area-inset-bottom))] min-[700px]:bottom-7 min-[700px]:right-[28px] z-30">
-        <EL08Fab
-          aria-label="Add Expense"
-          title="Add Expense"
-          icon={<Plus size={24} strokeWidth={2} />}
-          onClick={() => {
+      {canEdit && (
+        <div className="fixed right-[20px] bottom-[calc(108px+env(safe-area-inset-bottom))] min-[700px]:bottom-7 min-[700px]:right-[28px] z-30">
+          <EL08Fab
+            aria-label="Add Expense"
+            title="Add Expense"
+            icon={<Plus size={24} strokeWidth={2} />}
+            onClick={() => {
+              setEditingExpense(null);
+              setExpenseSheetOpen(true);
+            }}
+          />
+        </div>
+      )}
+
+      {canEdit && (
+        <QuickExpenseSheet
+          open={expenseSheetOpen}
+          trip={activeTrip}
+          initialExpense={editingExpense}
+          onClose={() => {
+            setExpenseSheetOpen(false);
             setEditingExpense(null);
-            setExpenseSheetOpen(true);
           }}
+          onSave={handleSaveExpense}
         />
-      </div>
+      )}
 
-      <QuickExpenseSheet
-        open={expenseSheetOpen}
-        trip={activeTrip}
-        initialExpense={editingExpense}
-        onClose={() => {
-          setExpenseSheetOpen(false);
-          setEditingExpense(null);
-        }}
-        onSave={handleSaveExpense}
-      />
-
-      {activeTrip.id !== undefined && (
+      {canEdit && activeTrip.id !== undefined && (
         <PlaceFormDialog
           open={placeDialogOpen}
           tripId={activeTrip.id}
@@ -1009,34 +1220,47 @@ export const BudgetPage: React.FC = () => {
         />
       )}
 
-      <ExchangeRatesDialog
-        open={ratesDialogOpen}
-        trip={activeTrip}
-        usedCurrencies={usedForeignCurrencies}
-        onClose={() => setRatesDialogOpen(false)}
-        onSaveRates={async (rates, savedBaseCurrency) => {
-          if (activeTrip.id !== undefined) {
-            if (activeTrip.currency === savedBaseCurrency) {
-              await updateTrip(activeTrip.id, { exchangeRates: rates });
-            } else {
-              const factor =
-                rates[activeTrip.currency] ??
-                getReferenceRate(savedBaseCurrency, activeTrip.currency) ??
-                1;
-              const convertedBudget =
-                factor > 0
-                  ? Math.round((activeTrip.budget / factor) * 100) / 100
-                  : activeTrip.budget;
-              await updateTrip(activeTrip.id, {
-                currency: savedBaseCurrency,
-                budget: convertedBudget,
-                exchangeRates: rates,
-              });
+      {canEdit && (
+        <ExchangeRatesDialog
+          open={ratesDialogOpen}
+          trip={activeTrip}
+          usedCurrencies={usedForeignCurrencies}
+          onClose={() => setRatesDialogOpen(false)}
+          onSaveRates={async (rates, savedBaseCurrency) => {
+            if (activeTrip.id !== undefined) {
+              if (activeTrip.currency === savedBaseCurrency) {
+                await updateTrip(activeTrip.id, { exchangeRates: rates });
+              } else {
+                const factor =
+                  rates[activeTrip.currency] ??
+                  getReferenceRate(savedBaseCurrency, activeTrip.currency) ??
+                  1;
+                const convertedBudget =
+                  factor > 0
+                    ? Math.round((activeTrip.budget / factor) * 100) / 100
+                    : activeTrip.budget;
+                await updateTrip(activeTrip.id, {
+                  currency: savedBaseCurrency,
+                  budget: convertedBudget,
+                  exchangeRates: rates,
+                });
+              }
+              setToastMessage(`Exchange rates saved (1 ${savedBaseCurrency} base)`);
             }
-            setToastMessage(`Exchange rates saved (1 ${savedBaseCurrency} base)`);
-          }
-        }}
-      />
+          }}
+        />
+      )}
+
+      {activeTrip.cloudId && (
+        <CommentThreadSheet
+          open={Boolean(activeCommentTarget)}
+          trip={activeTrip}
+          target={activeCommentTarget}
+          canEdit={canEdit}
+          onClose={() => setActiveCommentTarget(null)}
+          onNotify={(msg) => setToastMessage(msg)}
+        />
+      )}
 
       <EL16Toast
         open={Boolean(toastMessage)}

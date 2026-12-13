@@ -16,6 +16,7 @@ import {
   EL14IconTile,
   GlassMenuPortal,
 } from '../../components/glass';
+import { CommentTriggerButton } from '../../components/collab/CommentTriggerButton';
 import { ExpenseBadge } from './ExpenseBadge';
 import { formatTime12h, getDateForTripDay } from './placeCategories';
 
@@ -27,6 +28,11 @@ interface TransitCardProps {
   onEdit: (place: Place) => void;
   onMoveToDay: (place: Place, targetDay: number) => void;
   onDelete: (place: Place) => void;
+  readOnly?: boolean;
+  lastEditedLabel?: string | null;
+  commentCount?: number;
+  hasUnreadComments?: boolean;
+  onOpenComments?: (place: Place) => void;
 }
 
 export const TransitCard: React.FC<TransitCardProps> = ({
@@ -37,6 +43,11 @@ export const TransitCard: React.FC<TransitCardProps> = ({
   onEdit,
   onMoveToDay,
   onDelete,
+  readOnly = false,
+  lastEditedLabel,
+  commentCount = 0,
+  hasUnreadComments = false,
+  onOpenComments,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -104,10 +115,28 @@ export const TransitCard: React.FC<TransitCardProps> = ({
                 {place.notes}
               </p>
             )}
+
+            {(lastEditedLabel || onOpenComments) && (
+              <div className="mt-2 flex items-center justify-between gap-2 min-w-0">
+                <span className="text-[11px] font-medium text-[var(--t2)] truncate">
+                  {lastEditedLabel ?? ''}
+                </span>
+                {onOpenComments && (
+                  <CommentTriggerButton
+                    compact
+                    count={commentCount}
+                    hasUnread={hasUnreadComments}
+                    ariaLabel={`Comments for ${place.name}`}
+                    onClick={() => onOpenComments(place)}
+                  />
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        <div ref={menuContainerRef} className="relative shrink-0">
+        {!readOnly && (
+          <div ref={menuContainerRef} className="relative shrink-0">
           <EL08IconButton
             variant="ghost"
             aria-label="Transit options"
@@ -182,7 +211,8 @@ export const TransitCard: React.FC<TransitCardProps> = ({
               <span>Remove transit</span>
             </button>
           </GlassMenuPortal>
-        </div>
+          </div>
+        )}
       </div>
     </EL05Card>
   );

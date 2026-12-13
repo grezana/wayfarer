@@ -1,7 +1,26 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Calendar, MapPin, MoreVertical, Pencil, Trash2 } from 'lucide-react';
-import type { Trip } from '../../db';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Calendar,
+  Cloud,
+  Eye,
+  MapPin,
+  MoreVertical,
+  Pencil,
+  Share2,
+  Trash2,
+  Users,
+} from 'lucide-react';
+import {
+  canEditTrip,
+  canViewTripBudget,
+  getTripRole,
+  isTripOwner,
+  type Trip,
+} from '../../db';
+import { useAuth } from '../../firebase/AuthContext';
+import { useMemberProfiles } from '../../firebase/useMemberProfiles';
 import { EL02Chip, EL05Card, EL08IconButton, GlassMenuPortal } from '../../components/glass';
+import { MemberAvatarStack } from '../../components/collab/MemberAvatarStack';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { convertTripBudgetToCurrency } from '../expenses/expenseCategories';
@@ -167,6 +186,8 @@ interface TripCardProps {
   onSelect: (trip: Trip) => void;
   onEdit: (trip: Trip) => void;
   onDelete: (trip: Trip) => void;
+  onShare?: (trip: Trip) => void;
+  onManageMembers?: (trip: Trip) => void;
 }
 
 export const TripCard: React.FC<TripCardProps> = ({
@@ -174,9 +195,12 @@ export const TripCard: React.FC<TripCardProps> = ({
   onSelect,
   onEdit,
   onDelete,
+  onShare,
+  onManageMembers,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const { user } = useAuth();
   const { resolvedMode } = useThemePreference();
   const { defaultCurrency } = useCurrencyPreference();
 
@@ -184,6 +208,24 @@ export const TripCard: React.FC<TripCardProps> = ({
   const headingTone = useImageHeadingTone(imageUrl, resolvedMode);
   const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
   const displayBudget = convertTripBudgetToCurrency(trip, defaultCurrency);
+
+  const role = getTripRole(trip, user?.uid);
+  const editable = canEditTrip(trip, user?.uid);
+  const owner = isTripOwner(trip, user?.uid);
+  const showBudget = canViewTripBudget(trip, user?.uid);
+  const canShare = Boolean(onShare);
+  const canManageMembers = Boolean(trip.cloudId && onManageMembers);
+  const hasMenuItems = editable || owner || canShare || canManageMembers;
+
+  const memberUids = useMemo(() => {
+    if (!trip.cloudId) return [];
+    const uids = Object.keys(trip.members ?? {});
+    if (trip.ownerId && !uids.includes(trip.ownerId)) {
+      uids.push(trip.ownerId);
+    }
+    return uids;
+  }, [trip.cloudId, trip.members, trip.ownerId]);
+  const memberProfiles = useMemberProfiles(memberUids);
 
   return (
     <EL05Card
@@ -234,12 +276,36 @@ export const TripCard: React.FC<TripCardProps> = ({
         onClick={() => onSelect(trip)}
         className="relative z-10 flex h-full w-full flex-col justify-between p-[22px] text-left cursor-pointer"
       >
-        {/* Top Row: Total trip days chip (EL-02) */}
-        <div className="flex items-center gap-2 pr-12">
+        {/* Top Row: Total trip days chip + Shared badge + Member avatar stack (EL-02) */}
+        <div className="flex items-center flex-wrap gap-2 pr-12">
           <EL02Chip
             tone="accent"
             label={`${durationDays} ${durationDays === 1 ? 'day' : 'days'}`}
           />
+          {trip.cloudId && (
+            <>
+              <EL02Chip
+                tone="neutral"
+                icon={<Cloud size={12} strokeWidth={2} />}
+                label="Shared"
+              />
+              {role === 'viewer' && (
+                <EL02Chip
+                  tone="neutral"
+                  icon={<Eye size={11} strokeWidth={2.2} />}
+                  label="View only"
+                />
+              )}
+              <MemberAvatarStack
+                members={trip.members}
+                ownerId={trip.ownerId}
+                profiles={memberProfiles}
+                currentUid={user?.uid}
+                maxVisible={3}
+                size={24}
+              />
+            </>
+          )}
         </div>
 
         {/* Middle: Name (.card-title 24px/800) + MapPin + Destination */}
@@ -287,68 +353,106 @@ export const TripCard: React.FC<TripCardProps> = ({
             </span>
           </div>
 
-          <EL02Chip
-            tone="accent"
-            label={
-              <span className="tabular-nums">
-                {formatCurrency(displayBudget, defaultCurrency)}
-              </span>
-            }
-          />
+          {showBudget && (
+            <EL02Chip
+              tone="accent"
+              label={
+                <span className="tabular-nums">
+                  {formatCurrency(displayBudget, defaultCurrency)}
+                </span>
+              }
+            />
+          )}
         </div>
       </button>
 
       {/* Top-right overflow menu button (EL-08 IconButton) */}
-      <div ref={menuContainerRef} className="absolute top-4 right-4 z-20">
-        <EL08IconButton
-          variant="glass"
-          aria-label="Trip options"
-          aria-expanded={menuOpen}
-          onClick={(e) => {
-            e.stopPropagation();
-            setMenuOpen((prev) => !prev);
-          }}
-        >
-          <MoreVertical size={18} strokeWidth={2} />
-        </EL08IconButton>
+      {hasMenuItems && (
+        <div ref={menuContainerRef} className="absolute top-4 right-4 z-20">
+          <EL08IconButton
+            variant="glass"
+            aria-label="Trip options"
+            aria-expanded={menuOpen}
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOpen((prev) => !prev);
+            }}
+          >
+            <MoreVertical size={18} strokeWidth={2} />
+          </EL08IconButton>
 
-        <GlassMenuPortal
-          open={menuOpen}
-          anchorRef={menuContainerRef}
-          onClose={() => setMenuOpen(false)}
-          width={148}
-          maxHeight={160}
-          offsetY={6}
-          ariaLabel="Trip options"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuOpen(false);
-              onEdit(trip);
-            }}
-            className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--t)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+          <GlassMenuPortal
+            open={menuOpen}
+            anchorRef={menuContainerRef}
+            onClose={() => setMenuOpen(false)}
+            width={168}
+            maxHeight={200}
+            offsetY={6}
+            ariaLabel="Trip options"
           >
-            <Pencil size={14} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
-            <span>Edit trip</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuOpen(false);
-              onDelete(trip);
-            }}
-            className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--danger)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
-          >
-            <Trash2 size={14} strokeWidth={2} className="shrink-0" />
-            <span>Delete</span>
-          </button>
-        </GlassMenuPortal>
-      </div>
+            {canShare && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  onShare?.(trip);
+                }}
+                className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--a)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+              >
+                <Share2 size={14} strokeWidth={2} className="shrink-0" />
+                <span>{trip.cloudId ? 'Share & invite' : 'Share trip'}</span>
+              </button>
+            )}
+            {canManageMembers && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  onManageMembers?.(trip);
+                }}
+                className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--t)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+              >
+                <Users size={14} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
+                <span>Members &amp; roles</span>
+              </button>
+            )}
+            {editable && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  onEdit(trip);
+                }}
+                className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--t)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+              >
+                <Pencil size={14} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
+                <span>Edit trip</span>
+              </button>
+            )}
+            {owner && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  onDelete(trip);
+                }}
+                className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--danger)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+              >
+                <Trash2 size={14} strokeWidth={2} className="shrink-0" />
+                <span>Delete</span>
+              </button>
+            )}
+          </GlassMenuPortal>
+        </div>
+      )}
     </EL05Card>
   );
 };

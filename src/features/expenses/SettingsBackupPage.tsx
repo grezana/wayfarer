@@ -7,10 +7,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db, useTrips } from '../../db';
+import { useAllExpenses, useAllPlaces, useTrips } from '../../db';
 import { useAuth } from '../../firebase/AuthContext';
-import { fetchAllCloudData } from '../../firebase/syncService';
 import {
   exportExpensesCSV,
   exportWayfarerBackupJSON,
@@ -29,48 +27,15 @@ import { SettingsSplitLayout } from './SettingsMasterColumn';
 
 export const SettingsBackupContent: React.FC = () => {
   const { trips } = useTrips();
+  const { places } = useAllPlaces(trips);
+  const { expenses } = useAllExpenses(trips);
   const { user } = useAuth();
 
-  const localCounts = useLiveQuery(async () => {
-    const [tripCount, placeCount, expenseCount] = await Promise.all([
-      db.trips.count(),
-      db.places.count(),
-      db.expenses.count(),
-    ]);
-    return { tripCount, placeCount, expenseCount };
-  }, []);
-
-  const [cloudCounts, setCloudCounts] = useState<{
-    tripCount: number;
-    placeCount: number;
-    expenseCount: number;
-  } | null>(null);
-  const [cloudRefreshNonce, setCloudRefreshNonce] = useState(0);
-
-  useEffect(() => {
-    if (!user) {
-      setCloudCounts(null);
-      return;
-    }
-    let active = true;
-    void fetchAllCloudData(user.uid)
-      .then((cloud) => {
-        if (!active) return;
-        setCloudCounts({
-          tripCount: cloud.trips.length,
-          placeCount: cloud.places.length,
-          expenseCount: cloud.expenses.length,
-        });
-      })
-      .catch(() => {
-        // handled via auth/sync error boundary
-      });
-    return () => {
-      active = false;
-    };
-  }, [user, trips.length, cloudRefreshNonce]);
-
-  const counts = user ? cloudCounts : localCounts;
+  const counts = {
+    tripCount: trips.length,
+    placeCount: places.length,
+    expenseCount: expenses.length,
+  };
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -116,7 +81,6 @@ export const SettingsBackupContent: React.FC = () => {
 
     try {
       const result = await importWayfarerBackupJSON(file, mode, user?.uid);
-      if (user) setCloudRefreshNonce((n) => n + 1);
       setToastMessage(
         `Restored ${result.tripsCount} trips, ${result.placesCount} stops & ${result.expensesCount} expenses`
       );
@@ -225,7 +189,7 @@ export const SettingsBackupContent: React.FC = () => {
           </div>
 
           <p className="text-[13px] text-[var(--t2)] leading-relaxed">
-            Export expenses with original and converted currencies for Excel or Google Sheets.
+            Export expenses with original, locked home FX, and converted currencies plus payer and split details for Excel or Google Sheets.
           </p>
 
           <GlassSelect

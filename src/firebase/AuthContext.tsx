@@ -2,10 +2,11 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { auth, googleProvider } from './config';
 import {
-  getUnmigratedLocalTripCount,
-  migrateLocalDexieToCloud,
+  shareLocalTripToCloud,
+  syncSharedTripsCollectionToCache,
   upsertUserProfile,
 } from './syncService';
+import { clearAllPendingOps, setOnlineStatus } from './syncStatusStore';
 
 interface AuthContextValue {
   user: User | null;
@@ -13,18 +14,29 @@ interface AuthContextValue {
   signingIn: boolean;
   syncing: boolean;
   authError: string | null;
-  unmigratedLocalCount: number;
-  migrationPromptOpen: boolean;
   isOnline: boolean;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<User | null>;
   signOutUser: () => Promise<void>;
-  migrateLocalTrips: () => Promise<number>;
-  dismissMigrationPrompt: () => void;
+  shareTrip: (localTripId: number) => Promise<string | null>;
   clearAuthError: () => void;
-  refreshMigrationCount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+function extractFriendlyError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : fallback;
+  try {
+    const parsed = JSON.parse(raw) as { error?: string; operationType?: string };
+    if (parsed?.error) {
+      return parsed.operationType
+        ? `Cloud sync (${parsed.operationType}): ${parsed.error}`
+        : parsed.error;
+    }
+  } catch {
+    // plain string message
+  }
+  return raw || fallback;
+}
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
@@ -32,15 +44,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [signingIn, setSigningIn] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [unmigratedLocalCount, setUnmigratedLocalCount] = useState(0);
-  const [migrationPromptOpen, setMigrationPromptOpen] = useState(false);
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
 
   useEffect(() => {
-    const goOnline = () => setIsOnline(true);
-    const goOffline = () => setIsOnline(false);
+    setOnlineStatus(typeof navigator !== 'undefined' ? navigator.onLine : true);
+    const goOnline = () => {
+      setIsOnline(true);
+      setOnlineStatus(true);
+    };
+    const goOffline = () => {
+      setIsOnline(false);
+      setOnlineStatus(false);
+    };
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
     return () => {
@@ -48,15 +65,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.removeEventListener('offline', goOffline);
     };
   }, []);
-
-  const refreshMigrationCount = useCallback(async () => {
-    if (!user) {
-      setUnmigratedLocalCount(0);
-      return;
-    }
-    const count = await getUnmigratedLocalTripCount(user.uid);
-    setUnmigratedLocalCount(count);
-  }, [user]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
@@ -69,30 +77,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (err) {
           console.error('Failed to sync user profile:', err);
         }
-
-        const pendingCount = await getUnmigratedLocalTripCount(nextUser.uid);
-        setUnmigratedLocalCount(pendingCount);
-        if (pendingCount > 0) {
-          setMigrationPromptOpen(true);
-        }
       } else {
-        setUnmigratedLocalCount(0);
-        setMigrationPromptOpen(false);
+        clearAllPendingOps();
       }
     });
 
     return () => unsubscribe();
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
+  // Keep shared collaborative trips synced into IndexedDB cache while signed in
+  useEffect(() => {
+    if (!authReady || !user) return;
+    const unsubscribe = syncSharedTripsCollectionToCache(user.uid, (err) => {
+      setAuthError(extractFriendlyError(err, 'Unable to sync shared trips.'));
+    });
+    return () => unsubscribe();
+  }, [authReady, user]);
+
+  const signInWithGoogle = useCallback(async (): Promise<User | null> => {
     setSigningIn(true);
     setAuthError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      return cred.user;
     } catch (err) {
       const code = (err as { code?: string }).code;
       if (code === 'auth/unauthorized-domain') {
-        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        const host =
+          typeof window !== 'undefined' ? window.location.hostname : 'this domain';
         setAuthError(
           `Domain "${host}" is not authorized in Firebase Auth. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
         );
@@ -102,6 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       ) {
         setAuthError((err as Error).message || 'Unable to sign in with Google.');
       }
+      return null;
     } finally {
       setSigningIn(false);
     }
@@ -109,41 +122,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOutUser = useCallback(async () => {
     setAuthError(null);
+    clearAllPendingOps();
     await signOut(auth);
   }, []);
 
-  const migrateLocalTrips = useCallback(async (): Promise<number> => {
-    if (!user) return 0;
-    setSyncing(true);
-    setAuthError(null);
-    try {
-      const count = await migrateLocalDexieToCloud(user.uid, true);
-      setUnmigratedLocalCount(0);
-      setMigrationPromptOpen(false);
-      return count;
-    } catch (err) {
-      const raw = (err as Error).message || 'Failed to upload local trips to cloud.';
-      let friendly = raw;
+  const shareTrip = useCallback(
+    async (localTripId: number): Promise<string | null> => {
+      const activeUser = user ?? auth.currentUser;
+      if (!activeUser) return null;
+      setSyncing(true);
+      setAuthError(null);
       try {
-        const parsed = JSON.parse(raw) as { error?: string; operationType?: string };
-        if (parsed?.error) {
-          friendly = parsed.operationType
-            ? `Cloud sync (${parsed.operationType}): ${parsed.error}`
-            : parsed.error;
-        }
-      } catch {
-        // plain string message
+        return await shareLocalTripToCloud(localTripId, activeUser);
+      } catch (err) {
+        setAuthError(extractFriendlyError(err, 'Failed to share trip to cloud.'));
+        return null;
+      } finally {
+        setSyncing(false);
       }
-      setAuthError(friendly);
-      return 0;
-    } finally {
-      setSyncing(false);
-    }
-  }, [user]);
-
-  const dismissMigrationPrompt = useCallback(() => {
-    setMigrationPromptOpen(false);
-  }, []);
+    },
+    [user]
+  );
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
@@ -157,15 +156,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signingIn,
         syncing,
         authError,
-        unmigratedLocalCount,
-        migrationPromptOpen,
         isOnline,
         signInWithGoogle,
         signOutUser,
-        migrateLocalTrips,
-        dismissMigrationPrompt,
+        shareTrip,
         clearAuthError,
-        refreshMigrationCount,
       }}
     >
       {children}

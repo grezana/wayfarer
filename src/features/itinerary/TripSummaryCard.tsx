@@ -14,6 +14,7 @@ interface TripSummaryCardProps {
   places: Place[];
   expenses: Expense[];
   checklistItems: ChecklistItem[];
+  hideBudget?: boolean;
   onNavigateBudget: () => void;
   onSwitchSection: (section: 'itinerary' | 'checklist' | 'notes') => void;
 }
@@ -23,6 +24,7 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
   places,
   expenses,
   checklistItems,
+  hideBudget = false,
   onNavigateBudget,
   onSwitchSection,
 }) => {
@@ -34,23 +36,25 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
 
   const totalSpent = useMemo(
     () =>
-      expenses.reduce(
-        (sum, exp) =>
-          sum +
-          convertExpenseToDisplayCurrency(
-            exp.amount,
-            exp.currency,
-            trip,
-            defaultCurrency
+      hideBudget
+        ? 0
+        : expenses.reduce(
+            (sum, exp) =>
+              sum +
+              convertExpenseToDisplayCurrency(
+                exp.amount,
+                exp.currency,
+                trip,
+                defaultCurrency
+              ),
+            0
           ),
-        0
-      ),
-    [expenses, trip, defaultCurrency]
+    [expenses, trip, defaultCurrency, hideBudget]
   );
 
   const displayBudget = useMemo(
-    () => convertTripBudgetToCurrency(trip, defaultCurrency),
-    [trip, defaultCurrency]
+    () => (hideBudget ? 0 : convertTripBudgetToCurrency(trip, defaultCurrency)),
+    [trip, defaultCurrency, hideBudget]
   );
 
   const spentParts = splitFormattedCurrency(totalSpent, defaultCurrency);
@@ -64,15 +68,23 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
       icon: <MapPin size={16} strokeWidth={2} />,
       onClick: () => onSwitchSection('itinerary'),
     },
-    {
-      label: 'SPENT',
-      prefix: spentParts.currencyLabel,
-      value: spentParts.numberText,
-      subtitle: `of ${formatCurrency(displayBudget, defaultCurrency)}`,
-      icon: <Wallet size={16} strokeWidth={2} />,
-      fitToWidth: true,
-      onClick: onNavigateBudget,
-    },
+    hideBudget
+      ? {
+          label: 'SPENT',
+          value: 'Hidden',
+          subtitle: 'Owner restricted',
+          icon: <Wallet size={16} strokeWidth={2} />,
+          onClick: onNavigateBudget,
+        }
+      : {
+          label: 'SPENT',
+          prefix: spentParts.currencyLabel,
+          value: spentParts.numberText,
+          subtitle: `of ${formatCurrency(displayBudget, defaultCurrency)}`,
+          icon: <Wallet size={16} strokeWidth={2} />,
+          fitToWidth: true,
+          onClick: onNavigateBudget,
+        },
     {
       label: 'PACKED',
       value: `${packedCount}/${checklistItems.length}`,

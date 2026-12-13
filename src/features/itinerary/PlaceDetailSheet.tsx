@@ -19,6 +19,7 @@ interface PlaceDetailSheetProps {
   tripStartDate: string;
   onClose: () => void;
   onOpenItinerary: (tripId: number) => void;
+  lastEditedLabel?: string | null;
 }
 
 function getCategoryColorToken(category: Place['category'], fallbackColor: string): string {
@@ -43,6 +44,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
   tripStartDate,
   onClose,
   onOpenItinerary,
+  lastEditedLabel,
 }) => {
   const meta = place ? getCategoryMeta(place.category) : null;
   const catColor = place && meta ? getCategoryColorToken(place.category, meta.color) : 'var(--a)';
@@ -190,11 +192,18 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 text-[var(--t2)] px-1">
-            <MapPin size={15} strokeWidth={2} className="text-[var(--a)]" />
-            <span className="text-[12px] font-semibold tabular-nums">
-              {place.lat.toFixed(5)}, {place.lng.toFixed(5)}
+          <div className="flex items-center justify-between gap-2 text-[var(--t2)] px-1 flex-wrap">
+            <span className="inline-flex items-center gap-1.5">
+              <MapPin size={15} strokeWidth={2} className="text-[var(--a)]" />
+              <span className="text-[12px] font-semibold tabular-nums">
+                {place.lat.toFixed(5)}, {place.lng.toFixed(5)}
+              </span>
             </span>
+            {lastEditedLabel && (
+              <span className="text-[11.5px] font-medium text-[var(--t2)]">
+                {lastEditedLabel}
+              </span>
+            )}
           </div>
         </div>
       )}

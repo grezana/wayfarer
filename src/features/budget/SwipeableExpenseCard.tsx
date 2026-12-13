@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { Expense } from '../../db';
 import { EL02Chip, EL05Card, EL14IconTile } from '../../components/glass';
+import { CommentTriggerButton } from '../../components/collab/CommentTriggerButton';
 
 interface SwipeableExpenseCardProps {
   expense: Expense;
@@ -14,6 +15,11 @@ interface SwipeableExpenseCardProps {
   onSwipeOpenChange: (open: boolean) => void;
   onEdit: (expense: Expense) => void;
   onDelete: (expense: Expense) => void;
+  readOnly?: boolean;
+  lastEditedLabel?: string | null;
+  commentCount?: number;
+  hasUnreadComments?: boolean;
+  onOpenComments?: (expense: Expense) => void;
 }
 
 const ACTION_WIDTH = 76;
@@ -31,6 +37,11 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
   onSwipeOpenChange,
   onEdit,
   onDelete,
+  readOnly = false,
+  lastEditedLabel,
+  commentCount = 0,
+  hasUnreadComments = false,
+  onOpenComments,
 }) => {
   const [offsetX, setOffsetX] = useState(isSwipeOpen ? -ACTION_WIDTH : 0);
   const [isDragging, setIsDragging] = useState(false);
@@ -90,7 +101,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (isDeleting || e.button > 0) return;
+    if (readOnly || isDeleting || e.button > 0) return;
     gestureRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -185,6 +196,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
   };
 
   const handleCardClick = () => {
+    if (readOnly) return;
     if (gestureRef.current.moved || isDeleting) {
       gestureRef.current.moved = false;
       return;
@@ -231,15 +243,16 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
 
       {/* Foreground Glass Card */}
       <div
-        role="button"
-        tabIndex={0}
-        aria-label={`Edit ${titleText}`}
+        role={readOnly ? undefined : 'button'}
+        tabIndex={readOnly ? undefined : 0}
+        aria-label={readOnly ? undefined : `Edit ${titleText}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={(e) => finishGesture(e, false)}
         onPointerCancel={(e) => finishGesture(e, true)}
         onClick={handleCardClick}
         onKeyDown={(e) => {
+          if (readOnly) return;
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             onEdit(expense);
@@ -252,7 +265,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
         }}
       >
         <EL05Card
-          interactive={!isDragging}
+          interactive={!readOnly && !isDragging}
           className="flex items-center gap-2.5 max-[699px]:!p-3 max-[699px]:!rounded-[20px]"
         >
           <EL14IconTile
@@ -269,7 +282,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
             <div className="text-[13.5px] font-bold text-[var(--t)] truncate leading-tight">
               {titleText}
             </div>
-            <div className="flex items-center gap-1.5 mt-1 min-w-0">
+            <div className="flex items-center gap-1.5 mt-1 min-w-0 flex-wrap">
               <EL02Chip
                 tone="neutral"
                 label={categoryLabel}
@@ -279,17 +292,33 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
                 {expense.date}
               </span>
             </div>
-          </div>
-
-          <div className="text-right shrink-0 pl-1">
-            <div className="text-[13.5px] font-bold text-[var(--t)] tabular-nums leading-tight">
-              {formattedAmount}
-            </div>
-            {formattedConvertedAmount && (
-              <div className="text-[10.5px] font-medium text-[var(--t2)] tabular-nums mt-0.5 leading-tight">
-                ≈ {formattedConvertedAmount}
+            {lastEditedLabel && (
+              <div className="text-[10.5px] font-medium text-[var(--t2)] truncate mt-0.5">
+                {lastEditedLabel}
               </div>
             )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 pl-1">
+            {onOpenComments && (
+              <CommentTriggerButton
+                compact
+                count={commentCount}
+                hasUnread={hasUnreadComments}
+                ariaLabel={`Comments for ${titleText}`}
+                onClick={() => onOpenComments(expense)}
+              />
+            )}
+            <div className="text-right">
+              <div className="text-[13.5px] font-bold text-[var(--t)] tabular-nums leading-tight">
+                {formattedAmount}
+              </div>
+              {formattedConvertedAmount && (
+                <div className="text-[10.5px] font-medium text-[var(--t2)] tabular-nums mt-0.5 leading-tight">
+                  ≈ {formattedConvertedAmount}
+                </div>
+              )}
+            </div>
           </div>
         </EL05Card>
       </div>

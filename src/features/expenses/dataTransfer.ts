@@ -6,8 +6,23 @@ import {
   type Trip,
 } from '../../db';
 import { getStoredDefaultCurrency } from '../../db/settingsStorage';
+import { auth } from '../../firebase/config';
+import {
+  fetchAllAccessibleData,
+  fetchPublicMemberProfiles,
+  getCachedPublicMemberProfile,
+  type PublicUserProfile,
+} from '../../firebase/syncService';
 import { getLocalISODate } from '../../utils/localDate';
-import { convertExpenseToDisplayCurrency } from './expenseCategories';
+import {
+  getExpensePayerUid,
+  getExpenseSplitBetween,
+  resolveExpenseHomeAmount,
+} from '../budget/splitSettle';
+import {
+  convertExpenseToDisplayCurrency,
+  normalizeCurrencyCode,
+} from './expenseCategories';
 
 export interface WayfarerBackupPayload {
   app: 'Tripmate' | 'Wayfarer';
@@ -33,32 +48,14 @@ function triggerFileDownload(blob: Blob, filename: string) {
 }
 
 export async function exportWayfarerBackupJSON(
-  uid?: string
+  _uid?: string
 ): Promise<WayfarerBackupPayload> {
-  let trips: Trip[];
-  let places: Place[];
-  let expenses: Expense[];
-  let checklistItems: ChecklistItem[];
-
-  if (uid) {
-    const { fetchAllCloudData } = await import('../../firebase/syncService');
-    const cloud = await fetchAllCloudData(uid);
-    trips = cloud.trips;
-    places = cloud.places;
-    expenses = cloud.expenses;
-    checklistItems = cloud.checklistItems;
-  } else {
-    [trips, places, expenses, checklistItems] = await Promise.all([
-      db.trips.toArray(),
-      db.places.toArray(),
-      db.expenses.toArray(),
-      db.checklistItems.toArray(),
-    ]);
-  }
+  const { trips, places, expenses, checklistItems } =
+    await fetchAllAccessibleData();
 
   const payload: WayfarerBackupPayload = {
     app: 'Tripmate',
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     data: {
       trips,
@@ -85,7 +82,7 @@ export async function exportWayfarerBackupJSON(
 export async function importWayfarerBackupJSON(
   file: File,
   mode: 'merge' | 'replace',
-  uid?: string
+  _uid?: string
 ): Promise<{ tripsCount: number; placesCount: number; expensesCount: number }> {
   const rawText = await file.text();
   let parsed: unknown;
@@ -106,60 +103,116 @@ export async function importWayfarerBackupJSON(
     throw new Error('File is not a valid Tripmate backup.');
   }
 
-  const trips = candidate.data.trips;
-  const places = candidate.data.places;
-  const expenses = candidate.data.expenses;
-  const checklistItems = Array.isArray(candidate.data.checklistItems)
-    ? candidate.data.checklistItems
-    : [];
+  // Imported backups restore cleanly as local trips until shared explicitly by the owner
+  const now = Date.now();
+  const trips: Trip[] = candidate.data.trips.map((t) => ({
+    ...t,
+    cloudId: undefined,
+    isShared: false,
+    ownerId: undefined,
+    members: undefined,
+    deleted: false,
+    updatedAt: t.updatedAt ?? now,
+    createdAt: t.createdAt ?? now,
+  }));
 
-  if (uid) {
-    const { clearAllCloudTrips, writeTripBundleCloud } = await import(
-      '../../firebase/syncService'
-    );
-    if (mode === 'replace') {
-      await clearAllCloudTrips(uid);
-    }
+  const places: Place[] = candidate.data.places.map((p) => ({
+    ...p,
+    cloudId: undefined,
+    deleted: false,
+  }));
 
-    for (const trip of trips) {
-      const tid = trip.id;
-      const tripPlaces = places.filter((p) => p.tripId === tid);
-      const tripExpenses = expenses.filter((e) => e.tripId === tid);
-      const tripChecklist = checklistItems.filter((c) => c.tripId === tid);
-      await writeTripBundleCloud(
-        uid,
-        trip,
-        tripPlaces,
-        tripExpenses,
-        tripChecklist,
-        mode === 'merge'
-      );
-    }
+  const expenses: Expense[] = candidate.data.expenses.map((e) => ({
+    ...e,
+    cloudId: undefined,
+    stopId: undefined,
+    deleted: false,
+  }));
 
-    return {
-      tripsCount: trips.length,
-      placesCount: places.length,
-      expensesCount: expenses.length,
-    };
-  }
+  const checklistItems: ChecklistItem[] = (
+    Array.isArray(candidate.data.checklistItems)
+      ? candidate.data.checklistItems
+      : []
+  ).map((c) => ({
+    ...c,
+    cloudId: undefined,
+    deleted: false,
+  }));
 
   await db.transaction(
     'rw',
     [db.trips, db.places, db.expenses, db.checklistItems],
     async () => {
       if (mode === 'replace') {
-        await Promise.all([
-          db.trips.clear(),
-          db.places.clear(),
-          db.expenses.clear(),
-          db.checklistItems.clear(),
-        ]);
+        const existingLocal = await db.trips.toArray();
+        for (const t of existingLocal) {
+          if (!t.cloudId && t.id !== undefined) {
+            await db.places.where('tripId').equals(t.id).delete();
+            await db.expenses.where('tripId').equals(t.id).delete();
+            await db.checklistItems.where('tripId').equals(t.id).delete();
+            await db.trips.delete(t.id);
+          }
+        }
       }
 
-      if (trips.length > 0) await db.trips.bulkPut(trips);
-      if (places.length > 0) await db.places.bulkPut(places);
-      if (expenses.length > 0) await db.expenses.bulkPut(expenses);
-      if (checklistItems.length > 0) await db.checklistItems.bulkPut(checklistItems);
+      const tripIdMap = new Map<number, number>();
+      for (const trip of trips) {
+        const oldTripId = trip.id;
+        const { id: _ignoredId, ...tripWithoutId } = trip;
+        const newTripId = (await db.trips.add(tripWithoutId)) as number;
+        if (oldTripId !== undefined) {
+          tripIdMap.set(oldTripId, newTripId);
+        }
+      }
+
+      const placeIdMap = new Map<number, number>();
+      for (const place of places) {
+        const mappedTripId = tripIdMap.get(place.tripId);
+        if (mappedTripId === undefined) continue;
+        const oldPlaceId = place.id;
+        const { id: _ignoredId, ...placeWithoutId } = place;
+        const newPlaceId = (await db.places.add({
+          ...placeWithoutId,
+          tripId: mappedTripId,
+        })) as number;
+        if (oldPlaceId !== undefined) {
+          placeIdMap.set(oldPlaceId, newPlaceId);
+        }
+      }
+
+      const mappedExpenses = expenses
+        .map((exp): Omit<Expense, 'id'> | null => {
+          const mappedTripId = tripIdMap.get(exp.tripId);
+          if (mappedTripId === undefined) return null;
+          const { id: _ignoredId, ...expWithoutId } = exp;
+          return {
+            ...expWithoutId,
+            tripId: mappedTripId,
+            placeId:
+              exp.placeId !== undefined
+                ? placeIdMap.get(exp.placeId)
+                : undefined,
+          };
+        })
+        .filter((item): item is Omit<Expense, 'id'> => item !== null);
+      if (mappedExpenses.length > 0) {
+        await db.expenses.bulkAdd(mappedExpenses);
+      }
+
+      const mappedChecklist = checklistItems
+        .map((item) => {
+          const mappedTripId = tripIdMap.get(item.tripId);
+          if (mappedTripId === undefined) return null;
+          const { id: _ignoredId, ...itemWithoutId } = item;
+          return {
+            ...itemWithoutId,
+            tripId: mappedTripId,
+          };
+        })
+        .filter((item): item is Omit<ChecklistItem, 'id'> => item !== null);
+      if (mappedChecklist.length > 0) {
+        await db.checklistItems.bulkAdd(mappedChecklist);
+      }
     }
   );
 
@@ -183,29 +236,74 @@ export async function exportExpensesCSV(
   tripId?: number,
   uid?: string
 ): Promise<number> {
-  let trips: Trip[];
-  let expenses: Expense[];
-
-  if (uid) {
-    const { fetchAllCloudData } = await import('../../firebase/syncService');
-    const cloud = await fetchAllCloudData(uid);
-    trips = cloud.trips;
-    expenses =
-      tripId !== undefined
-        ? cloud.expenses.filter((e) => e.tripId === tripId)
-        : cloud.expenses;
-  } else {
-    trips = await db.trips.toArray();
-    expenses =
-      tripId !== undefined
-        ? await db.expenses.where('tripId').equals(tripId).toArray()
-        : await db.expenses.toArray();
-  }
+  const accessible = await fetchAllAccessibleData();
+  const trips = accessible.trips;
+  const resolvedUid = uid ?? auth.currentUser?.uid;
 
   const tripMap = new Map<number, Trip>();
   trips.forEach((t) => {
     if (t.id !== undefined) tripMap.set(t.id, t);
   });
+
+  const expenses = accessible.expenses.filter((e) => {
+    if (tripId !== undefined && e.tripId !== tripId) return false;
+    const trip = tripMap.get(e.tripId);
+    if (
+      trip?.cloudId &&
+      trip.hideBudgetFromViewers &&
+      resolvedUid &&
+      trip.members?.[resolvedUid] === 'viewer'
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const memberUidSet = new Set<string>();
+  for (const exp of expenses) {
+    if (exp.paidBy) memberUidSet.add(exp.paidBy);
+    if (Array.isArray(exp.splitBetween)) {
+      for (const participantUid of exp.splitBetween) {
+        if (participantUid) memberUidSet.add(participantUid);
+      }
+    }
+    const trip = tripMap.get(exp.tripId);
+    if (trip?.ownerId) memberUidSet.add(trip.ownerId);
+    if (trip?.members) {
+      for (const memberUid of Object.keys(trip.members)) {
+        if (memberUid) memberUidSet.add(memberUid);
+      }
+    }
+  }
+
+  const profileMap: Record<string, PublicUserProfile> = {};
+  for (const memberUid of memberUidSet) {
+    const cached = getCachedPublicMemberProfile(memberUid);
+    if (cached) profileMap[memberUid] = cached;
+  }
+  if (memberUidSet.size > 0) {
+    try {
+      const fetched = await fetchPublicMemberProfiles(Array.from(memberUidSet));
+      Object.assign(profileMap, fetched);
+    } catch {
+      // Offline fallback to cached profiles
+    }
+  }
+
+  const resolveMemberCsvName = (memberUid: string, trip?: Trip): string => {
+    if (!memberUid) return '';
+    if (resolvedUid && memberUid === resolvedUid) {
+      return (
+        auth.currentUser?.displayName?.trim() ||
+        profileMap[memberUid]?.displayName?.trim() ||
+        'You'
+      );
+    }
+    const profile = profileMap[memberUid];
+    if (profile?.displayName?.trim()) return profile.displayName.trim();
+    if (trip?.ownerId === memberUid) return 'Owner';
+    return 'Member';
+  };
 
   expenses.sort((a, b) => a.date.localeCompare(b.date));
 
@@ -218,12 +316,29 @@ export async function exportExpensesCSV(
     'Note',
     'Original Amount',
     'Original Currency',
+    'Locked FX Rate',
+    'Home Currency Amount',
+    'Home Currency',
     'Converted Amount',
     'Default Currency',
+    'Paid By',
+    'Split Between',
   ];
 
   const rows = expenses.map((exp) => {
     const trip = tripMap.get(exp.tripId);
+    const homeCurrency = normalizeCurrencyCode(trip?.currency, 'SGD');
+    const expCurrency = normalizeCurrencyCode(exp.currency, homeCurrency);
+    const homeAmount = trip
+      ? Number(resolveExpenseHomeAmount(exp, trip).toFixed(2))
+      : exp.amount;
+    const lockedFxDisplay =
+      exp.lockedFxRate !== undefined && Number.isFinite(exp.lockedFxRate)
+        ? exp.lockedFxRate
+        : expCurrency === homeCurrency
+          ? 1
+          : '';
+
     const converted = trip
       ? Number(
           convertExpenseToDisplayCurrency(
@@ -235,6 +350,31 @@ export async function exportExpensesCSV(
         )
       : exp.amount;
 
+    const isCollaborativeExpense = Boolean(
+      trip?.cloudId || exp.paidBy || (exp.splitBetween && exp.splitBetween.length > 0)
+    );
+
+    let paidByLabel = '';
+    let splitBetweenLabel = 'Personal';
+
+    if (isCollaborativeExpense) {
+      const payerUid = trip
+        ? getExpensePayerUid(exp, trip)
+        : (exp.paidBy ?? resolvedUid ?? '');
+      const splitUids = trip
+        ? getExpenseSplitBetween(exp, trip, payerUid || resolvedUid)
+        : (exp.splitBetween ?? []);
+      paidByLabel = payerUid ? resolveMemberCsvName(payerUid, trip) : '';
+      splitBetweenLabel =
+        splitUids.length > 0
+          ? splitUids.map((u) => resolveMemberCsvName(u, trip)).join('; ')
+          : paidByLabel || 'Personal';
+    } else if (resolvedUid) {
+      paidByLabel = resolveMemberCsvName(resolvedUid, trip);
+    } else {
+      paidByLabel = 'You';
+    }
+
     return [
       escapeCSV(exp.date),
       escapeCSV(trip?.name ?? `Trip #${exp.tripId}`),
@@ -242,8 +382,13 @@ export async function exportExpensesCSV(
       escapeCSV(exp.note),
       escapeCSV(exp.amount),
       escapeCSV(exp.currency),
+      escapeCSV(lockedFxDisplay),
+      escapeCSV(homeAmount),
+      escapeCSV(homeCurrency),
       escapeCSV(converted),
       escapeCSV(defaultCurrency),
+      escapeCSV(paidByLabel),
+      escapeCSV(splitBetweenLabel),
     ].join(',');
   });
 

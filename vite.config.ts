@@ -80,21 +80,52 @@ export default defineConfig(({ mode }) => {
       react(),
       VitePWA({
         registerType: 'prompt',
-        includeAssets: ['pwa-192x192.svg', 'pwa-512x512.svg', 'pwa-maskable-512x512.svg'],
+        includeAssets: [
+          'favicon.ico',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+          'pwa-192x192.svg',
+          'pwa-512x512.svg',
+          'pwa-maskable-512x512.svg',
+        ],
         manifest: {
           id: '/',
           name: 'Tripmate — Trip & Expense Planner',
           short_name: 'Tripmate',
           description:
             'Offline-first personal trip planning, interactive itinerary mapping, and multi-currency expense tracker.',
+          lang: 'en',
+          dir: 'ltr',
           theme_color: '#FFFFFF',
           background_color: '#FFFFFF',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
           orientation: 'any',
           scope: '/',
-          start_url: '/trips',
+          start_url: '/',
+          prefer_related_applications: false,
           categories: ['travel', 'finance', 'productivity'],
           icons: [
+            {
+              src: '/pwa-192x192.png',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/pwa-maskable-512x512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
             {
               src: '/pwa-192x192.svg',
               sizes: '192x192',
@@ -114,9 +145,67 @@ export default defineConfig(({ mode }) => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            {
+              name: 'My Trips',
+              short_name: 'Trips',
+              description: 'View upcoming and past trips',
+              url: '/trips',
+              icons: [
+                {
+                  src: '/pwa-192x192.png',
+                  sizes: '192x192',
+                  type: 'image/png',
+                },
+              ],
+            },
+            {
+              name: 'Trip Map',
+              short_name: 'Map',
+              description: 'Explore itinerary stops on the interactive map',
+              url: '/map',
+              icons: [
+                {
+                  src: '/pwa-192x192.png',
+                  sizes: '192x192',
+                  type: 'image/png',
+                },
+              ],
+            },
+            {
+              name: 'Trip Budget',
+              short_name: 'Budget',
+              description: 'Track travel expenses and exchange rates',
+              url: '/budget',
+              icons: [
+                {
+                  src: '/pwa-192x192.png',
+                  sizes: '192x192',
+                  type: 'image/png',
+                },
+              ],
+            },
+          ],
+          screenshots: [
+            {
+              src: '/screenshot-wide.png',
+              sizes: '1280x720',
+              type: 'image/png',
+              form_factor: 'wide',
+              label: 'Tripmate desktop trip and budget overview',
+            },
+            {
+              src: '/screenshot-mobile.png',
+              sizes: '540x960',
+              type: 'image/png',
+              form_factor: 'narrow',
+              label: 'Tripmate mobile day-by-day itinerary',
+            },
+          ],
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          globIgnores: ['screenshot-*.png'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           navigateFallback: '/index.html',
@@ -129,7 +218,8 @@ export default defineConfig(({ mode }) => {
           ],
         },
         devOptions: {
-          enabled: false,
+          enabled: true,
+          type: 'module',
         },
       }),
     ],

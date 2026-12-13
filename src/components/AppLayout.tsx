@@ -4,10 +4,10 @@ import {
   AlertCircle,
   Bell,
   Calendar,
+  CheckCircle2,
   ChevronLeft,
   Cloud,
   CloudOff,
-  CloudUpload,
   Compass,
   Download,
   LogOut,
@@ -16,6 +16,7 @@ import {
   Search,
   Settings,
   User,
+  Users,
   Wallet,
   X,
 } from 'lucide-react';
@@ -28,6 +29,11 @@ import {
 } from './PwaPrompts';
 import { AndroidBackExitGuard } from './AndroidBackExitGuard';
 import { useAuth } from '../firebase/AuthContext';
+import {
+  subscribeCollabConflicts,
+  useSyncStatus,
+  type CollabConflictToastEvent,
+} from '../firebase/syncStatusStore';
 import { useTrips, type NewTrip } from '../db';
 import { getLocalISODate } from '../utils/localDate';
 import { TripFormDialog } from '../features/trips/TripFormDialog';
@@ -40,7 +46,6 @@ import {
   EL12Rail,
   EL12Sidebar,
   EL14IconTile,
-  EL15GlassDialog,
   EL16Toast,
   GlassMenuPortal,
   type GlassNavItem,
@@ -77,14 +82,19 @@ function getFallbackBackPath(pathname: string): string | null {
   if (pathname.startsWith('/settings/')) {
     return '/settings';
   }
-  if (pathname.startsWith('/trips/')) {
+  if (/^\/trips\/[^/]+\/members$/.test(pathname)) {
+    return pathname.replace(/\/members$/, '');
+  }
+  if (pathname.startsWith('/trips/') || pathname.startsWith('/join')) {
     return '/trips';
   }
   return null;
 }
 
 function getPageTitle(pathname: string): string {
+  if (/^\/trips\/[^/]+\/members$/.test(pathname)) return 'Members';
   if (pathname.startsWith('/trips/')) return 'Trip';
+  if (pathname.startsWith('/join')) return 'Join Trip';
   if (pathname.startsWith('/map')) return 'Map';
   if (pathname.startsWith('/budget')) return 'Budget';
   if (pathname.startsWith('/settings/general')) return 'General';
@@ -106,15 +116,10 @@ const ShellContent: React.FC = () => {
     user,
     authReady,
     signingIn,
-    syncing,
     authError,
-    unmigratedLocalCount,
-    migrationPromptOpen,
     isOnline,
     signInWithGoogle,
     signOutUser,
-    migrateLocalTrips,
-    dismissMigrationPrompt,
     clearAuthError,
   } = useAuth();
 
@@ -125,15 +130,23 @@ const ShellContent: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [syncToast, setSyncToast] = useState<string | null>(null);
+  const [conflictToast, setConflictToast] = useState<CollabConflictToastEvent | null>(null);
+
+  const syncStatus = useSyncStatus();
 
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
   const bellContainerRef = useRef<HTMLDivElement | null>(null);
   const accountContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const isTripDetail = /^\/trips\/[^/]+/.test(location.pathname);
+  const isTripDetail = /^\/trips\/[^/]+$/.test(location.pathname);
   const fallbackBackPath = getFallbackBackPath(location.pathname);
   const pageTitle = getPageTitle(location.pathname);
 
+  useEffect(() => {
+    return subscribeCollabConflicts((event) => {
+      setConflictToast(event);
+    });
+  }, []);
 
   useEffect(() => {
     setSearchFocused(false);
@@ -161,24 +174,12 @@ const ShellContent: React.FC = () => {
       .slice(0, 3);
   }, [trips]);
 
-  const hasBellNotification =
-    needRefresh || !isOnline || (Boolean(user) && unmigratedLocalCount > 0);
+  const hasBellNotification = needRefresh || !isOnline;
 
   const handleInstallClick = async () => {
     const result = await promptInstall();
     if (result === 'ios-guide') {
       setIosGuideOpen(true);
-    }
-  };
-
-  const handleMigrateClick = async () => {
-    setAccountOpen(false);
-    setBellOpen(false);
-    const count = await migrateLocalTrips();
-    if (count > 0) {
-      setSyncToast(
-        `Uploaded ${count} local ${count === 1 ? 'trip' : 'trips'} to your cloud account`
-      );
     }
   };
 
@@ -275,13 +276,29 @@ const ShellContent: React.FC = () => {
             )}
           </div>
 
-          {/* Right Zone: Search, Offline/Install, Bell, Profile */}
+          {/* Right Zone: Search, COL-08 Sync Chip, Install, Bell, Profile */}
           <div className="flex items-center gap-2.5 shrink-0">
-            {!isOnline && (
+            {(user || !syncStatus.isOnline || syncStatus.queuedCount > 0) && (
               <EL02Chip
-                tone="warning"
-                icon={<CloudOff size={14} strokeWidth={2} />}
-                label="Offline"
+                ariaLabel={`Sync status: ${syncStatus.label}`}
+                tone={
+                  syncStatus.state === 'offline'
+                    ? 'warning'
+                    : syncStatus.state === 'syncing'
+                      ? 'accent'
+                      : 'success'
+                }
+                icon={
+                  syncStatus.state === 'offline' ? (
+                    <CloudOff size={13} strokeWidth={2.2} />
+                  ) : syncStatus.state === 'syncing' ? (
+                    <RefreshCw size={13} strokeWidth={2.2} className="animate-spin" />
+                  ) : (
+                    <CheckCircle2 size={13} strokeWidth={2.2} />
+                  )
+                }
+                label={syncStatus.label}
+                className="max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
               />
             )}
 
@@ -442,28 +459,6 @@ const ShellContent: React.FC = () => {
                   </div>
                 )}
 
-                {user && unmigratedLocalCount > 0 && (
-                  <div className="glass rounded-[16px] p-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-[12.5px] font-bold text-[var(--t)]">
-                        {unmigratedLocalCount} local{' '}
-                        {unmigratedLocalCount === 1 ? 'trip' : 'trips'}
-                      </div>
-                      <div className="text-[11px] text-[var(--t2)]">
-                        Ready to upload to cloud sync
-                      </div>
-                    </div>
-                    <EL01Button
-                      variant="tinted"
-                      size="sm"
-                      loading={syncing}
-                      onClick={handleMigrateClick}
-                    >
-                      Upload
-                    </EL01Button>
-                  </div>
-                )}
-
                 {upcomingTrips.length > 0 ? (
                   <div className="flex flex-col gap-1">
                     <span className="label px-1">Upcoming Trips</span>
@@ -495,8 +490,7 @@ const ShellContent: React.FC = () => {
                     ))}
                   </div>
                 ) : (
-                  !needRefresh &&
-                  !(user && unmigratedLocalCount > 0) && (
+                  !needRefresh && (
                     <div className="py-2 text-center text-[12px] text-[var(--t2)]">
                       No upcoming alerts.
                     </div>
@@ -580,19 +574,6 @@ const ShellContent: React.FC = () => {
                   <div className="h-px bg-[var(--glass-b)] opacity-60" />
 
                   <div className="flex flex-col gap-1">
-                    {unmigratedLocalCount > 0 && (
-                      <EL01Button
-                        variant="tinted"
-                        size="sm"
-                        fullWidth
-                        loading={syncing}
-                        startIcon={<CloudUpload size={15} strokeWidth={2} />}
-                        onClick={handleMigrateClick}
-                      >
-                        Upload {unmigratedLocalCount} Local{' '}
-                        {unmigratedLocalCount === 1 ? 'Trip' : 'Trips'}
-                      </EL01Button>
-                    )}
                     <button
                       type="button"
                       role="menuitem"
@@ -640,43 +621,17 @@ const ShellContent: React.FC = () => {
         onSave={handleCreateTripFromShell}
       />
 
-      {/* Cloud Migration Prompt (EL-15) */}
-      <EL15GlassDialog
-        open={migrationPromptOpen}
-        onClose={dismissMigrationPrompt}
-        title="Sync Local Trips to Cloud?"
-        subtitle="Keep your itineraries and expenses synced across devices."
-        footer={
-          <>
-            <EL01Button
-              variant="glass"
-              onClick={dismissMigrationPrompt}
-              disabled={syncing}
-            >
-              Skip
-            </EL01Button>
-            <EL01Button
-              variant="primary"
-              loading={syncing}
-              startIcon={<CloudUpload size={17} strokeWidth={2} />}
-              onClick={handleMigrateClick}
-            >
-              Upload &amp; Sync
-            </EL01Button>
-          </>
-        }
-      >
-        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-2">
-          You have <strong className="text-[var(--t)]">{unmigratedLocalCount}</strong>{' '}
-          {unmigratedLocalCount === 1 ? 'trip' : 'trips'} saved locally on this device. Would
-          you like to upload {unmigratedLocalCount === 1 ? 'it' : 'them'} to{' '}
-          <strong className="text-[var(--t)]">{user?.email}</strong>?
-        </p>
-      </EL15GlassDialog>
-
       <IosInstallHelpDialog
         open={iosGuideOpen}
         onClose={() => setIosGuideOpen(false)}
+      />
+
+      <EL16Toast
+        open={Boolean(conflictToast)}
+        autoHideDuration={4500}
+        onClose={() => setConflictToast(null)}
+        icon={<Users size={18} strokeWidth={2} style={{ color: 'var(--a)' }} />}
+        message={conflictToast?.message ?? ''}
       />
 
       <EL16Toast

@@ -20,6 +20,12 @@ const TripsPage = lazy(() =>
 const TripDetailPage = lazy(() =>
   import('./features/itinerary/TripDetailPage').then((m) => ({ default: m.TripDetailPage }))
 );
+const TripMembersPage = lazy(() =>
+  import('./features/collab/TripMembersPage').then((m) => ({ default: m.TripMembersPage }))
+);
+const JoinTripPage = lazy(() =>
+  import('./features/collab/JoinTripPage').then((m) => ({ default: m.JoinTripPage }))
+);
 const MapPage = lazy(() =>
   import('./features/itinerary/MapPage').then((m) => ({ default: m.MapPage }))
 );
@@ -140,6 +146,9 @@ const ThemedAppContent: React.FC = () => {
                         <Route index element={<Navigate to="/trips" replace />} />
                         <Route path="/trips" element={<TripsPage />} />
                         <Route path="/trips/:tripId" element={<TripDetailPage />} />
+                        <Route path="/trips/:tripId/members" element={<TripMembersPage />} />
+                        <Route path="/join" element={<JoinTripPage />} />
+                        <Route path="/join/:token" element={<JoinTripPage />} />
                         <Route path="/map" element={<MapPage />} />
                         <Route path="/budget" element={<BudgetPage />} />
                         <Route path="/settings" element={<SettingsPage />} />

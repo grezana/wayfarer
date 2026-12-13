@@ -41,18 +41,22 @@
       },
       "required": ["uid", "email", "createdAt", "updatedAt"]
     },
-    "Trip": {
-      "title": "Trip",
-      "description": "A user's travel itinerary, budget, exchange rates, notes, and booking documents.",
+    "CollaborativeTrip": {
+      "title": "CollaborativeTrip",
+      "description": "Shared collaborative trip document with role-based members map, viewer budget visibility control, and sync metadata.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "integer"
-        },
         "ownerId": {
           "type": "string",
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "members": {
+          "type": "object",
+          "description": "Map of member UID to role: owner, editor, or viewer."
+        },
+        "hideBudgetFromViewers": {
+          "type": "boolean"
         },
         "name": {
           "type": "string",
@@ -105,11 +109,20 @@
         "updatedAt": {
           "type": "string",
           "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deleted": {
+          "type": "boolean"
         }
       },
       "required": [
-        "id",
         "ownerId",
+        "members",
+        "hideBudgetFromViewers",
         "name",
         "destination",
         "startDate",
@@ -117,134 +130,51 @@
         "currency",
         "budget",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "updatedBy",
+        "deleted"
       ]
     },
-    "Place": {
-      "title": "Place",
-      "description": "A scheduled stop, flight, lodging, or transit segment within a trip.",
+    "TripStop": {
+      "title": "TripStop",
+      "description": "A scheduled itinerary stop, flight, lodging, or transit segment within a shared trip.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "integer"
-        },
-        "ownerId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "tripId": {
-          "type": "integer"
-        },
-        "day": {
-          "type": "integer"
-        },
-        "order": {
-          "type": "integer"
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "lat": {
-          "type": "number"
-        },
-        "lng": {
-          "type": "number"
-        },
-        "notes": {
-          "type": "string",
-          "maxLength": 2000
-        },
-        "time": {
-          "type": "string",
-          "maxLength": 20
-        },
+        "day": { "type": "integer" },
+        "order": { "type": "integer" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "time": { "type": "string", "maxLength": 20 },
         "category": {
           "type": "string",
-          "enum": [
-            "sightseeing",
-            "food",
-            "lodging",
-            "flights",
-            "transit",
-            "activity",
-            "shopping",
-            "other"
-          ]
+          "enum": ["sightseeing", "food", "lodging", "flights", "transit", "activity", "shopping", "other"]
         },
         "status": {
           "type": "string",
           "enum": ["plan", "completed", "cancelled"]
         },
-        "flightDetails": {
-          "type": "object"
-        },
-        "lodgingDetails": {
-          "type": "object"
-        },
-        "transitDetails": {
-          "type": "object"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "flightDetails": { "type": "object" },
+        "lodgingDetails": { "type": "object" },
+        "transitDetails": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deleted": { "type": "boolean" }
       },
-      "required": [
-        "id",
-        "ownerId",
-        "tripId",
-        "day",
-        "order",
-        "name",
-        "lat",
-        "lng",
-        "category",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["day", "order", "name", "lat", "lng", "category", "createdAt", "updatedAt", "updatedBy", "deleted"]
     },
-    "Expense": {
-      "title": "Expense",
-      "description": "A trip expense entry in original currency, optionally linked to an itinerary place.",
+    "TripExpense": {
+      "title": "TripExpense",
+      "description": "An expense entry on a shared trip.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "integer"
-        },
-        "ownerId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "tripId": {
-          "type": "integer"
-        },
-        "amount": {
-          "type": "number"
-        },
-        "currency": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 10
-        },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "minLength": 1, "maxLength": 10 },
         "category": {
           "type": "string",
-          "enum": [
-            "flights",
-            "lodging",
-            "food",
-            "transit",
-            "activities",
-            "shopping",
-            "other"
-          ]
+          "enum": ["flights", "lodging", "food", "transit", "activities", "shopping", "other"]
         },
         "date": {
           "type": "string",
@@ -252,111 +182,317 @@
           "maxLength": 10,
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
         },
-        "note": {
-          "type": "string",
-          "maxLength": 300
-        },
-        "placeId": {
-          "type": "integer"
-        },
-        "paidBy": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "note": { "type": "string", "maxLength": 300 },
+        "stopId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "paidBy": { "type": "string", "maxLength": 120 },
+        "splitBetween": { "type": "array" },
+        "lockedFxRate": { "type": "number" },
+        "lockedHomeCurrency": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deleted": { "type": "boolean" }
       },
-      "required": [
-        "id",
-        "ownerId",
-        "tripId",
-        "amount",
-        "currency",
-        "category",
-        "date",
-        "note",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["amount", "currency", "category", "date", "note", "createdAt", "updatedAt", "updatedBy", "deleted"]
     },
-    "ChecklistItem": {
-      "title": "ChecklistItem",
-      "description": "A packing checklist item belonging to a trip.",
+    "TripSettlement": {
+      "title": "TripSettlement",
+      "description": "Recorded settlement transfer between two members of a shared trip.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "integer"
+        "fromUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "note": { "type": "string", "maxLength": 300 },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
         },
-        "ownerId": {
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deleted": { "type": "boolean" }
+      },
+      "required": ["fromUid", "toUid", "amount", "currency", "date", "createdAt", "updatedAt", "updatedBy", "deleted"]
+    },
+    "TripPackingItem": {
+      "title": "TripPackingItem",
+      "description": "A packing checklist item belonging to a shared trip.",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "completed": { "type": "boolean" },
+        "category": { "type": "string", "maxLength": 60 },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deleted": { "type": "boolean" }
+      },
+      "required": ["text", "completed", "order", "createdAt", "updatedAt", "updatedBy", "deleted"]
+    },
+    "TripNote": {
+      "title": "TripNote",
+      "description": "Shared note or booking reference card within a shared trip.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "content": { "type": "string", "maxLength": 10000 },
+        "category": { "type": "string", "maxLength": 40 },
+        "reference": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deleted": { "type": "boolean" }
+      },
+      "required": ["title", "content", "createdAt", "updatedAt", "updatedBy", "deleted"]
+    },
+    "TripComment": {
+      "title": "TripComment",
+      "description": "Collaborator comment anchored to a trip or specific item.",
+      "type": "object",
+      "properties": {
+        "targetType": { "type": "string", "enum": ["trip", "stop", "expense", "note"] },
+        "targetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "authorPhoto": { "type": "string", "maxLength": 500 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deleted": { "type": "boolean" }
+      },
+      "required": ["targetType", "authorId", "authorName", "text", "createdAt", "updatedAt", "updatedBy", "deleted"]
+    },
+    "TripActivity": {
+      "title": "TripActivity",
+      "description": "Immutable activity log entry for a shared trip.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetType": {
+          "type": "string",
+          "enum": ["trip", "stop", "expense", "packing", "note", "comment", "member", "invite"]
+        },
+        "targetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deleted": { "type": "boolean" }
+      },
+      "required": ["actorId", "actorName", "action", "targetType", "summary", "createdAt", "updatedAt", "updatedBy", "deleted"]
+    },
+    "TripInvite": {
+      "title": "TripInvite",
+      "description": "Owner-managed share invite record for joining a shared trip.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["editor", "viewer"] },
+        "token": { "type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "revoked": { "type": "boolean" },
+        "useCount": { "type": "integer" },
+        "maxUses": { "type": "integer" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deleted": { "type": "boolean" }
+      },
+      "required": ["role", "token", "createdBy", "revoked", "useCount", "createdAt", "updatedAt", "updatedBy", "deleted"]
+    },
+    "TripPresence": {
+      "title": "TripPresence",
+      "description": "Ephemeral live-viewing presence record for a collaborator on a shared trip.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "lastSeen": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "active", "lastSeen"]
+    },
+    "PublicUserProfile": {
+      "title": "PublicUserProfile",
+      "description": "Non-PII public profile (display name and avatar URL) shared among trip collaborators and invite previews.",
+      "type": "object",
+      "properties": {
+        "uid": {
           "type": "string",
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
-        "tripId": {
-          "type": "integer"
-        },
-        "text": {
+        "displayName": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 240
+          "maxLength": 120
         },
-        "completed": {
-          "type": "boolean"
-        },
-        "category": {
+        "photoURL": {
           "type": "string",
-          "maxLength": 60
-        },
-        "order": {
-          "type": "integer"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
+          "maxLength": 500
         },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
       },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "InviteLinkPreview": {
+      "title": "InviteLinkPreview",
+      "description": "Token-keyed unenumerable invite preview document allowing invited recipients to preview trip metadata and join.",
+      "type": "object",
+      "properties": {
+        "tripId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inviteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["editor", "viewer"] },
+        "inviterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inviterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "inviterPhoto": { "type": "string", "maxLength": 500 },
+        "tripName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tripDestination": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "tripStartDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "tripEndDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "tripCover": { "type": "string", "maxLength": 1000 },
+        "revoked": { "type": "boolean" },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deleted": { "type": "boolean" }
+      },
       "required": [
-        "id",
-        "ownerId",
         "tripId",
-        "text",
-        "completed",
-        "order",
+        "inviteId",
+        "role",
+        "inviterId",
+        "inviterName",
+        "tripName",
+        "tripDestination",
+        "tripStartDate",
+        "tripEndDate",
+        "revoked",
         "createdAt",
-        "updatedAt"
+        "updatedAt",
+        "updatedBy",
+        "deleted"
       ]
+    },
+    "InviteRedemption": {
+      "title": "InviteRedemption",
+      "description": "Atomic invite claim record verified during join-by-invite batches.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inviteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "token": { "type": "string", "minLength": 16, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["editor", "viewer"] },
+        "redeemedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "inviteId", "token", "role", "redeemedAt"]
+    },
+    "LegacyTrip": {
+      "title": "LegacyTrip",
+      "description": "Legacy single-user trip stored under /users/{userId}/trips.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "integer" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "destination": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "currency": { "type": "string", "minLength": 1, "maxLength": 10 },
+        "budget": { "type": "number" },
+        "exchangeRates": { "type": "object" },
+        "notes": { "type": "string", "maxLength": 10000 },
+        "documents": { "type": "array" },
+        "cover": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerId", "name", "destination", "startDate", "endDate", "currency", "budget", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}/private/profile": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private PII-isolated profile for an authenticated Wayfarer user."
+      "description": "Private PII-isolated profile for an authenticated Tripmate user."
+    },
+    "/users/{userId}/public/profile": {
+      "schema": { "$ref": "#/entities/PublicUserProfile" },
+      "description": "Non-PII display name and avatar URL readable by verified signed-in collaborators."
+    },
+    "/inviteLinks/{token}": {
+      "schema": { "$ref": "#/entities/InviteLinkPreview" },
+      "description": "Unenumerable invite preview docs keyed by secret token (>= 16 chars)."
+    },
+    "/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/CollaborativeTrip" },
+      "description": "Shared collaborative trips keyed by member UID roles."
+    },
+    "/trips/{tripId}/stops/{stopId}": {
+      "schema": { "$ref": "#/entities/TripStop" },
+      "description": "Itinerary stops, flights, lodging, and transit segments for a shared trip."
+    },
+    "/trips/{tripId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/TripExpense" },
+      "description": "Multi-currency expenses for a shared trip (hidden from viewers when hideBudgetFromViewers is true)."
+    },
+    "/trips/{tripId}/settlements/{settlementId}": {
+      "schema": { "$ref": "#/entities/TripSettlement" },
+      "description": "Recorded settlement payments between shared trip members (hidden from viewers when hideBudgetFromViewers is true)."
+    },
+    "/trips/{tripId}/packing/{itemId}": {
+      "schema": { "$ref": "#/entities/TripPackingItem" },
+      "description": "Packing checklist items for a shared trip."
+    },
+    "/trips/{tripId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/TripNote" },
+      "description": "Shared trip notes and booking document entries."
+    },
+    "/trips/{tripId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/TripComment" },
+      "description": "Collaborator comments on a shared trip."
+    },
+    "/trips/{tripId}/activity/{activityId}": {
+      "schema": { "$ref": "#/entities/TripActivity" },
+      "description": "Activity feed entries for a shared trip."
+    },
+    "/trips/{tripId}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/TripInvite" },
+      "description": "Owner-managed share invites for a shared trip."
+    },
+    "/trips/{tripId}/redemptions/{redemptionUid}": {
+      "schema": { "$ref": "#/entities/InviteRedemption" },
+      "description": "Atomic invite redemption proofs validating non-revoked, non-expired invite membership."
+    },
+    "/trips/{tripId}/presence/{presenceUid}": {
+      "schema": { "$ref": "#/entities/TripPresence" },
+      "description": "Live viewing presence heartbeats for trip collaborators."
     },
     "/users/{userId}/trips/{tripId}": {
-      "schema": { "$ref": "#/entities/Trip" },
-      "description": "User-owned trip documents containing itinerary metadata, budget, and notes."
-    },
-    "/users/{userId}/trips/{tripId}/places/{placeId}": {
-      "schema": { "$ref": "#/entities/Place" },
-      "description": "Itinerary places, flights, lodging, and transit segments belonging to a trip."
-    },
-    "/users/{userId}/trips/{tripId}/expenses/{expenseId}": {
-      "schema": { "$ref": "#/entities/Expense" },
-      "description": "Multi-currency expense records belonging to a trip."
-    },
-    "/users/{userId}/trips/{tripId}/checklistItems/{itemId}": {
-      "schema": { "$ref": "#/entities/ChecklistItem" },
-      "description": "Packing checklist items belonging to a trip."
+      "schema": { "$ref": "#/entities/LegacyTrip" },
+      "description": "Legacy single-user trip documents retained for backward read-safety."
     }
   }
 }

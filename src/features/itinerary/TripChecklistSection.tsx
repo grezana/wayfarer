@@ -1,21 +1,21 @@
-import React, { useState } from 'react';
-import { Check, ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react';
-import { useChecklist } from '../../db';
+import React, { useEffect, useState } from 'react';
+import { ListChecks, Plus, Trash2 } from 'lucide-react';
+import { useChecklist, type ChecklistItem } from '../../db';
 import {
   EL01Button,
   EL02Chip,
   EL03Input,
   EL05Card,
   EL07ProgressBar,
-  EL08IconButton,
-  EL11Checkbox,
-  EL13ListRow,
   EL14IconTile,
+  EL16Toast,
 } from '../../components/glass';
+import { SwipeableChecklistItem } from './SwipeableChecklistItem';
 
 interface TripChecklistSectionProps {
   tripId: number;
   compact?: boolean;
+  readOnly?: boolean;
 }
 
 const STARTER_PACKING_ITEMS: string[] = [
@@ -29,10 +29,11 @@ const STARTER_PACKING_ITEMS: string[] = [
 
 /**
  * SCR-02B Packing
- * Uses EL-01, EL-02, EL-03, EL-05, EL-07, EL-08, EL-11, EL-13, EL-14.
+ * Tap checkbox to check/uncheck, tap item to edit inline, swipe left to delete with undo toast.
  */
 export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
   tripId,
+  readOnly = false,
 }) => {
   const {
     items,
@@ -40,12 +41,26 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
     updateChecklistItem,
     toggleChecklistItem,
     deleteChecklistItem,
+    restoreChecklistItem,
   } = useChecklist(tripId);
 
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingText, setEditingText] = useState('');
+  const [swipedItemId, setSwipedItemId] = useState<number | null>(null);
+  const [deletedItemSnapshot, setDeletedItemSnapshot] = useState<ChecklistItem | null>(
+    null
+  );
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEditingId(null);
+    setEditingText('');
+    setSwipedItemId(null);
+    setDeletedItemSnapshot(null);
+    setToastMessage(null);
+  }, [tripId]);
 
   const completedCount = items.filter((i) => i.completed).length;
   const progress = items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
@@ -53,6 +68,7 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     const trimmed = text.trim();
     if (!trimmed || adding) return;
 
@@ -65,12 +81,14 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
         order: items.length,
       });
       setText('');
+      setSwipedItemId(null);
     } finally {
       setAdding(false);
     }
   };
 
   const handleAddStarterPack = async () => {
+    if (readOnly) return;
     const existingTexts = new Set(items.map((i) => i.text.toLowerCase()));
     let nextOrder = items.length;
     for (const starterText of STARTER_PACKING_ITEMS) {
@@ -85,9 +103,11 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
     }
   };
 
-  const startEditing = (id: number, currentText: string) => {
-    setEditingId(id);
-    setEditingText(currentText);
+  const startEditing = (item: ChecklistItem) => {
+    if (readOnly || item.id === undefined) return;
+    setSwipedItemId(null);
+    setEditingId(item.id);
+    setEditingText(item.text);
   };
 
   const cancelEditing = () => {
@@ -96,16 +116,38 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
   };
 
   const saveEditing = async () => {
-    if (editingId === null) return;
+    if (readOnly || editingId === null) return;
     const trimmed = editingText.trim();
     if (!trimmed) return;
-    await updateChecklistItem(editingId, { text: trimmed });
+    const targetId = editingId;
     setEditingId(null);
     setEditingText('');
+    await updateChecklistItem(targetId, { text: trimmed });
+  };
+
+  const handleDeleteItem = async (item: ChecklistItem) => {
+    if (readOnly || item.id === undefined) return;
+    const snapshot: ChecklistItem = { ...item };
+    if (editingId === item.id) {
+      setEditingId(null);
+      setEditingText('');
+    }
+    setSwipedItemId(null);
+    setToastMessage(null);
+    await deleteChecklistItem(item.id);
+    setDeletedItemSnapshot(snapshot);
+  };
+
+  const handleUndoDelete = async () => {
+    if (readOnly || !deletedItemSnapshot) return;
+    const snapshot = deletedItemSnapshot;
+    setDeletedItemSnapshot(null);
+    await restoreChecklistItem(snapshot);
+    setToastMessage('Packing item restored');
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 items-start">
+    <div className="grid grid-cols-1 gap-3.5 items-start">
       {/* Progress & Add Item Card (EL-05) */}
       <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3">
@@ -127,29 +169,32 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
           valueText={`${progress}%`}
         />
 
-        <form onSubmit={handleAdd} className="mt-4 flex items-center gap-2">
-          <div className="flex-1 min-w-0">
-            <EL03Input
-              placeholder="Add packing item..."
-              aria-label="Add packing item"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </div>
-          <EL01Button
-            type="submit"
-            variant="primary"
-            size="sm"
-            startIcon={<Plus size={16} strokeWidth={2} />}
-            disabled={!text.trim() || adding}
-            loading={adding}
-          >
-            Add
-          </EL01Button>
-        </form>
+        {!readOnly && (
+          <form onSubmit={handleAdd} className="mt-4 flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <EL03Input
+                placeholder="Add packing item..."
+                aria-label="Add packing item"
+                maxLength={240}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </div>
+            <EL01Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              startIcon={<Plus size={16} strokeWidth={2} />}
+              disabled={!text.trim() || adding}
+              loading={adding}
+            >
+              Add
+            </EL01Button>
+          </form>
+        )}
       </EL05Card>
 
-      {/* Checklist Rows (EL-13 + EL-11) or Empty State */}
+      {/* Checklist Cards or Empty State */}
       {items.length === 0 ? (
         <EL05Card
           style={{ borderColor: 'var(--glass-b)' }}
@@ -160,129 +205,92 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
           </EL14IconTile>
           <div className="text-[15px] font-bold text-[var(--t)]">Empty packing list</div>
           <p className="text-[13px] text-[var(--t2)] max-w-[260px]">
-            Add your own items or load a starter travel essentials list.
+            {readOnly
+              ? 'No packing items have been added to this trip yet.'
+              : 'Add your own items or load a starter travel essentials list.'}
           </p>
-          <EL01Button variant="tinted" size="sm" onClick={handleAddStarterPack}>
-            Load Travel Essentials
-          </EL01Button>
+          {!readOnly && (
+            <EL01Button variant="tinted" size="sm" onClick={handleAddStarterPack}>
+              Load Travel Essentials
+            </EL01Button>
+          )}
         </EL05Card>
       ) : (
-        <EL05Card padding="none" className="overflow-hidden">
-          <div className="divide-y divide-[var(--glass-b)]">
-            {items.map((item) => {
-              const isEditing = item.id !== undefined && editingId === item.id;
+        <div className="flex flex-col gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="label max-[699px]:!text-[10px]">
+              Checklist ({items.length})
+            </span>
+            <span className="text-[10.5px] font-medium text-[var(--t2)] truncate">
+              {readOnly ? 'View only' : 'Tap box to check · Tap item to edit · Swipe to delete'}
+            </span>
+          </div>
 
+          <div className="flex flex-col gap-2">
+            {items.map((item, idx) => {
+              const isEditing = !readOnly && item.id !== undefined && editingId === item.id;
               return (
-                <EL13ListRow
-                  key={item.id}
-                  onClick={() => {
-                    if (!isEditing && item.id !== undefined) {
-                      void toggleChecklistItem(item.id);
+                <SwipeableChecklistItem
+                  key={item.id ?? idx}
+                  item={item}
+                  readOnly={readOnly}
+                  isEditing={isEditing}
+                  editingText={editingText}
+                  onEditingTextChange={setEditingText}
+                  onStartEdit={(target) => {
+                    if (!readOnly) startEditing(target);
+                  }}
+                  onSaveEdit={() => {
+                    if (!readOnly) void saveEditing();
+                  }}
+                  onCancelEdit={cancelEditing}
+                  onToggle={(target) => {
+                    if (!readOnly && target.id !== undefined) {
+                      setSwipedItemId(null);
+                      void toggleChecklistItem(target.id);
                     }
                   }}
-                  className={[
-                    'min-h-[54px] transition-colors',
-                    isEditing ? 'cursor-default' : 'cursor-pointer hover:bg-[var(--tint)]',
-                  ].join(' ')}
-                >
-                  <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-                    <EL11Checkbox
-                      checked={item.completed}
-                      disabled={isEditing}
-                      ariaLabel={`Mark "${item.text}" as ${item.completed ? 'unpacked' : 'packed'}`}
-                      onChange={() => {
-                        if (item.id !== undefined) {
-                          void toggleChecklistItem(item.id);
-                        }
-                      }}
-                    />
-                  </div>
-
-                  {isEditing ? (
-                    <div
-                      className="flex items-center gap-1.5 flex-1 min-w-0"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex-1 min-w-0">
-                        <EL03Input
-                          autoFocus
-                          value={editingText}
-                          onChange={(e) => setEditingText(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              void saveEditing();
-                            } else if (e.key === 'Escape') {
-                              cancelEditing();
-                            }
-                          }}
-                          aria-label="Edit checklist item"
-                        />
-                      </div>
-                      <EL08IconButton
-                        variant="tinted"
-                        aria-label="Save item"
-                        disabled={!editingText.trim()}
-                        onClick={() => void saveEditing()}
-                      >
-                        <Check size={16} strokeWidth={2} />
-                      </EL08IconButton>
-                      <EL08IconButton
-                        variant="ghost"
-                        aria-label="Cancel edit"
-                        onClick={cancelEditing}
-                      >
-                        <X size={16} strokeWidth={2} />
-                      </EL08IconButton>
-                    </div>
-                  ) : (
-                    <>
-                      <span
-                        className={[
-                          'flex-1 min-w-0 text-[15px] font-medium break-words',
-                          item.completed
-                            ? 'line-through text-[var(--t2)]'
-                            : 'text-[var(--t)]',
-                        ].join(' ')}
-                      >
-                        {item.text}
-                      </span>
-
-                      <div className="flex items-center shrink-0">
-                        <EL08IconButton
-                          variant="ghost"
-                          aria-label="Edit item"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (item.id !== undefined) {
-                              startEditing(item.id, item.text);
-                            }
-                          }}
-                        >
-                          <Pencil size={15} strokeWidth={2} className="text-[var(--t2)]" />
-                        </EL08IconButton>
-
-                        <EL08IconButton
-                          variant="ghost"
-                          aria-label="Delete item"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (item.id !== undefined) {
-                              void deleteChecklistItem(item.id);
-                            }
-                          }}
-                        >
-                          <Trash2 size={15} strokeWidth={2} className="text-[var(--t2)]" />
-                        </EL08IconButton>
-                      </div>
-                    </>
-                  )}
-                </EL13ListRow>
+                  onDelete={(target) => {
+                    if (!readOnly) void handleDeleteItem(target);
+                  }}
+                  isSwipeOpen={!readOnly && item.id !== undefined && swipedItemId === item.id}
+                  onSwipeOpenChange={(open) => {
+                    if (readOnly || item.id === undefined) return;
+                    setSwipedItemId(open ? item.id : null);
+                  }}
+                />
               );
             })}
           </div>
-        </EL05Card>
+        </div>
       )}
+
+      <EL16Toast
+        open={Boolean(toastMessage)}
+        autoHideDuration={2600}
+        onClose={() => setToastMessage(null)}
+        message={toastMessage ?? ''}
+      />
+
+      {/* Delete Checklist Item Undo Toast (EL-16) */}
+      <EL16Toast
+        open={Boolean(deletedItemSnapshot)}
+        onClose={() => setDeletedItemSnapshot(null)}
+        autoHideDuration={5000}
+        icon={<Trash2 size={18} strokeWidth={2} />}
+        message={
+          deletedItemSnapshot ? `Removed "${deletedItemSnapshot.text}"` : ''
+        }
+        action={
+          <EL01Button
+            variant="tinted"
+            size="sm"
+            onClick={() => void handleUndoDelete()}
+          >
+            Undo
+          </EL01Button>
+        }
+      />
     </div>
   );
 };

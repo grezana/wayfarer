@@ -6,7 +6,9 @@ import {
   type UpdateData,
 } from 'firebase/firestore';
 import type {
+  ActivityTargetType,
   ChecklistItem,
+  CommentTargetType,
   Expense,
   ExpenseCategory,
   FlightDetails,
@@ -15,12 +17,14 @@ import type {
   NewExpense,
   NewPlace,
   NewTrip,
+  NewTripSettlement,
   Place,
   PlaceCategory,
   PlaceStatus,
   TransitDetails,
   Trip,
   TripDocument,
+  TripRole,
 } from '../db/types';
 import { getLocalISODate } from '../utils/localDate';
 
@@ -34,6 +38,29 @@ export function generateEntityId(): number {
   }
   lastIdSeed = candidate;
   return candidate;
+}
+
+export type CollabIdPrefix =
+  | 'trp'
+  | 'stp'
+  | 'exp'
+  | 'stl'
+  | 'pkg'
+  | 'nt'
+  | 'cmt'
+  | 'act'
+  | 'inv';
+
+export function generateCollabId(prefix: CollabIdPrefix): string {
+  const ts = Date.now().toString(36);
+  let rand = '';
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    rand = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+  } else {
+    rand =
+      Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 8);
+  }
+  return `${prefix}_${ts}_${rand}`.slice(0, 128);
 }
 
 export function timestampToMillis(value: unknown, fallback = Date.now()): number {
@@ -71,6 +98,24 @@ const VALID_EXPENSE_CATEGORIES: ExpenseCategory[] = [
   'activities',
   'shopping',
   'other',
+];
+
+const VALID_COMMENT_TARGET_TYPES: CommentTargetType[] = [
+  'trip',
+  'stop',
+  'expense',
+  'note',
+];
+
+const VALID_ACTIVITY_TARGET_TYPES: ActivityTargetType[] = [
+  'trip',
+  'stop',
+  'expense',
+  'packing',
+  'note',
+  'comment',
+  'member',
+  'invite',
 ];
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -187,14 +232,31 @@ function sanitizeTripCover(rawCover: string | undefined): string {
   return '';
 }
 
-export function buildTripCreatePayload(
+function sanitizeMembersMap(
+  ownerId: string,
+  members?: Record<string, TripRole>
+): Record<string, TripRole> {
+  const clean: Record<string, TripRole> = { [ownerId]: 'owner' };
+  if (!members) return clean;
+  for (const [memberUid, role] of Object.entries(members)) {
+    if (Object.keys(clean).length >= 50) break;
+    const trimmedUid = memberUid.trim();
+    if (!trimmedUid || trimmedUid === ownerId) continue;
+    if (role === 'editor' || role === 'viewer') {
+      clean[trimmedUid] = role;
+    }
+  }
+  return clean;
+}
+
+export function buildCollabTripCreatePayload(
   uid: string,
-  id: number,
-  data: NewTrip
+  data: Omit<NewTrip, 'ownerId' | 'members'> & { hideBudgetFromViewers?: boolean }
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = {
-    id: Math.trunc(id),
     ownerId: uid,
+    members: { [uid]: 'owner' as TripRole },
+    hideBudgetFromViewers: Boolean(data.hideBudgetFromViewers),
     name: clampStr(data.name, 120, 'Untitled Trip'),
     destination: clampStr(data.destination, 160, 'Destination'),
     startDate: normalizeDate(data.startDate),
@@ -203,6 +265,8 @@ export function buildTripCreatePayload(
     budget: clampNum(data.budget, 0, 1000000000, 0),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    deleted: false,
   };
 
   const rates = sanitizeExchangeRates(data.exchangeRates);
@@ -220,11 +284,14 @@ export function buildTripCreatePayload(
   return payload;
 }
 
-export function buildTripUpdatePayload(
-  changes: Partial<Omit<Trip, 'id' | 'createdAt'>>
+export function buildCollabTripUpdatePayload(
+  uid: string,
+  changes: Partial<Omit<Trip, 'id' | 'createdAt'>>,
+  options?: { isOwner?: boolean; ownerId?: string }
 ): UpdateData<DocumentData> {
   const payload: UpdateData<DocumentData> = {
     updatedAt: serverTimestamp(),
+    updatedBy: uid,
   };
 
   if ('name' in changes && changes.name !== undefined) {
@@ -262,22 +329,30 @@ export function buildTripUpdatePayload(
     payload.cover = safeCover || deleteField();
   }
 
+  if (options?.isOwner) {
+    if ('hideBudgetFromViewers' in changes && changes.hideBudgetFromViewers !== undefined) {
+      payload.hideBudgetFromViewers = Boolean(changes.hideBudgetFromViewers);
+    }
+    if ('deleted' in changes && changes.deleted !== undefined) {
+      payload.deleted = Boolean(changes.deleted);
+    }
+    if ('members' in changes && changes.members !== undefined) {
+      payload.members = sanitizeMembersMap(options.ownerId ?? uid, changes.members);
+    }
+  }
+
   return payload;
 }
 
-export function buildPlaceCreatePayload(
+export function buildCollabStopCreatePayload(
   uid: string,
-  id: number,
-  data: NewPlace
+  data: Omit<NewPlace, 'tripId'>
 ): Record<string, unknown> {
   const category = VALID_PLACE_CATEGORIES.includes(data.category)
     ? data.category
     : 'other';
 
   const payload: Record<string, unknown> = {
-    id: Math.trunc(id),
-    ownerId: uid,
-    tripId: Math.trunc(data.tripId),
     day: Math.trunc(clampNum(data.day, 0, 365, 1)),
     order: Math.trunc(clampNum(data.order, 0, 5000, 0)),
     name: clampStr(data.name, 200, 'Stop'),
@@ -286,6 +361,8 @@ export function buildPlaceCreatePayload(
     category,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    deleted: false,
   };
 
   if (data.notes?.trim()) payload.notes = data.notes.trim().slice(0, 2000);
@@ -303,11 +380,13 @@ export function buildPlaceCreatePayload(
   return payload;
 }
 
-export function buildPlaceUpdatePayload(
+export function buildCollabStopUpdatePayload(
+  uid: string,
   changes: Partial<Omit<Place, 'id' | 'tripId'>>
 ): UpdateData<DocumentData> {
   const payload: UpdateData<DocumentData> = {
     updatedAt: serverTimestamp(),
+    updatedBy: uid,
   };
 
   if ('day' in changes && changes.day !== undefined) {
@@ -358,23 +437,38 @@ export function buildPlaceUpdatePayload(
     const transit = sanitizeTransitDetails(changes.transitDetails);
     payload.transitDetails = transit ?? deleteField();
   }
+  if ('deleted' in changes && changes.deleted !== undefined) {
+    payload.deleted = Boolean(changes.deleted);
+  }
 
   return payload;
 }
 
-export function buildExpenseCreatePayload(
+function sanitizeSplitBetween(uids: string[] | undefined): string[] | undefined {
+  if (!Array.isArray(uids) || uids.length === 0) return undefined;
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const raw of uids) {
+    if (clean.length >= 50) break;
+    const trimmed = typeof raw === 'string' ? raw.trim().slice(0, 128) : '';
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      clean.push(trimmed);
+    }
+  }
+  return clean.length > 0 ? clean : undefined;
+}
+
+export function buildCollabExpenseCreatePayload(
   uid: string,
-  id: number,
-  data: NewExpense
+  data: Omit<NewExpense, 'tripId'>,
+  stopCloudId?: string
 ): Record<string, unknown> {
   const category = VALID_EXPENSE_CATEGORIES.includes(data.category)
     ? data.category
     : 'other';
 
   const payload: Record<string, unknown> = {
-    id: Math.trunc(id),
-    ownerId: uid,
-    tripId: Math.trunc(data.tripId),
     amount: clampNum(data.amount, 0.0001, 1000000000, 0.01),
     currency: clampStr(data.currency.toUpperCase(), 10, 'SGD'),
     category,
@@ -382,23 +476,43 @@ export function buildExpenseCreatePayload(
     note: clampStr(data.note, 300),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    deleted: false,
   };
 
-  if (data.placeId !== undefined && data.placeId > 0) {
-    payload.placeId = Math.trunc(data.placeId);
+  const resolvedStopId = (stopCloudId ?? data.stopId)?.trim();
+  if (resolvedStopId) {
+    payload.stopId = clampStr(resolvedStopId, 128);
   }
   if (data.paidBy?.trim()) {
     payload.paidBy = clampStr(data.paidBy, 120);
+  }
+  const cleanSplit = sanitizeSplitBetween(data.splitBetween);
+  if (cleanSplit) {
+    payload.splitBetween = cleanSplit;
+  }
+  if (
+    data.lockedFxRate !== undefined &&
+    Number.isFinite(data.lockedFxRate) &&
+    data.lockedFxRate > 0
+  ) {
+    payload.lockedFxRate = clampNum(data.lockedFxRate, 0.000001, 10000000, 1);
+  }
+  if (data.lockedHomeCurrency?.trim()) {
+    payload.lockedHomeCurrency = clampStr(data.lockedHomeCurrency.toUpperCase(), 10, 'SGD');
   }
 
   return payload;
 }
 
-export function buildExpenseUpdatePayload(
-  changes: Partial<Omit<Expense, 'id' | 'tripId'>>
+export function buildCollabExpenseUpdatePayload(
+  uid: string,
+  changes: Partial<Omit<Expense, 'id' | 'tripId'>>,
+  stopCloudId?: string | null
 ): UpdateData<DocumentData> {
   const payload: UpdateData<DocumentData> = {
     updatedAt: serverTimestamp(),
+    updatedBy: uid,
   };
 
   if ('amount' in changes && changes.amount !== undefined) {
@@ -418,35 +532,75 @@ export function buildExpenseUpdatePayload(
   if ('note' in changes && changes.note !== undefined) {
     payload.note = clampStr(changes.note, 300);
   }
-  if ('placeId' in changes) {
-    payload.placeId =
-      changes.placeId !== undefined && changes.placeId > 0
-        ? Math.trunc(changes.placeId)
-        : deleteField();
+  if (stopCloudId !== undefined) {
+    payload.stopId = stopCloudId?.trim() ? clampStr(stopCloudId, 128) : deleteField();
+  } else if ('stopId' in changes) {
+    payload.stopId = changes.stopId?.trim()
+      ? clampStr(changes.stopId, 128)
+      : deleteField();
   }
   if ('paidBy' in changes) {
     payload.paidBy = changes.paidBy?.trim()
       ? clampStr(changes.paidBy, 120)
       : deleteField();
   }
+  if ('splitBetween' in changes) {
+    const cleanSplit = sanitizeSplitBetween(changes.splitBetween);
+    payload.splitBetween = cleanSplit ?? deleteField();
+  }
+  if ('lockedFxRate' in changes) {
+    payload.lockedFxRate =
+      changes.lockedFxRate !== undefined &&
+      Number.isFinite(changes.lockedFxRate) &&
+      changes.lockedFxRate > 0
+        ? clampNum(changes.lockedFxRate, 0.000001, 10000000, 1)
+        : deleteField();
+  }
+  if ('lockedHomeCurrency' in changes) {
+    payload.lockedHomeCurrency = changes.lockedHomeCurrency?.trim()
+      ? clampStr(changes.lockedHomeCurrency.toUpperCase(), 10, 'SGD')
+      : deleteField();
+  }
+  if ('deleted' in changes && changes.deleted !== undefined) {
+    payload.deleted = Boolean(changes.deleted);
+  }
 
   return payload;
 }
 
-export function buildChecklistCreatePayload(
+export function buildCollabSettlementCreatePayload(
   uid: string,
-  id: number,
-  data: NewChecklistItem
+  data: Omit<NewTripSettlement, 'tripId'>
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = {
-    id: Math.trunc(id),
-    ownerId: uid,
-    tripId: Math.trunc(data.tripId),
+    fromUid: clampStr(data.fromUid, 128),
+    toUid: clampStr(data.toUid, 128),
+    amount: clampNum(data.amount, 0.01, 1000000000, 0.01),
+    currency: clampStr(data.currency.toUpperCase(), 10, 'SGD'),
+    date: normalizeDate(data.date),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    deleted: false,
+  };
+  if (data.note?.trim()) {
+    payload.note = clampStr(data.note, 300);
+  }
+  return payload;
+}
+
+export function buildCollabPackingCreatePayload(
+  uid: string,
+  data: Omit<NewChecklistItem, 'tripId'>
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
     text: clampStr(data.text, 240, 'Item'),
     completed: Boolean(data.completed),
     order: Math.trunc(clampNum(data.order, 0, 5000, 0)),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    deleted: false,
   };
 
   if (data.category?.trim()) {
@@ -456,11 +610,13 @@ export function buildChecklistCreatePayload(
   return payload;
 }
 
-export function buildChecklistUpdatePayload(
+export function buildCollabPackingUpdatePayload(
+  uid: string,
   changes: Partial<Omit<ChecklistItem, 'id' | 'tripId'>>
 ): UpdateData<DocumentData> {
   const payload: UpdateData<DocumentData> = {
     updatedAt: serverTimestamp(),
+    updatedBy: uid,
   };
 
   if ('text' in changes && changes.text !== undefined) {
@@ -477,6 +633,304 @@ export function buildChecklistUpdatePayload(
       ? clampStr(changes.category, 60)
       : deleteField();
   }
+  if ('deleted' in changes && changes.deleted !== undefined) {
+    payload.deleted = Boolean(changes.deleted);
+  }
 
   return payload;
 }
+
+export function buildCollabNoteCreatePayload(
+  uid: string,
+  data: {
+    title: string;
+    content: string;
+    category?: string;
+    reference?: string;
+  }
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    title: clampStr(data.title, 160, 'Note'),
+    content: (data.content ?? '').slice(0, 10000),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    deleted: false,
+  };
+
+  if (data.category?.trim()) {
+    payload.category = clampStr(data.category, 40);
+  }
+  if (data.reference?.trim()) {
+    payload.reference = clampStr(data.reference, 120);
+  }
+
+  return payload;
+}
+
+export function buildCollabNoteUpdatePayload(
+  uid: string,
+  changes: Partial<{
+    title: string;
+    content: string;
+    category?: string;
+    reference?: string;
+    deleted?: boolean;
+  }>
+): UpdateData<DocumentData> {
+  const payload: UpdateData<DocumentData> = {
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+  };
+
+  if ('title' in changes && changes.title !== undefined) {
+    payload.title = clampStr(changes.title, 160, 'Note');
+  }
+  if ('content' in changes && changes.content !== undefined) {
+    payload.content = changes.content.slice(0, 10000);
+  }
+  if ('category' in changes) {
+    payload.category = changes.category?.trim()
+      ? clampStr(changes.category, 40)
+      : deleteField();
+  }
+  if ('reference' in changes) {
+    payload.reference = changes.reference?.trim()
+      ? clampStr(changes.reference, 120)
+      : deleteField();
+  }
+  if ('deleted' in changes && changes.deleted !== undefined) {
+    payload.deleted = Boolean(changes.deleted);
+  }
+
+  return payload;
+}
+
+export function buildCollabCommentCreatePayload(
+  uid: string,
+  authorName: string,
+  authorPhoto: string | null | undefined,
+  data: {
+    targetType: CommentTargetType;
+    targetId?: string;
+    text: string;
+  }
+): Record<string, unknown> {
+  const targetType = VALID_COMMENT_TARGET_TYPES.includes(data.targetType)
+    ? data.targetType
+    : 'trip';
+  const payload: Record<string, unknown> = {
+    targetType,
+    authorId: uid,
+    authorName: clampStr(authorName, 120, 'Tripmate Member'),
+    text: clampStr(data.text, 2000, '...'),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    deleted: false,
+  };
+
+  if (data.targetId?.trim()) {
+    payload.targetId = clampStr(data.targetId, 128);
+  }
+  if (authorPhoto?.trim()) {
+    payload.authorPhoto = clampStr(authorPhoto, 500);
+  }
+
+  return payload;
+}
+
+export function buildCollabActivityCreatePayload(
+  uid: string,
+  actorName: string,
+  data: {
+    action: string;
+    targetType: ActivityTargetType;
+    targetId?: string;
+    summary: string;
+  }
+): Record<string, unknown> {
+  const targetType = VALID_ACTIVITY_TARGET_TYPES.includes(data.targetType)
+    ? data.targetType
+    : 'trip';
+  const payload: Record<string, unknown> = {
+    actorId: uid,
+    actorName: clampStr(actorName, 120, 'Tripmate Member'),
+    action: clampStr(data.action, 60, 'updated'),
+    targetType,
+    summary: clampStr(data.summary, 280, 'Updated trip'),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    deleted: false,
+  };
+
+  if (data.targetId?.trim()) {
+    payload.targetId = clampStr(data.targetId, 128);
+  }
+
+  return payload;
+}
+
+export function buildCollabInviteCreatePayload(
+  uid: string,
+  data: {
+    role: Exclude<TripRole, 'owner'>;
+    token: string;
+    maxUses?: number;
+    expiresAtMillis?: number;
+  }
+): Record<string, unknown> {
+  const role: Exclude<TripRole, 'owner'> = data.role === 'viewer' ? 'viewer' : 'editor';
+  const safeToken = clampStr(data.token.replace(/[^a-zA-Z0-9_-]/g, ''), 128);
+  const token =
+    safeToken.length >= 8 ? safeToken : `${generateCollabId('inv')}_tok`.slice(0, 48);
+
+  const payload: Record<string, unknown> = {
+    role,
+    token,
+    createdBy: uid,
+    revoked: false,
+    useCount: 0,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+    deleted: false,
+  };
+
+  if (data.maxUses !== undefined) {
+    payload.maxUses = Math.trunc(clampNum(data.maxUses, 1, 10000, 1));
+  }
+  if (data.expiresAtMillis !== undefined && Number.isFinite(data.expiresAtMillis)) {
+    payload.expiresAt = Timestamp.fromMillis(data.expiresAtMillis);
+  }
+
+  return payload;
+}
+
+const INVITE_TOKEN_ALPHABET =
+  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+
+export function generateInviteToken(length = 24): string {
+  const safeLen = Math.max(16, Math.min(64, length));
+  const bytes = new Uint8Array(safeLen);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < safeLen; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let out = 'tm_';
+  for (let i = 0; i < safeLen - 3; i += 1) {
+    out += INVITE_TOKEN_ALPHABET[bytes[i] % INVITE_TOKEN_ALPHABET.length];
+  }
+  return out;
+}
+
+export function buildPublicUserProfilePayload(user: {
+  uid: string;
+  displayName?: string | null;
+  email?: string | null;
+  photoURL?: string | null;
+}): Record<string, unknown> {
+  const fallbackName = user.email ? user.email.split('@')[0] : 'Tripmate Member';
+  const payload: Record<string, unknown> = {
+    uid: clampStr(user.uid, 128),
+    displayName: clampStr(user.displayName ?? undefined, 120, fallbackName || 'Tripmate Member'),
+    updatedAt: serverTimestamp(),
+  };
+  if (user.photoURL?.trim()) {
+    const cleanPhoto = user.photoURL.trim().slice(0, 500);
+    if (/^https?:\/\//i.test(cleanPhoto)) {
+      payload.photoURL = cleanPhoto;
+    }
+  }
+  return payload;
+}
+
+export function buildInviteLinkPreviewPayload(
+  uid: string,
+  data: {
+    tripId: string;
+    inviteId: string;
+    role: Exclude<TripRole, 'owner'>;
+    inviterName: string;
+    inviterPhoto?: string | null;
+    tripName: string;
+    tripDestination: string;
+    tripStartDate: string;
+    tripEndDate: string;
+    tripCover?: string;
+    expiresAtMillis?: number;
+  }
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    tripId: clampStr(data.tripId, 128),
+    inviteId: clampStr(data.inviteId, 128),
+    role: data.role === 'viewer' ? 'viewer' : 'editor',
+    inviterId: clampStr(uid, 128),
+    inviterName: clampStr(data.inviterName, 120, 'Trip Owner'),
+    tripName: clampStr(data.tripName, 120, 'Untitled Trip'),
+    tripDestination: clampStr(data.tripDestination, 160, 'Destination'),
+    tripStartDate: normalizeDate(data.tripStartDate),
+    tripEndDate: normalizeDate(data.tripEndDate),
+    revoked: false,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    updatedBy: clampStr(uid, 128),
+    deleted: false,
+  };
+
+  if (data.inviterPhoto?.trim() && /^https?:\/\//i.test(data.inviterPhoto.trim())) {
+    payload.inviterPhoto = data.inviterPhoto.trim().slice(0, 500);
+  }
+  const safeCover = sanitizeTripCover(data.tripCover);
+  if (safeCover) {
+    payload.tripCover = safeCover;
+  }
+  if (data.expiresAtMillis !== undefined && Number.isFinite(data.expiresAtMillis)) {
+    payload.expiresAt = Timestamp.fromMillis(data.expiresAtMillis);
+  }
+
+  return payload;
+}
+
+export function buildRedemptionCreatePayload(
+  uid: string,
+  inviteId: string,
+  token: string,
+  role: Exclude<TripRole, 'owner'>
+): Record<string, unknown> {
+  return {
+    uid: clampStr(uid, 128),
+    inviteId: clampStr(inviteId, 128),
+    token: clampStr(token, 128),
+    role: role === 'viewer' ? 'viewer' : 'editor',
+    redeemedAt: serverTimestamp(),
+  };
+}
+
+export function buildCollabPresencePayload(user: {
+  uid: string;
+  displayName?: string | null;
+  email?: string | null;
+  photoURL?: string | null;
+}, active: boolean): Record<string, unknown> {
+  const fallbackName = user.email ? user.email.split('@')[0] : 'Collaborator';
+  const payload: Record<string, unknown> = {
+    uid: clampStr(user.uid, 128),
+    displayName: clampStr(user.displayName ?? undefined, 120, fallbackName || 'Collaborator'),
+    active,
+    lastSeen: serverTimestamp(),
+  };
+  if (user.photoURL?.trim()) {
+    const cleanPhoto = user.photoURL.trim().slice(0, 500);
+    if (/^https?:\/\//i.test(cleanPhoto)) {
+      payload.photoURL = cleanPhoto;
+    }
+  }
+  return payload;
+}
+
+
