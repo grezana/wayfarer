@@ -905,10 +905,16 @@ export const TripDetailPage: React.FC = () => {
 
       {/* Phone (< 700px): Single column layout with segmented Itinerary / Packing / Notes & Docs */}
       <div className="relative z-10 flex flex-col gap-4 min-[700px]:hidden">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div
+          className={
+            trip.cloudId
+              ? 'flex flex-wrap items-start justify-between gap-3'
+              : 'flex items-start justify-between gap-3'
+          }
+        >
+          <div className={trip.cloudId ? 'min-w-[min(100%,220px)] flex-1' : 'min-w-0'}>
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="title text-[var(--t)]">{trip.name}</h1>
+              <h1 className="title text-[var(--t)] min-w-0 break-words">{trip.name}</h1>
               {trip.cloudId && (
                 <>
                   <EL02Chip
@@ -969,7 +975,7 @@ export const TripDetailPage: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 flex-wrap shrink-0 max-w-full">
             {trip.cloudId && (
               <EL01Button
                 variant="glass"

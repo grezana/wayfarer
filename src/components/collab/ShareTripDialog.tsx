@@ -7,6 +7,7 @@ import {
   Crown,
   Eye,
   Link2,
+  Link2Off,
   Pencil,
   RefreshCw,
   Share2,
@@ -17,6 +18,7 @@ import { useAuth } from '../../firebase/AuthContext';
 import {
   createTripInviteCloud,
   fetchTripInvitesCloud,
+  removeTripSharingCloud,
   revokeTripInviteCloud,
 } from '../../firebase/syncService';
 import { useMemberProfiles } from '../../firebase/useMemberProfiles';
@@ -69,6 +71,9 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
   const [creatingInvite, setCreatingInvite] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [removingSharing, setRemovingSharing] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const inFlightKeyRef = useRef<string | null>(null);
   const loadedCloudIdRef = useRef<string | null>(null);
@@ -120,6 +125,8 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
         loadedCloudIdRef.current = null;
         inFlightKeyRef.current = null;
         setInviteError(null);
+        setConfirmRemoveOpen(false);
+        setRemoveError(null);
       }
       return;
     }
@@ -292,47 +299,89 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
     }
   };
 
+  const handleConfirmRemoveSharing = async () => {
+    if (!trip || !cloudTripId || !user || !owner || removingSharing) return;
+    setRemovingSharing(true);
+    setRemoveError(null);
+    try {
+      await removeTripSharingCloud(trip.id, cloudTripId, user.uid);
+      const removedTitle = trip.name;
+      setConfirmRemoveOpen(false);
+      onNotify?.(`Removed sharing for "${removedTitle}"`);
+      onClose();
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : '';
+      const friendly =
+        raw && !raw.startsWith('{')
+          ? raw
+          : isOnline
+            ? 'Could not remove sharing right now. Please try again.'
+            : 'Connect to the internet before removing sharing.';
+      setRemoveError(friendly);
+    } finally {
+      setRemovingSharing(false);
+    }
+  };
+
   if (!trip) return null;
 
   return (
-    <EL15GlassDialog
-      open={open}
-      onClose={onClose}
-      maxWidth={500}
-      headerIcon={
-        <span
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full"
-          style={{ backgroundColor: 'var(--tint)', color: 'var(--a)' }}
-        >
-          <Users size={18} strokeWidth={2} />
-        </span>
-      }
-      title={`Share "${trip.name}"`}
-      subtitle={
-        owner
-          ? 'Invite collaborators by link or QR code'
-          : `${memberEntries.length} ${memberEntries.length === 1 ? 'member' : 'members'} in this shared trip`
-      }
-      footer={
-        <>
-          {!hideManageMembersLink && trip.id !== undefined && trip.cloudId && (
-            <EL01Button
-              variant="glass"
-              startIcon={<Users size={15} strokeWidth={2} />}
-              onClick={() => {
-                onClose();
-                navigate(`/trips/${trip.id}/members`);
-              }}
-            >
-              Manage members
+    <>
+      <EL15GlassDialog
+        open={open}
+        onClose={() => {
+          if (!removingSharing && !confirmRemoveOpen) onClose();
+        }}
+        maxWidth={500}
+        headerIcon={
+          <span
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full"
+            style={{ backgroundColor: 'var(--tint)', color: 'var(--a)' }}
+          >
+            <Users size={18} strokeWidth={2} />
+          </span>
+        }
+        title={`Share "${trip.name}"`}
+        subtitle={
+          owner
+            ? 'Invite collaborators by link or QR code'
+            : `${memberEntries.length} ${memberEntries.length === 1 ? 'member' : 'members'} in this shared trip`
+        }
+        footer={
+          <>
+            {owner && Boolean(trip.cloudId) && (
+              <EL01Button
+                variant="danger"
+                startIcon={<Link2Off size={15} strokeWidth={2} />}
+                disabled={removingSharing}
+                onClick={() => {
+                  setRemoveError(null);
+                  setConfirmRemoveOpen(true);
+                }}
+                className="sm:mr-auto"
+              >
+                Remove sharing
+              </EL01Button>
+            )}
+            {!hideManageMembersLink && trip.id !== undefined && trip.cloudId && (
+              <EL01Button
+                variant="glass"
+                startIcon={<Users size={15} strokeWidth={2} />}
+                disabled={removingSharing}
+                onClick={() => {
+                  onClose();
+                  navigate(`/trips/${trip.id}/members`);
+                }}
+              >
+                Manage members
+              </EL01Button>
+            )}
+            <EL01Button variant="primary" disabled={removingSharing} onClick={onClose}>
+              Done
             </EL01Button>
-          )}
-          <EL01Button variant="primary" onClick={onClose}>
-            Done
-          </EL01Button>
-        </>
-      }
-    >
+          </>
+        }
+      >
       <div className="flex flex-col gap-4 py-1">
         {owner ? (
           <>
@@ -603,5 +652,67 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
         </div>
       </div>
     </EL15GlassDialog>
+
+    <EL15GlassDialog
+      open={confirmRemoveOpen}
+      onClose={() => {
+        if (!removingSharing) setConfirmRemoveOpen(false);
+      }}
+      maxWidth={440}
+      headerIcon={
+        <span
+          className="inline-flex items-center justify-center w-9 h-9 rounded-full"
+          style={{
+            backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)',
+            color: 'var(--danger)',
+          }}
+        >
+          <Link2Off size={18} strokeWidth={2} />
+        </span>
+      }
+      title={`Remove sharing for "${trip.name}"?`}
+      subtitle="Switch back to a local-only trip"
+      footer={
+        <>
+          <EL01Button
+            variant="glass"
+            disabled={removingSharing}
+            onClick={() => setConfirmRemoveOpen(false)}
+          >
+            Cancel
+          </EL01Button>
+          <EL01Button
+            variant="danger"
+            loading={removingSharing}
+            startIcon={<Link2Off size={15} strokeWidth={2} />}
+            onClick={() => void handleConfirmRemoveSharing()}
+          >
+            Remove sharing
+          </EL01Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 py-1">
+        <p className="text-[14px] text-[var(--t2)] leading-relaxed">
+          All invite links and cloud sync data for{' '}
+          <strong className="text-[var(--t)]">{trip.name}</strong> will be deleted, and
+          other collaborators will lose access. Your trip, stops, expenses, and checklist
+          will stay saved on this device.
+        </p>
+        {removeError && (
+          <div
+            role="alert"
+            className="px-3 py-2.5 rounded-[12px] text-[12.5px] font-medium"
+            style={{
+              backgroundColor: 'color-mix(in srgb, var(--danger) 12%, transparent)',
+              color: 'var(--danger)',
+            }}
+          >
+            {removeError}
+          </div>
+        )}
+      </div>
+    </EL15GlassDialog>
+  </>
   );
 };

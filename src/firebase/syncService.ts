@@ -2,6 +2,7 @@ import { type User } from 'firebase/auth';
 import {
   FieldPath,
   collection,
+  deleteDoc,
   deleteField,
   doc,
   getDoc,
@@ -64,6 +65,7 @@ import {
 } from './validators';
 import { computeExpenseLockedFx } from '../features/budget/splitSettle';
 import {
+  clearPendingOpsByKeys,
   completePendingOp,
   dispatchQueuedCloudWrite,
   emitCollabConflictOnce,
@@ -80,6 +82,8 @@ export interface PublicUserProfile {
 
 const publicProfileMemoryCache = new Map<string, PublicUserProfile>();
 const publicProfileInFlight = new Map<string, Promise<PublicUserProfile | null>>();
+const removingCloudTripIds = new Set<string>();
+const sharingInFlightCloudIds = new Set<string>();
 
 export function getCachedPublicMemberProfile(
   uid: string
@@ -464,6 +468,7 @@ export async function shareLocalTripToCloud(
     }),
   });
 
+  sharingInFlightCloudIds.add(cloudTripId);
   try {
     // 1. Write parent trip doc first so subcollection security rules (`isParentEditor`/`isParentOwner`) succeed
     await setDoc(
@@ -568,6 +573,8 @@ export async function shareLocalTripToCloud(
     return cloudTripId;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, tripPath);
+  } finally {
+    sharingInFlightCloudIds.delete(cloudTripId);
   }
 }
 
@@ -752,6 +759,12 @@ export function syncSharedTripsCollectionToCache(
             }
 
             for (const { cloudId, hasPendingWrites, mapped } of remoteTrips) {
+              if (
+                removingCloudTripIds.has(cloudId) ||
+                sharingInFlightCloudIds.has(cloudId)
+              ) {
+                continue;
+              }
               const entityKey = `trip:${cloudId}`;
               if (!hasPendingWrites && !snapshot.metadata.fromCache) {
                 completePendingOp(entityKey);
@@ -794,7 +807,7 @@ export function syncSharedTripsCollectionToCache(
                   ...merged,
                   id: existing.id,
                 });
-              } else {
+              } else if (!hasPendingWrites) {
                 await db.trips.add(mapped);
               }
             }
@@ -804,6 +817,8 @@ export function syncSharedTripsCollectionToCache(
                 if (
                   row.cloudId &&
                   row.id !== undefined &&
+                  !removingCloudTripIds.has(row.cloudId) &&
+                  !sharingInFlightCloudIds.has(row.cloudId) &&
                   !remoteByCloudId.has(row.cloudId) &&
                   (row.members?.[uid] !== undefined || row.ownerId === uid)
                 ) {
@@ -838,6 +853,94 @@ interface ChildSubscriptionEntry {
 }
 
 const activeChildSubscriptions = new Map<string, ChildSubscriptionEntry>();
+const activePresenceUnsubscribes = new Map<string, Set<() => void>>();
+
+function forceUnsubscribeCloudTripListeners(cloudTripId: string): void {
+  const childEntries = Array.from(activeChildSubscriptions.entries());
+  for (const [key, entry] of childEntries) {
+    if (key.split('::')[1] === cloudTripId) {
+      try {
+        entry.unsubscribe();
+      } catch {
+        // Ignore unsubscribe cleanup errors
+      }
+      activeChildSubscriptions.delete(key);
+    }
+  }
+
+  const presenceSet = activePresenceUnsubscribes.get(cloudTripId);
+  if (presenceSet) {
+    for (const unsub of Array.from(presenceSet)) {
+      try {
+        unsub();
+      } catch {
+        // Ignore unsubscribe cleanup errors
+      }
+    }
+    activePresenceUnsubscribes.delete(cloudTripId);
+  }
+}
+
+async function handleSubcollectionListenerError(
+  cloudTripId: string,
+  subcollection: string,
+  error: unknown,
+  onError?: (err: Error) => void
+): Promise<void> {
+  const path = `trips/${cloudTripId}/${subcollection}`;
+  if (removingCloudTripIds.has(cloudTripId)) {
+    return;
+  }
+
+  const code = (error as { code?: string })?.code;
+  if (code === 'permission-denied') {
+    const uid = auth.currentUser?.uid;
+    if (!uid) {
+      return;
+    }
+    try {
+      const tripRef = doc(firestoreDb, 'trips', cloudTripId);
+      const tripSnap =
+        typeof navigator === 'undefined' || navigator.onLine
+          ? await getDocFromServer(tripRef)
+          : await getDoc(tripRef);
+      if (!tripSnap.exists()) {
+        return;
+      }
+      const data = tripSnap.data() as Record<string, unknown>;
+      if (data.deleted === true) {
+        return;
+      }
+      const members = data.members as Record<string, unknown> | undefined;
+      const memberRole = members?.[uid];
+      if (!memberRole) {
+        return;
+      }
+      if (
+        (subcollection === 'expenses' || subcollection === 'settlements') &&
+        memberRole === 'viewer' &&
+        data.hideBudgetFromViewers === true
+      ) {
+        return;
+      }
+    } catch (lookupErr) {
+      const lookupCode = (lookupErr as { code?: string })?.code;
+      if (
+        lookupCode === 'permission-denied' ||
+        lookupCode === 'unavailable' ||
+        lookupCode === 'not-found'
+      ) {
+        return;
+      }
+    }
+  }
+
+  try {
+    handleFirestoreError(error, OperationType.LIST, path);
+  } catch (wrapped) {
+    onError?.(wrapped as Error);
+  }
+}
 
 function buildChildSyncKey(
   localTripId: number,
@@ -855,6 +958,10 @@ export function acquireSharedTripChildrenSync(
   hideBudgetFromViewers: boolean,
   onError?: (err: Error) => void
 ): () => void {
+  if (removingCloudTripIds.has(cloudTripId)) {
+    return () => {};
+  }
+
   const key = buildChildSyncKey(localTripId, cloudTripId, role, hideBudgetFromViewers);
   const existing = activeChildSubscriptions.get(key);
   if (existing) {
@@ -880,10 +987,12 @@ export function acquireSharedTripChildrenSync(
       collection(firestoreDb, 'trips', cloudTripId, 'stops'),
       { includeMetadataChanges: true },
       (snapshot) => {
+        if (removingCloudTripIds.has(cloudTripId)) return;
         setFirestorePendingWritesFlag(snapshot.metadata.hasPendingWrites);
 
         stopsChain = stopsChain
           .then(async () => {
+            if (removingCloudTripIds.has(cloudTripId)) return;
             const remoteIds = new Set<string>();
             await db.transaction('rw', db.places, async () => {
               const current = await db.places.where('tripId').equals(localTripId).toArray();
@@ -975,11 +1084,7 @@ export function acquireSharedTripChildrenSync(
           .catch((err) => console.error('Stops cache sync error:', err));
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, `trips/${cloudTripId}/stops`);
-        } catch (wrapped) {
-          onError?.(wrapped as Error);
-        }
+        void handleSubcollectionListenerError(cloudTripId, 'stops', error, onError);
       }
     )
   );
@@ -993,10 +1098,12 @@ export function acquireSharedTripChildrenSync(
         collection(firestoreDb, 'trips', cloudTripId, 'expenses'),
         { includeMetadataChanges: true },
         (snapshot) => {
+          if (removingCloudTripIds.has(cloudTripId)) return;
           setFirestorePendingWritesFlag(snapshot.metadata.hasPendingWrites);
 
           expensesChain = expensesChain
             .then(async () => {
+              if (removingCloudTripIds.has(cloudTripId)) return;
               const remoteIds = new Set<string>();
               await db.transaction('rw', [db.expenses, db.places], async () => {
                 const [currentExpenses, currentPlaces] = await Promise.all([
@@ -1115,15 +1222,7 @@ export function acquireSharedTripChildrenSync(
             .catch((err) => console.error('Expenses cache sync error:', err));
         },
         (error) => {
-          try {
-            handleFirestoreError(
-              error,
-              OperationType.LIST,
-              `trips/${cloudTripId}/expenses`
-            );
-          } catch (wrapped) {
-            onError?.(wrapped as Error);
-          }
+          void handleSubcollectionListenerError(cloudTripId, 'expenses', error, onError);
         }
       )
     );
@@ -1139,10 +1238,12 @@ export function acquireSharedTripChildrenSync(
         collection(firestoreDb, 'trips', cloudTripId, 'settlements'),
         { includeMetadataChanges: true },
         (snapshot) => {
+          if (removingCloudTripIds.has(cloudTripId)) return;
           setFirestorePendingWritesFlag(snapshot.metadata.hasPendingWrites);
 
           settlementsChain = settlementsChain
             .then(async () => {
+              if (removingCloudTripIds.has(cloudTripId)) return;
               const remoteIds = new Set<string>();
               await db.transaction('rw', db.tripSettlements, async () => {
                 const current = await db.tripSettlements
@@ -1208,15 +1309,7 @@ export function acquireSharedTripChildrenSync(
             .catch((err) => console.error('Settlements cache sync error:', err));
         },
         (error) => {
-          try {
-            handleFirestoreError(
-              error,
-              OperationType.LIST,
-              `trips/${cloudTripId}/settlements`
-            );
-          } catch (wrapped) {
-            onError?.(wrapped as Error);
-          }
+          void handleSubcollectionListenerError(cloudTripId, 'settlements', error, onError);
         }
       )
     );
@@ -1231,10 +1324,12 @@ export function acquireSharedTripChildrenSync(
       collection(firestoreDb, 'trips', cloudTripId, 'packing'),
       { includeMetadataChanges: true },
       (snapshot) => {
+        if (removingCloudTripIds.has(cloudTripId)) return;
         setFirestorePendingWritesFlag(snapshot.metadata.hasPendingWrites);
 
         packingChain = packingChain
           .then(async () => {
+            if (removingCloudTripIds.has(cloudTripId)) return;
             const remoteIds = new Set<string>();
             await db.transaction('rw', db.checklistItems, async () => {
               const current = await db.checklistItems
@@ -1307,11 +1402,7 @@ export function acquireSharedTripChildrenSync(
           .catch((err) => console.error('Packing cache sync error:', err));
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, `trips/${cloudTripId}/packing`);
-        } catch (wrapped) {
-          onError?.(wrapped as Error);
-        }
+        void handleSubcollectionListenerError(cloudTripId, 'packing', error, onError);
       }
     )
   );
@@ -1323,9 +1414,11 @@ export function acquireSharedTripChildrenSync(
       collection(firestoreDb, 'trips', cloudTripId, 'notes'),
       { includeMetadataChanges: true },
       (snapshot) => {
+        if (removingCloudTripIds.has(cloudTripId)) return;
         setFirestorePendingWritesFlag(snapshot.metadata.hasPendingWrites);
         notesChain = notesChain
           .then(async () => {
+            if (removingCloudTripIds.has(cloudTripId)) return;
             await db.transaction('rw', db.tripNotes, async () => {
               const current = await db.tripNotes.where('tripId').equals(localTripId).toArray();
               const byCloudId = new Map<string, TripNote>();
@@ -1370,11 +1463,7 @@ export function acquireSharedTripChildrenSync(
           .catch((err) => console.error('Notes cache sync error:', err));
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, `trips/${cloudTripId}/notes`);
-        } catch (wrapped) {
-          onError?.(wrapped as Error);
-        }
+        void handleSubcollectionListenerError(cloudTripId, 'notes', error, onError);
       }
     )
   );
@@ -1385,8 +1474,10 @@ export function acquireSharedTripChildrenSync(
     onSnapshot(
       query(collection(firestoreDb, 'trips', cloudTripId, 'comments'), limit(150)),
       (snapshot) => {
+        if (removingCloudTripIds.has(cloudTripId)) return;
         commentsChain = commentsChain
           .then(async () => {
+            if (removingCloudTripIds.has(cloudTripId)) return;
             await db.transaction('rw', db.tripComments, async () => {
               const current = await db.tripComments
                 .where('tripId')
@@ -1430,11 +1521,7 @@ export function acquireSharedTripChildrenSync(
           .catch((err) => console.error('Comments cache sync error:', err));
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, `trips/${cloudTripId}/comments`);
-        } catch (wrapped) {
-          onError?.(wrapped as Error);
-        }
+        void handleSubcollectionListenerError(cloudTripId, 'comments', error, onError);
       }
     )
   );
@@ -1449,8 +1536,10 @@ export function acquireSharedTripChildrenSync(
         limit(50)
       ),
       (snapshot) => {
+        if (removingCloudTripIds.has(cloudTripId)) return;
         activityChain = activityChain
           .then(async () => {
+            if (removingCloudTripIds.has(cloudTripId)) return;
             await db.transaction('rw', db.tripActivity, async () => {
               const current = await db.tripActivity
                 .where('tripId')
@@ -1490,11 +1579,7 @@ export function acquireSharedTripChildrenSync(
           .catch((err) => console.error('Activity cache sync error:', err));
       },
       (error) => {
-        try {
-          handleFirestoreError(error, OperationType.LIST, `trips/${cloudTripId}/activity`);
-        } catch (wrapped) {
-          onError?.(wrapped as Error);
-        }
+        void handleSubcollectionListenerError(cloudTripId, 'activity', error, onError);
       }
     )
   );
@@ -2427,12 +2512,16 @@ export function subscribeTripPresenceCloud(
   onUpdate: (entries: TripPresenceRecord[]) => void,
   onError?: (err: Error) => void
 ): Unsubscribe {
-  const path = `trips/${cloudTripId}/presence`;
+  if (removingCloudTripIds.has(cloudTripId)) {
+    return () => {};
+  }
+
   const q = query(collection(firestoreDb, 'trips', cloudTripId, 'presence'), limit(50));
 
-  return onSnapshot(
+  const unsub = onSnapshot(
     q,
     (snapshot) => {
+      if (removingCloudTripIds.has(cloudTripId)) return;
       const list: TripPresenceRecord[] = snapshot.docs.map((d) => {
         const data = d.data();
         return {
@@ -2446,13 +2535,27 @@ export function subscribeTripPresenceCloud(
       onUpdate(list);
     },
     (error) => {
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        onError?.(wrapped as Error);
-      }
+      void handleSubcollectionListenerError(cloudTripId, 'presence', error, onError);
     }
   );
+
+  let set = activePresenceUnsubscribes.get(cloudTripId);
+  if (!set) {
+    set = new Set<() => void>();
+    activePresenceUnsubscribes.set(cloudTripId, set);
+  }
+  const wrappedUnsub = () => {
+    unsub();
+    const currentSet = activePresenceUnsubscribes.get(cloudTripId);
+    if (currentSet) {
+      currentSet.delete(wrappedUnsub);
+      if (currentSet.size === 0) {
+        activePresenceUnsubscribes.delete(cloudTripId);
+      }
+    }
+  };
+  set.add(wrappedUnsub);
+  return wrappedUnsub;
 }
 
 export async function writeTripPresenceCloud(
@@ -2461,6 +2564,7 @@ export async function writeTripPresenceCloud(
   active: boolean
 ): Promise<void> {
   if (!cloudTripId || !user?.uid) return;
+  if (removingCloudTripIds.has(cloudTripId)) return;
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   try {
     await setDoc(
@@ -3257,6 +3361,9 @@ export async function leaveSharedTripCloud(
   const activityId = generateCollabId('act');
   const safeActor = actorName.trim().slice(0, 120) || 'Collaborator';
 
+  removingCloudTripIds.add(cloudTripId);
+  forceUnsubscribeCloudTripListeners(cloudTripId);
+
   try {
     const batch = writeBatch(firestoreDb);
     batch.update(tripRef, {
@@ -3282,6 +3389,206 @@ export async function leaveSharedTripCloud(
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  } finally {
+    removingCloudTripIds.delete(cloudTripId);
   }
 }
+
+async function batchDeleteDocRefs(
+  refs: Array<ReturnType<typeof doc>>
+): Promise<void> {
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(firestoreDb);
+    refs.slice(i, i + 400).forEach((ref) => {
+      batch.delete(ref);
+    });
+    await batch.commit();
+  }
+}
+
+/**
+ * Removes sharing for a trip owned by `ownerUid`:
+ * deletes public inviteLinks, all trip subcollections, and the cloud trip doc,
+ * while preserving the owner's trip, stops, expenses, and checklist locally.
+ */
+export async function removeTripSharingCloud(
+  localTripId: number | undefined,
+  cloudTripId: string,
+  ownerUid: string
+): Promise<void> {
+  if (!cloudTripId || !ownerUid) {
+    throw new Error('Missing shared trip details.');
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new Error('Connect to the internet before removing sharing.');
+  }
+
+  removingCloudTripIds.add(cloudTripId);
+  forceUnsubscribeCloudTripListeners(cloudTripId);
+  const path = `trips/${cloudTripId}`;
+
+  try {
+    // 1. Fetch invites & delete public inviteLinks/{token} first (rules verify parent trip ownerId)
+    const invitesSnap = await getDocs(
+      collection(firestoreDb, 'trips', cloudTripId, 'invites')
+    );
+    const inviteTokens = new Set<string>();
+    for (const d of invitesSnap.docs) {
+      const tok = d.data()?.token;
+      if (typeof tok === 'string' && tok.length >= 16) {
+        inviteTokens.add(tok);
+      }
+    }
+    if (inviteTokens.size > 0) {
+      await Promise.allSettled(
+        Array.from(inviteTokens).map((tok) =>
+          deleteDoc(doc(firestoreDb, 'inviteLinks', tok))
+        )
+      );
+    }
+
+    // 2. Delete all subcollection docs while trips/{cloudTripId} still exists
+    const otherSubcollections = [
+      'stops',
+      'expenses',
+      'settlements',
+      'packing',
+      'notes',
+      'comments',
+      'activity',
+      'redemptions',
+      'presence',
+    ] as const;
+
+    const otherSnaps = await Promise.all(
+      otherSubcollections.map((sub) =>
+        getDocs(collection(firestoreDb, 'trips', cloudTripId, sub))
+      )
+    );
+
+    const refsToDelete: Array<ReturnType<typeof doc>> = invitesSnap.docs.map((d) => d.ref);
+    for (const snap of otherSnaps) {
+      for (const d of snap.docs) {
+        refsToDelete.push(d.ref);
+      }
+    }
+    if (refsToDelete.length > 0) {
+      await batchDeleteDocRefs(refsToDelete);
+    }
+
+    // 3. Unsubscribe active subcollection & presence listeners before deleting parent trip
+    //    so security rules don't reject active listeners with permission-denied mid-teardown.
+    forceUnsubscribeCloudTripListeners(cloudTripId);
+    await deleteDoc(doc(firestoreDb, 'trips', cloudTripId));
+
+    // 4. Revert owner's local Dexie trip & items back to clean local-only state
+    const targetTrip =
+      localTripId !== undefined
+        ? await db.trips.get(localTripId)
+        : await db.trips.where('cloudId').equals(cloudTripId).first();
+    const resolvedLocalId = targetTrip?.id ?? localTripId;
+
+    if (resolvedLocalId !== undefined) {
+      const entityKeysToClear = new Set<string>([`trip:${cloudTripId}`]);
+
+      await db.transaction(
+        'rw',
+        [
+          db.trips,
+          db.places,
+          db.expenses,
+          db.checklistItems,
+          db.tripNotes,
+          db.tripComments,
+          db.tripActivity,
+          db.tripInvites,
+          db.tripSettlements,
+        ],
+        async () => {
+          const [places, expenses, packing] = await Promise.all([
+            db.places.where('tripId').equals(resolvedLocalId).toArray(),
+            db.expenses.where('tripId').equals(resolvedLocalId).toArray(),
+            db.checklistItems.where('tripId').equals(resolvedLocalId).toArray(),
+          ]);
+
+          await db.trips.update(resolvedLocalId, {
+            cloudId: undefined,
+            isShared: false,
+            ownerId: undefined,
+            members: undefined,
+            hideBudgetFromViewers: undefined,
+            updatedBy: undefined,
+            updatedAt: Date.now(),
+          });
+
+          for (const p of places) {
+            if (p.cloudId) entityKeysToClear.add(`stop:${p.cloudId}`);
+            if (p.id !== undefined) {
+              if (p.deleted) {
+                await db.places.delete(p.id);
+              } else {
+                await db.places.update(p.id, {
+                  cloudId: undefined,
+                  updatedBy: undefined,
+                });
+              }
+            }
+          }
+
+          for (const e of expenses) {
+            if (e.cloudId) entityKeysToClear.add(`expense:${e.cloudId}`);
+            if (e.id !== undefined) {
+              if (e.deleted) {
+                await db.expenses.delete(e.id);
+              } else {
+                await db.expenses.update(e.id, {
+                  cloudId: undefined,
+                  stopId: undefined,
+                  paidBy: undefined,
+                  splitBetween: undefined,
+                  updatedBy: undefined,
+                });
+              }
+            }
+          }
+
+          for (const item of packing) {
+            if (item.cloudId) entityKeysToClear.add(`packing:${item.cloudId}`);
+            if (item.id !== undefined) {
+              if (item.deleted) {
+                await db.checklistItems.delete(item.id);
+              } else {
+                await db.checklistItems.update(item.id, {
+                  cloudId: undefined,
+                  updatedBy: undefined,
+                });
+              }
+            }
+          }
+
+          await db.tripNotes.where('tripId').equals(resolvedLocalId).delete();
+          await db.tripComments.where('tripId').equals(resolvedLocalId).delete();
+          await db.tripActivity.where('tripId').equals(resolvedLocalId).delete();
+          await db.tripInvites.where('tripId').equals(resolvedLocalId).delete();
+          await db.tripSettlements.where('tripId').equals(resolvedLocalId).delete();
+        }
+      );
+
+      clearPendingOpsByKeys(entityKeysToClear);
+      setFirestorePendingWritesFlag(false);
+    }
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('Connect to the internet') ||
+        error.message.includes('Missing shared trip details'))
+    ) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.DELETE, path);
+  } finally {
+    removingCloudTripIds.delete(cloudTripId);
+  }
+}
+
 

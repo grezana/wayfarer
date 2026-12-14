@@ -26,20 +26,38 @@ export interface GlassDialogProps {
 }
 
 let activeBackdropBlurCount = 0;
+let activeBodyScrollLockCount = 0;
+let savedBodyOverflow: string | null = null;
 
-function setShellBlurred(blurred: boolean) {
-  if (typeof document === 'undefined') return;
+function acquireDialogOverlayLock(): () => void {
+  if (typeof document === 'undefined') return () => {};
+
   const shell = document.getElementById('tripmate-shell');
-  if (!shell) return;
-  if (blurred) {
-    activeBackdropBlurCount += 1;
-    shell.classList.add('behind');
-  } else {
+  activeBackdropBlurCount += 1;
+  shell?.classList.add('behind');
+
+  if (activeBodyScrollLockCount === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  activeBodyScrollLockCount += 1;
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+
     activeBackdropBlurCount = Math.max(0, activeBackdropBlurCount - 1);
     if (activeBackdropBlurCount === 0) {
-      shell.classList.remove('behind');
+      document.getElementById('tripmate-shell')?.classList.remove('behind');
     }
-  }
+
+    activeBodyScrollLockCount = Math.max(0, activeBodyScrollLockCount - 1);
+    if (activeBodyScrollLockCount === 0) {
+      document.body.style.overflow = savedBodyOverflow ?? '';
+      savedBodyOverflow = null;
+    }
+  };
 }
 
 export const GlassDialog: React.FC<GlassDialogProps> = ({
@@ -113,18 +131,15 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    setShellBlurred(true);
+    const releaseOverlayLock = acquireDialogOverlayLock();
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onCloseRef.current();
       }
     };
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      setShellBlurred(false);
-      document.body.style.overflow = prevOverflow;
+      releaseOverlayLock();
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open]);
@@ -341,7 +356,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
         {footer && (
           <div
             className={[
-              'flex items-center justify-end gap-2.5 shrink-0',
+              'flex flex-wrap items-center justify-end gap-2.5 shrink-0',
               compact ? 'pt-3' : 'pt-4',
             ].join(' ')}
           >

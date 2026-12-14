@@ -223,6 +223,21 @@ export function clearAllPendingOps(): void {
   notifyStatus();
 }
 
+export function clearPendingOpsByKeys(keys: Iterable<string>): void {
+  let changed = false;
+  for (const key of keys) {
+    if (pendingOps.delete(key)) {
+      changed = true;
+    }
+    recentLocalEdits.delete(key);
+    activeEditingTargets.delete(key);
+  }
+  if (changed) {
+    persistPendingOps();
+    notifyStatus();
+  }
+}
+
 export function getPendingFieldsForEntity(entityKey: string): Set<string> | null {
   const op = pendingOps.get(entityKey);
   if (!op) return null;
