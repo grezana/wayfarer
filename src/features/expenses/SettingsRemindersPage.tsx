@@ -100,10 +100,8 @@ export const SettingsRemindersContent: React.FC = () => {
               <Bell size={18} strokeWidth={2} />
             </EL14IconTile>
             <div>
-              <h2 className="section text-[var(--t)]">
-                Reminders
-              </h2>
-              <p className="text-[12px] font-medium text-[var(--t2)]">
+              <h2 className="label text-[var(--ct)]">Reminders</h2>
+              <p className="caption">
                 Gentle local notifications &amp; glass prompts
               </p>
             </div>
@@ -130,10 +128,10 @@ export const SettingsRemindersContent: React.FC = () => {
           </EL01Button>
         )}
 
-        <div className="h-px bg-[var(--glass-b)] opacity-70" />
+        <div className="divider" />
 
         <div className="flex flex-col gap-4">
-          <span className="label">
+          <span className="caption font-bold uppercase tracking-wide">
             Reminder Types
           </span>
 
@@ -193,14 +191,14 @@ export const SettingsRemindersContent: React.FC = () => {
             />
           </div>
 
-          <div className="h-px bg-[var(--glass-b)] opacity-70 my-1" />
+          <div className="divider my-1" />
 
           <div className="flex items-center justify-between gap-2">
-            <span className="label">Shared Trip Alerts (Opt-in)</span>
+            <span className="caption font-bold uppercase tracking-wide">
+              Shared Trip Alerts (Opt-in)
+            </span>
             {!user && (
-              <span className="text-[11px] font-medium text-[var(--t2)]">
-                Sign in to sync alerts
-              </span>
+              <span className="caption">Sign in to sync alerts</span>
             )}
           </div>
 
@@ -259,10 +257,8 @@ export const SettingsRemindersContent: React.FC = () => {
             <Sparkles size={18} strokeWidth={2} />
           </EL14IconTile>
           <div>
-            <h2 className="section text-[var(--t)]">
-              Preview Alerts
-            </h2>
-            <p className="text-[12px] font-medium text-[var(--t2)]">
+            <h2 className="label text-[var(--ct)]">Preview Alerts</h2>
+            <p className="caption">
               Test any reminder dialog or budget toast layout right away
             </p>
           </div>

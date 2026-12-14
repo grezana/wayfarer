@@ -218,7 +218,7 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
             <Loader2
               size={17}
               strokeWidth={2}
-              className="animate-spin text-[var(--a)]"
+              className="animate-spin text-[var(--accent)]"
             />
           ) : undefined
         }
@@ -243,19 +243,19 @@ const GooglePlacesAutocompleteField: React.FC<PlaceSearchAutocompleteProps> = ({
               e.preventDefault();
               void handleOptionSelect(option);
             }}
-            className="flex items-start gap-2 w-full min-h-[38px] px-2.5 py-1.5 rounded-[12px] text-left hover:bg-[var(--tint)] transition-colors cursor-pointer"
+            className="!h-auto !min-h-[44px] !items-start w-full !py-2 text-left hover:bg-[var(--surface)] transition-colors cursor-pointer"
           >
             <MapPin
               size={14}
               strokeWidth={2}
-              className="text-[var(--a)] shrink-0 mt-0.5"
+              className="text-[var(--accent)] shrink-0 mt-0.5"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[12.5px] font-bold text-[var(--t)] truncate">
+              <div className="text-[13px] font-bold text-[var(--ct)] truncate">
                 {option.mainText}
               </div>
               {option.secondaryText && (
-                <div className="text-[11px] font-medium text-[var(--t2)] line-clamp-2 leading-snug">
+                <div className="caption line-clamp-2 leading-snug">
                   {option.secondaryText}
                 </div>
               )}

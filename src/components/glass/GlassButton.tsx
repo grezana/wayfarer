@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 
 /**
  * EL-01 Button
- * Uses tripmate-theme.css `.btn`, `.btn--primary`, `.btn--sm`.
+ * Uses tripmate-iris-theme.css `.btn`, `.btn--primary`, `.btn--danger`, `.glass`, `.g-sec`.
  */
 export type GlassButtonVariant = 'primary' | 'glass' | 'tinted' | 'ghost' | 'danger';
 export type GlassButtonSize = 'sm' | 'md' | 'lg';
@@ -37,32 +37,30 @@ export const GlassButton = React.forwardRef<HTMLButtonElement, GlassButtonProps>
   ) => {
     const isDisabled = disabled || loading;
 
-    const variantClass = variant === 'primary' ? 'btn--primary' : '';
-    const sizeClass = size === 'sm' ? 'btn--sm' : '';
+    const variantClass =
+      variant === 'primary'
+        ? 'btn--primary'
+        : variant === 'danger'
+          ? 'btn--danger'
+          : variant === 'glass'
+            ? 'glass g-sec'
+            : '';
+
+    const sizeClass =
+      size === 'sm' ? '!h-[var(--h-chip)] !px-4 !text-[13px]' : '';
 
     const extraStyle: React.CSSProperties | undefined =
       variant === 'tinted'
         ? {
-            background: 'var(--tint)',
-            color: 'var(--a)',
-            borderColor: 'transparent',
-            boxShadow: 'var(--hi)',
+            background: 'var(--surface)',
+            color: 'var(--accent)',
           }
-        : variant === 'danger'
+        : variant === 'ghost'
           ? {
-              background: 'var(--danger)',
-              color: '#FFFFFF',
-              borderColor: 'transparent',
+              background: 'transparent',
+              color: 'var(--ct)',
             }
-          : variant === 'ghost'
-            ? {
-                background: 'transparent',
-                borderColor: 'transparent',
-                backdropFilter: 'none',
-                WebkitBackdropFilter: 'none',
-                boxShadow: 'none',
-              }
-            : undefined;
+          : undefined;
 
     return (
       <button
@@ -75,6 +73,7 @@ export const GlassButton = React.forwardRef<HTMLButtonElement, GlassButtonProps>
           variantClass,
           sizeClass,
           fullWidth ? 'w-full' : '',
+          variant === 'ghost' ? 'hover:bg-[var(--surface)] active:bg-[var(--press)]' : '',
           className,
         ]
           .filter(Boolean)

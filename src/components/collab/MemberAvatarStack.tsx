@@ -71,7 +71,7 @@ export const MemberAvatar: React.FC<MemberAvatarProps> = ({
           height: size,
           fontSize,
           boxShadow: `0 0 0 2px ${ringColor}`,
-          backgroundColor: safePhoto ? 'var(--glass)' : tone.bg,
+          backgroundColor: safePhoto ? 'var(--surface)' : tone.bg,
           color: tone.fg,
         }}
         className="inline-flex items-center justify-center rounded-full overflow-hidden w-full h-full font-bold"
@@ -195,8 +195,8 @@ export const MemberAvatarStack: React.FC<MemberAvatarStackProps> = ({
             height: size,
             fontSize: Math.max(10, Math.round(size * 0.36)),
             boxShadow: `0 0 0 2px ${ringColor}`,
-            backgroundColor: 'var(--tint)',
-            color: 'var(--a)',
+            backgroundColor: 'var(--surface)',
+            color: 'var(--accent)',
           }}
           className="inline-flex items-center justify-center rounded-full font-bold tabular-nums shrink-0"
         >

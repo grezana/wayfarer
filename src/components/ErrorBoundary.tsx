@@ -42,20 +42,19 @@ export class ErrorBoundary extends React.Component<
       return (
         <div
           className="min-h-dvh flex items-center justify-center p-5"
-          style={{ background: 'var(--bg)', color: 'var(--t)' }}
+          style={{ background: 'var(--bg)', color: 'var(--ct)' }}
         >
           <EL05Card padding="lg" className="max-w-[420px] w-full text-center flex flex-col items-center gap-4">
             <EL14IconTile
-              className="w-12 h-12 rounded-[16px]"
               style={{ background: 'var(--danger)', color: '#FFFFFF' }}
             >
-              <AlertTriangle size={22} strokeWidth={2} />
+              <AlertTriangle size={20} strokeWidth={2} />
             </EL14IconTile>
             <div className="flex flex-col gap-1.5">
-              <h1 className="section text-[var(--t)]">
+              <h1 className="label text-[var(--ct)]">
                 Something went wrong
               </h1>
-              <p className="text-[14px] text-[var(--t2)] break-words leading-relaxed">
+              <p className="text-[14px] text-[var(--ct2)] break-words leading-relaxed">
                 {this.state.message}
               </p>
             </div>

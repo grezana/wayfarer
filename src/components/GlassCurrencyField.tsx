@@ -73,19 +73,18 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
   return (
     <div className={`relative flex flex-col gap-1.5 ${className}`}>
       {label && (
-        <label
-          htmlFor={inputId}
-          className="label px-1"
-        >
+        <label htmlFor={inputId} className="caption font-bold px-1">
           {label}
         </label>
       )}
       <div
         ref={inputBoxRef}
         className={[
-          'glass rounded-[var(--r-input)] flex items-center gap-1 transition-all duration-150',
-          compact ? 'h-[46px] min-h-[46px] px-3' : 'min-h-[56px] px-4',
-        ].join(' ')}
+          'field flex items-center gap-1 transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]',
+          compact ? '!h-[var(--h-input)] !px-3' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <input
           id={inputId}
@@ -103,17 +102,14 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
             onChange(normalize(e.target.value));
             setDropdownOpen(true);
           }}
-          className={[
-            'w-full min-w-0 bg-transparent font-bold tracking-[0.02em] uppercase text-[var(--t)] placeholder:text-[var(--t2)] outline-none focus:outline-none focus-visible:outline-none',
-            compact ? 'text-[14px]' : 'text-[15px]',
-          ].join(' ')}
+          className="w-full min-w-0 bg-transparent font-bold tracking-[0.02em] uppercase text-[var(--ct)] placeholder:text-[var(--ct2)] text-[15px] outline-none focus:outline-none focus-visible:outline-none"
         />
         <button
           type="button"
           tabIndex={-1}
           aria-label="Choose currency"
           onClick={() => setDropdownOpen((prev) => !prev)}
-          className="inline-flex items-center justify-center w-9 h-9 -mr-1.5 rounded-full text-[var(--t2)] hover:text-[var(--t)] cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center w-8 h-8 -mr-1.5 rounded-full bg-transparent border-0 text-[var(--ct2)] hover:text-[var(--ct)] cursor-pointer shrink-0"
         >
           <ChevronDown
             size={16}
@@ -128,8 +124,8 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
         anchorRef={inputBoxRef}
         onClose={() => setDropdownOpen(false)}
         align="left"
-        width={196}
-        maxHeight={190}
+        width={200}
+        maxHeight={200}
         role="listbox"
         ariaLabel="Currencies"
       >
@@ -149,17 +145,17 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
                 onChange(opt.code);
                 setDropdownOpen(false);
               }}
-              className={[
-                'flex items-center gap-2 w-full min-h-[34px] px-2.5 py-1 rounded-[12px] text-left transition-colors cursor-pointer',
+              style={
                 isSelected
-                  ? 'bg-[var(--tint)] text-[var(--a)]'
-                  : 'text-[var(--t)] hover:bg-[var(--tint)]',
-              ].join(' ')}
+                  ? { background: 'var(--surface)', color: 'var(--accent)' }
+                  : { color: 'var(--ct)' }
+              }
+              className="flex items-center gap-2 w-full min-h-[var(--h-btn)] px-3 rounded-[14px] text-left bg-transparent border-0 transition-colors cursor-pointer hover:bg-[var(--surface)]"
             >
-              <span className="text-[12.5px] font-extrabold tracking-wide w-9 shrink-0 tabular-nums">
+              <span className="text-[13px] font-extrabold tracking-wide w-9 shrink-0 tabular-nums">
                 {opt.code}
               </span>
-              <span className="text-[11.5px] font-medium text-[var(--t2)] truncate">
+              <span className="caption truncate">
                 {desc}
               </span>
             </button>

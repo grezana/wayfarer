@@ -162,12 +162,9 @@ export const CommentThreadSheet: React.FC<CommentThreadSheetProps> = ({
       onClose={onClose}
       maxWidth={480}
       headerIcon={
-        <span
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0"
-          style={{ backgroundColor: 'var(--tint)', color: 'var(--a)' }}
-        >
+        <EL14IconTile>
           <MessageSquare size={18} strokeWidth={2} />
-        </span>
+        </EL14IconTile>
       }
       title={target?.title ?? 'Comments'}
       subtitle={target?.subtitle ?? `${threadComments.length} ${threadComments.length === 1 ? 'comment' : 'comments'}`}
@@ -196,7 +193,7 @@ export const CommentThreadSheet: React.FC<CommentThreadSheetProps> = ({
           </form>
         ) : (
           <div className="flex items-center justify-between gap-3 w-full">
-            <span className="text-[12px] font-medium text-[var(--t2)]">
+            <span className="caption">
               View only — editors and owners can post comments
             </span>
             <EL01Button variant="glass" size="sm" onClick={onClose}>
@@ -212,8 +209,8 @@ export const CommentThreadSheet: React.FC<CommentThreadSheetProps> = ({
             <EL14IconTile>
               <MessageSquare size={20} strokeWidth={2} />
             </EL14IconTile>
-            <div className="text-[14.5px] font-bold text-[var(--t)]">No comments yet</div>
-            <p className="text-[12.5px] text-[var(--t2)] max-w-[260px]">
+            <div className="label text-[var(--ct)]">No comments yet</div>
+            <p className="caption max-w-[260px]">
               {canEdit
                 ? 'Leave a quick note or question for your travel companions.'
                 : 'Comments added by editors will appear here.'}
@@ -236,30 +233,29 @@ export const CommentThreadSheet: React.FC<CommentThreadSheetProps> = ({
             return (
               <div
                 key={rowKey}
-                style={{ borderRadius: 'var(--r-tile)' }}
-                className="glass px-3.5 py-2.5 flex items-start gap-2.5"
+                className="rounded-[var(--r-field)] bg-[var(--surface)] px-3.5 py-2.5 flex items-start gap-2.5"
               >
                 <MemberAvatar
                   uid={comment.authorId}
                   name={authorName}
                   photoURL={photoURL}
                   size={30}
-                  ringColor="var(--dlg)"
+                  ringColor="var(--dialog)"
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-[13px] font-bold text-[var(--t)] truncate">
+                      <span className="text-[13px] font-bold text-[var(--ct)] truncate">
                         {authorName}
                       </span>
                       {isMe && (
-                        <span className="text-[11px] font-semibold text-[var(--t2)] shrink-0">
+                        <span className="text-[11px] font-semibold text-[var(--ct2)] shrink-0">
                           (You)
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-[11px] font-medium text-[var(--t2)] tabular-nums">
+                      <span className="text-[11px] font-medium text-[var(--ct2)] tabular-nums">
                         {formatRelativeTime(comment.createdAt, nowMs)}
                       </span>
                       {canDelete && (
@@ -268,14 +264,14 @@ export const CommentThreadSheet: React.FC<CommentThreadSheetProps> = ({
                           disabled={deletingId === String(rowKey)}
                           onClick={() => void handleDelete(comment)}
                           aria-label="Delete comment"
-                          className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--t2)] hover:text-[var(--danger)] hover:bg-[var(--tint)] transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--ct2)] hover:text-[var(--danger)] hover:bg-[var(--field)] transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <Trash2 size={12.5} strokeWidth={2} />
                         </button>
                       )}
                     </div>
                   </div>
-                  <p className="mt-1 text-[13px] text-[var(--t)] whitespace-pre-wrap break-words leading-relaxed">
+                  <p className="mt-1 text-[13px] text-[var(--ct)] whitespace-pre-wrap break-words leading-relaxed">
                     {comment.text}
                   </p>
                 </div>

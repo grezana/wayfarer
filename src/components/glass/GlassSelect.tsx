@@ -81,29 +81,28 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
               onChange(opt.value);
               setOpen(false);
             }}
-            className={[
-              'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 py-1 rounded-[12px] text-left transition-colors cursor-pointer',
-              'disabled:opacity-45 disabled:cursor-not-allowed',
+            style={
               isSelected
-                ? 'bg-[var(--tint)] text-[var(--a)]'
-                : 'text-[var(--t)] hover:bg-[var(--tint)]',
-            ].join(' ')}
+                ? { background: 'var(--surface)', color: 'var(--accent)' }
+                : { color: 'var(--ct)' }
+            }
+            className="flex items-center justify-between gap-2 w-full min-h-[var(--h-btn)] px-3 rounded-[14px] text-left bg-transparent border-0 transition-colors cursor-pointer hover:bg-[var(--surface)] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <span className="flex items-center gap-2 min-w-0">
               {opt.icon && <span className="shrink-0">{opt.icon}</span>}
               <span className="min-w-0">
-                <span className="block text-[12.5px] font-semibold truncate">
+                <span className="block text-[13px] font-bold truncate">
                   {opt.label}
                 </span>
                 {opt.sublabel && (
-                  <span className="block text-[11px] font-medium text-[var(--t2)] truncate">
+                  <span className="block caption truncate">
                     {opt.sublabel}
                   </span>
                 )}
               </span>
             </span>
             {isSelected && (
-              <Check size={13} strokeWidth={2.5} className="text-[var(--a)] shrink-0" />
+              <Check size={14} strokeWidth={2.5} className="text-[var(--accent)] shrink-0" />
             )}
           </button>
         );
@@ -124,9 +123,9 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
           aria-label={ariaLabel || label}
           onClick={() => setOpen((prev) => !prev)}
           onKeyDown={handleKeyDown}
-          style={open ? { borderColor: 'var(--a)' } : undefined}
+          style={open ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' } : undefined}
           className={[
-            'glass rounded-[var(--r-pill)] min-h-[44px] min-w-0 px-4 py-1.5 flex items-center justify-between gap-2 text-left transition-all duration-150 cursor-pointer',
+            'glass g-sec rounded-[var(--r-pill)] min-h-[var(--h-btn)] min-w-0 px-4 py-1.5 flex items-center justify-between gap-2 text-left border-0 transition-shadow cursor-pointer',
             className,
           ]
             .filter(Boolean)
@@ -134,19 +133,19 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
         >
           <span className="min-w-0 flex-1 flex flex-col justify-center">
             {label && (
-              <span className="label text-[9.5px] leading-tight mb-0.5">
+              <span className="caption text-[10px] font-bold leading-tight mb-0.5">
                 {label}
               </span>
             )}
-            <span className="text-[14px] font-bold text-[var(--t)] truncate leading-snug">
+            <span className="text-[14px] font-bold text-[var(--ct)] truncate leading-snug">
               {displayText}
             </span>
           </span>
           <ChevronDown
             size={15}
             strokeWidth={2}
-            className={`text-[var(--t2)] shrink-0 transition-transform duration-150 ${
-              open ? 'rotate-180 text-[var(--a)]' : ''
+            className={`text-[var(--ct2)] shrink-0 transition-transform duration-150 ${
+              open ? 'rotate-180 text-[var(--accent)]' : ''
             }`}
           />
         </button>
@@ -158,10 +157,7 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
   return (
     <div className={['flex flex-col gap-1.5', className].filter(Boolean).join(' ')}>
       {label && (
-        <label
-          htmlFor={selectId}
-          className="label px-1"
-        >
+        <label htmlFor={selectId} className="caption font-bold px-1">
           {label}
         </label>
       )}
@@ -175,30 +171,27 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
         aria-label={ariaLabel || label}
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleKeyDown}
-        style={open ? { borderColor: 'var(--a)' } : undefined}
+        style={open ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' } : undefined}
         className={[
-          'glass rounded-[var(--r-input)] w-full flex items-center justify-between gap-2 text-left transition-all duration-150 cursor-pointer',
-          compact ? 'px-3.5 min-h-[46px] h-[46px]' : 'px-4 min-h-[48px]',
-        ].join(' ')}
+          'field w-full flex items-center justify-between gap-2 text-left transition-shadow cursor-pointer',
+          compact ? '!h-[var(--h-input)]' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         <span className="flex items-center gap-2 min-w-0 flex-1">
           {selectedOption?.icon && (
             <span className="shrink-0">{selectedOption.icon}</span>
           )}
-          <span
-            className={[
-              'font-medium text-[var(--t)] truncate',
-              compact ? 'text-[14px]' : 'text-[15px]',
-            ].join(' ')}
-          >
+          <span className="font-medium text-[var(--ct)] text-[15px] truncate">
             {displayText}
           </span>
         </span>
         <ChevronDown
           size={15}
           strokeWidth={2}
-          className={`text-[var(--t2)] shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180 text-[var(--a)]' : ''
+          className={`text-[var(--ct2)] shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180 text-[var(--accent)]' : ''
           }`}
         />
       </button>

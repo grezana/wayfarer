@@ -2,7 +2,7 @@ import React from 'react';
 
 /**
  * EL-02 Chip
- * Uses tripmate-theme.css `.chip`, `.chip--status`, `.chip--price`, `.chip--on`.
+ * Uses tripmate-iris-theme.css `.chip` (`--h-chip`, `--r-pill`, `--surface`, `--accent`, `--danger`).
  */
 export type GlassChipTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 
@@ -17,33 +17,38 @@ export interface GlassChipProps {
   ariaLabel?: string;
 }
 
-function getToneClassesAndStyle(
+function getToneStyle(
   tone: GlassChipTone,
   selected: boolean
-): { toneClass: string; style?: React.CSSProperties } {
+): React.CSSProperties {
   if (selected) {
-    return { toneClass: 'chip--on' };
+    return {
+      background: 'var(--accent)',
+      color: 'var(--on-accent)',
+    };
   }
   switch (tone) {
     case 'accent':
-      return { toneClass: 'chip--price' };
     case 'success':
       return {
-        toneClass: 'chip--status',
-        style: { background: 'var(--cat-transit)' },
+        background: 'var(--surface)',
+        color: 'var(--accent)',
       };
     case 'warning':
       return {
-        toneClass: 'chip--status',
-        style: { background: 'var(--warn)' },
+        background: '#F2A33A',
+        color: '#FFFFFF',
       };
     case 'danger':
       return {
-        toneClass: 'chip--status',
-        style: { background: 'var(--danger)' },
+        background: 'var(--danger)',
+        color: '#FFFFFF',
       };
     default:
-      return { toneClass: '' };
+      return {
+        background: 'var(--surface)',
+        color: 'var(--ct2)',
+      };
   }
 }
 
@@ -56,7 +61,7 @@ export const GlassChip: React.FC<GlassChipProps> = ({
   className = '',
   ariaLabel,
 }) => {
-  const { toneClass, style } = getToneClassesAndStyle(tone, selected);
+  const style = getToneStyle(tone, selected);
 
   if (onClick) {
     return (
@@ -67,8 +72,7 @@ export const GlassChip: React.FC<GlassChipProps> = ({
         aria-label={ariaLabel}
         style={style}
         className={[
-          'chip whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]',
-          toneClass,
+          'chip gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border-0 transition-transform duration-150 active:scale-[0.96]',
           className,
         ]
           .filter(Boolean)
@@ -84,7 +88,7 @@ export const GlassChip: React.FC<GlassChipProps> = ({
     <span
       aria-label={ariaLabel}
       style={style}
-      className={['chip whitespace-nowrap shrink-0', toneClass, className]
+      className={['chip gap-1.5 whitespace-nowrap shrink-0', className]
         .filter(Boolean)
         .join(' ')}
     >

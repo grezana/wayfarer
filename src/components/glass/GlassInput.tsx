@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 
 /**
  * EL-03 Input
- * Uses tripmate-theme.css `.input` and `.label`.
+ * Uses tripmate-iris-theme.css `.field`, `.search`, `.message-input`, and `.caption`.
  */
 export interface GlassInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size'> {
@@ -12,6 +12,7 @@ export interface GlassInputProps
   helperText?: string;
   error?: boolean;
   compact?: boolean;
+  variant?: 'field' | 'search' | 'message';
   containerClassName?: string;
 }
 
@@ -24,6 +25,7 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
       helperText,
       error = false,
       compact = false,
+      variant = 'field',
       containerClassName = '',
       className = '',
       id,
@@ -34,24 +36,38 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
     const generatedId = useId();
     const inputId = id ?? generatedId;
 
+    const surfaceClass =
+      variant === 'search'
+        ? 'search glass g-bar flex items-center gap-2 w-full transition-shadow'
+        : variant === 'message'
+          ? 'message-input flex items-center gap-2 w-full px-4 transition-shadow'
+          : [
+              'field flex items-center gap-2 w-full transition-shadow',
+              compact ? '!h-[var(--h-input)]' : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+
     return (
       <div className={['flex flex-col gap-1.5', containerClassName].filter(Boolean).join(' ')}>
         {label && (
-          <label htmlFor={inputId} className="label px-1">
+          <label htmlFor={inputId} className="caption font-bold px-1">
             {label}
           </label>
         )}
         <div
-          style={error ? { borderColor: 'var(--danger)' } : undefined}
+          style={
+            error
+              ? { boxShadow: 'inset 0 0 0 1.5px var(--danger)' }
+              : undefined
+          }
           className={[
-            'input flex items-center gap-2 w-full',
-            compact ? '!h-[46px] !px-3.5 text-[14px]' : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
+            surfaceClass,
+            'focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]',
+          ].join(' ')}
         >
           {leadingIcon && (
-            <span className="inline-flex items-center text-[var(--t2)] shrink-0">
+            <span className="inline-flex items-center text-[var(--ct2)] shrink-0">
               {leadingIcon}
             </span>
           )}
@@ -59,8 +75,8 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
             ref={ref}
             id={inputId}
             className={[
-              'w-full min-w-0 bg-transparent text-[var(--t)] placeholder:text-[var(--t2)]',
-              'outline-none focus:outline-none focus-visible:outline-none disabled:opacity-60',
+              'w-full min-w-0 bg-transparent text-[var(--ct)] placeholder:text-[var(--ct2)] font-medium text-[15px]',
+              'outline-none focus:outline-none focus-visible:outline-none disabled:opacity-40',
               className,
             ].join(' ')}
             {...rest}
@@ -71,8 +87,8 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
         </div>
         {helperText && (
           <span
-            className="px-1 text-[12px]"
-            style={{ color: error ? 'var(--danger)' : 'var(--t2)' }}
+            className="caption px-1"
+            style={{ color: error ? 'var(--danger)' : 'var(--ct2)' }}
           >
             {helperText}
           </span>

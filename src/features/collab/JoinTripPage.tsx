@@ -177,7 +177,7 @@ export const JoinTripPage: React.FC = () => {
     return (
       <div className="flex flex-1 items-center justify-center py-16">
         <div
-          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
           role="status"
           aria-label="Loading trip invite"
         />
@@ -193,23 +193,28 @@ export const JoinTripPage: React.FC = () => {
     return (
       <div className="flex flex-1 items-center justify-center py-8">
         <EL05Card className="w-full max-w-[460px] text-center flex flex-col items-center gap-3.5 py-8">
-          <EL14IconTile>
+          <EL14IconTile
+            style={{
+              background: isExpired ? '#F2A33A' : 'var(--danger)',
+              color: '#FFFFFF',
+            }}
+          >
             {isExpired ? (
-              <Clock size={24} strokeWidth={2} className="text-[var(--warn)]" />
+              <Clock size={20} strokeWidth={2} />
             ) : isRevoked ? (
-              <ShieldAlert size={24} strokeWidth={2} className="text-[var(--danger)]" />
+              <ShieldAlert size={20} strokeWidth={2} />
             ) : (
-              <Link2Off size={24} strokeWidth={2} className="text-[var(--danger)]" />
+              <Link2Off size={20} strokeWidth={2} />
             )}
           </EL14IconTile>
-          <h2 className="card-title text-[var(--t)]">
+          <h2 className="label text-[var(--ct)]">
             {isExpired
               ? 'Invite link expired'
               : isRevoked
                 ? 'Invite link revoked'
                 : 'Invalid invite link'}
           </h2>
-          <p className="max-w-[340px] text-[14px] text-[var(--t2)] leading-relaxed">
+          <p className="max-w-[340px] text-[14px] text-[var(--ct2)] leading-relaxed">
             {isExpired
               ? 'This invite link has passed its 7-day expiration window. Ask the trip owner to send a fresh invite link.'
               : isRevoked
@@ -299,27 +304,27 @@ export const JoinTripPage: React.FC = () => {
 
           {/* Trip Preview Info */}
           <div className="flex flex-col gap-1.5">
-            <span className="label">TRIP INVITATION</span>
-            <h2 className="card-title text-[var(--t)] break-words">
+            <span className="caption font-bold uppercase tracking-wide">TRIP INVITATION</span>
+            <h2 className="label text-[var(--ct)] break-words">
               {preview.tripName}
             </h2>
             {preview.tripDestination && (
-              <p className="flex items-center gap-2 text-[14px] font-medium text-[var(--t2)]">
+              <p className="flex items-center gap-2 text-[14px] font-medium text-[var(--ct2)]">
                 <MapPin
                   size={15}
                   strokeWidth={2}
-                  className="shrink-0 text-[var(--a)]"
+                  className="shrink-0 text-[var(--accent)]"
                   aria-hidden="true"
                 />
                 <span>{preview.tripDestination}</span>
               </p>
             )}
             {dateRangeText && (
-              <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--t2)] tabular-nums">
+              <p className="flex items-center gap-2 text-[13px] font-medium text-[var(--ct2)] tabular-nums">
                 <Calendar
                   size={15}
                   strokeWidth={2}
-                  className="shrink-0 text-[var(--a)]"
+                  className="shrink-0 text-[var(--accent)]"
                   aria-hidden="true"
                 />
                 <span>{dateRangeText}</span>
@@ -328,22 +333,19 @@ export const JoinTripPage: React.FC = () => {
           </div>
 
           {/* Inviter + Role Summary */}
-          <div
-            className="glass px-3.5 py-3 flex items-center gap-3"
-            style={{ borderRadius: 'var(--r-tile)' }}
-          >
+          <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-3.5 py-3 flex items-center gap-3">
             <MemberAvatar
               uid={preview.inviterId}
               name={preview.inviterName}
               photoURL={preview.inviterPhoto}
               size={40}
-              ringColor="var(--bg)"
+              ringColor="var(--elevated)"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[13.5px] font-bold text-[var(--t)] truncate">
+              <div className="text-[13.5px] font-bold text-[var(--ct)] truncate">
                 Invited by {preview.inviterName}
               </div>
-              <div className="text-[12px] text-[var(--t2)] mt-0.5">
+              <div className="caption mt-0.5">
                 {isEditorInvite
                   ? 'You will be able to view and edit stops, packing, and expenses.'
                   : 'You will have read-only access to view itinerary and packing.'}
@@ -354,9 +356,9 @@ export const JoinTripPage: React.FC = () => {
           {joinError && (
             <div
               role="alert"
-              className="px-3.5 py-2.5 rounded-[14px] text-[13px] font-medium"
+              className="px-3.5 py-2.5 rounded-[var(--r-field)] text-[13px] font-medium"
               style={{
-                backgroundColor: 'color-mix(in srgb, var(--danger) 12%, transparent)',
+                backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)',
                 color: 'var(--danger)',
               }}
             >
@@ -370,7 +372,7 @@ export const JoinTripPage: React.FC = () => {
               <>
                 <div
                   className="flex items-center gap-2 text-[12.5px] font-semibold"
-                  style={{ color: 'var(--cat-transit)' }}
+                  style={{ color: 'var(--accent)' }}
                 >
                   <CheckCircle2 size={15} strokeWidth={2.2} />
                   <span>You already belong to this trip</span>
@@ -387,7 +389,7 @@ export const JoinTripPage: React.FC = () => {
             ) : (
               <>
                 {!user && (
-                  <p className="text-[12.5px] text-[var(--t2)] text-center">
+                  <p className="caption text-center">
                     Sign in with Google first to accept this trip invite.
                   </p>
                 )}

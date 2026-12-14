@@ -258,7 +258,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
             className="text-[16px] font-bold tabular-nums"
             trailingElement={
               isForeign && isValid ? (
-                <span className="text-[11px] font-semibold text-[var(--t2)] whitespace-nowrap tabular-nums">
+                <span className="text-[11px] font-semibold text-[var(--ct2)] whitespace-nowrap tabular-nums">
                   {hasConfiguredRate
                     ? `≈ ${formatCurrency(convertedAmount, baseDisplayCurrency)}`
                     : '1:1'}
@@ -270,7 +270,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
 
         {/* Category Chips */}
         <div className="flex flex-col gap-1.5">
-          <span className="label px-1">Category</span>
+          <span className="caption font-bold uppercase tracking-wide px-1">Category</span>
           <div className="flex flex-wrap gap-1.5">
             {EXPENSE_CATEGORIES.map((cat) => {
               const selected = category === cat.value;
@@ -284,15 +284,16 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
                     selected
                       ? {
                           backgroundColor: cat.color,
-                          borderColor: cat.color,
                           color: '#FFFFFF',
                         }
                       : undefined
                   }
                   className={[
-                    'chip inline-flex items-center gap-1.5 min-h-[34px] !px-3 !py-1 text-[12px] font-bold transition-all duration-150 cursor-pointer active:scale-[0.97]',
-                    selected ? 'chip--status' : 'text-[var(--t)]',
-                  ].join(' ')}
+                    'chip gap-1.5 transition-transform duration-150 cursor-pointer active:scale-[0.96]',
+                    selected ? '' : 'bg-[var(--surface)] text-[var(--ct)]',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 >
                   <span style={{ color: selected ? '#FFFFFF' : cat.color }}>
                     {getExpenseCategoryLucideIcon(cat.value, 13)}
@@ -325,7 +326,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
 
         {/* Split Row */}
         {isSharedTrip && memberUids.length > 0 ? (
-          <div className="glass rounded-[var(--r-input)] px-3 py-2 flex flex-col gap-2">
+          <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-3 py-2.5 flex flex-col gap-2">
             <button
               type="button"
               onClick={() => setSplitExpanded((prev) => !prev)}
@@ -333,12 +334,12 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
               className="flex items-center justify-between gap-2 w-full text-left cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <Users size={14} strokeWidth={2.1} className="text-[var(--a)] shrink-0" />
-                <span className="text-[12px] font-bold text-[var(--t)] shrink-0">
+                <Users size={14} strokeWidth={2.1} className="text-[var(--accent)] shrink-0" />
+                <span className="text-[12px] font-bold text-[var(--ct)] shrink-0">
                   Split
                 </span>
-                <span className="text-[11.5px] font-medium text-[var(--t2)] truncate">
-                  Paid by <strong className="text-[var(--t)]">{getMemberLabel(paidBy)}</strong> ·{' '}
+                <span className="text-[11.5px] font-medium text-[var(--ct2)] truncate">
+                  Paid by <strong className="text-[var(--ct)]">{getMemberLabel(paidBy)}</strong> ·{' '}
                   {allMembersSelected
                     ? `Equal (${activeSplitUids.length})`
                     : `${activeSplitUids.length} of ${memberUids.length}`}
@@ -346,22 +347,24 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 {isValid && perPersonHomeShare > 0 && (
-                  <span className="text-[11px] font-bold text-[var(--a)] tabular-nums">
+                  <span className="text-[11px] font-bold text-[var(--accent)] tabular-nums">
                     {formatCurrency(perPersonHomeShare, homeCurrency)}/ea
                   </span>
                 )}
                 {splitExpanded ? (
-                  <ChevronUp size={15} strokeWidth={2} className="text-[var(--t2)]" />
+                  <ChevronUp size={15} strokeWidth={2} className="text-[var(--ct2)]" />
                 ) : (
-                  <ChevronDown size={15} strokeWidth={2} className="text-[var(--t2)]" />
+                  <ChevronDown size={15} strokeWidth={2} className="text-[var(--ct2)]" />
                 )}
               </div>
             </button>
 
             {splitExpanded && (
-              <div className="pt-2 border-t border-[var(--glass-b)] flex flex-col gap-2.5">
+              <div className="pt-2 border-t border-[var(--divider)] flex flex-col gap-2.5">
                 <div className="flex flex-col gap-1">
-                  <span className="label !text-[10px]">Paid by</span>
+                  <span className="caption font-bold uppercase tracking-wide !text-[10px]">
+                    Paid by
+                  </span>
                   <div className="flex flex-wrap gap-1.5">
                     {memberUids.map((uid) => {
                       const selected = paidBy === uid;
@@ -374,10 +377,10 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
                           onClick={() => setPaidBy(uid)}
                           aria-pressed={selected}
                           className={[
-                            'chip inline-flex items-center gap-1.5 min-h-[30px] !px-2.5 !py-1 text-[11.5px] font-bold transition-all cursor-pointer',
+                            'chip gap-1.5 !px-2.5 !text-[12px] transition-transform cursor-pointer active:scale-[0.96]',
                             selected
-                              ? '!bg-[var(--a)] !border-[var(--a)] !text-white'
-                              : 'text-[var(--t)]',
+                              ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                              : 'bg-[var(--elevated)] text-[var(--ct)]',
                           ].join(' ')}
                         >
                           <MemberAvatar
@@ -385,7 +388,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
                             name={profile?.displayName || label}
                             photoURL={profile?.photoURL}
                             size={16}
-                            ringColor={selected ? 'var(--a)' : 'var(--bg)'}
+                            ringColor={selected ? 'var(--accent)' : 'var(--elevated)'}
                           />
                           <span>{label}</span>
                         </button>
@@ -396,12 +399,14 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
 
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="label !text-[10px]">Split equally between</span>
+                    <span className="caption font-bold uppercase tracking-wide !text-[10px]">
+                      Split equally between
+                    </span>
                     {!allMembersSelected && (
                       <button
                         type="button"
                         onClick={() => setSplitBetween(memberUids)}
-                        className="text-[11px] font-bold text-[var(--a)] hover:underline cursor-pointer"
+                        className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
                       >
                         Select all ({memberUids.length})
                       </button>
@@ -418,11 +423,16 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
                           type="button"
                           onClick={() => toggleSplitMember(uid)}
                           aria-pressed={included}
-                          className={[
-                            'chip inline-flex items-center gap-1.5 min-h-[30px] !px-2.5 !py-1 text-[11.5px] font-bold transition-all cursor-pointer',
+                          style={
                             included
-                              ? 'bg-[var(--tint)] border-[var(--a)] text-[var(--a)]'
-                              : 'text-[var(--t2)] opacity-70',
+                              ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' }
+                              : undefined
+                          }
+                          className={[
+                            'chip gap-1.5 !px-2.5 !text-[12px] transition-all cursor-pointer active:scale-[0.96]',
+                            included
+                              ? 'bg-[var(--elevated)] text-[var(--accent)]'
+                              : 'bg-[var(--elevated)] text-[var(--ct2)] opacity-70',
                           ].join(' ')}
                         >
                           <MemberAvatar
@@ -430,7 +440,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
                             name={profile?.displayName || label}
                             photoURL={profile?.photoURL}
                             size={16}
-                            ringColor="var(--bg)"
+                            ringColor="var(--elevated)"
                           />
                           <span>{label}</span>
                           {included && <Check size={12} strokeWidth={2.5} />}
@@ -443,15 +453,15 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
             )}
           </div>
         ) : (
-          <div className="glass rounded-[var(--r-input)] px-3 py-2 flex items-center justify-between gap-2">
+          <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-3 py-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <Users size={14} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
-              <span className="text-[12px] font-bold text-[var(--t)]">Split</span>
+              <Users size={14} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
+              <span className="text-[12px] font-bold text-[var(--ct)]">Split</span>
             </div>
             <EL02Chip
               tone="neutral"
               label="Just you · Local trip"
-              className="!min-h-[24px] !px-2.5 !py-0.5 !text-[11px]"
+              className="!h-6 !px-2.5 !text-[11px]"
             />
           </div>
         )}

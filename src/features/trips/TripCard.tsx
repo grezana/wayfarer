@@ -24,7 +24,7 @@ import { MemberAvatarStack } from '../../components/collab/MemberAvatarStack';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { convertTripBudgetToCurrency } from '../expenses/expenseCategories';
-import { formatCurrency, getTripDurationDays } from './tripCovers';
+import { formatCurrency, getTripDurationDays, resolveCoverStyle } from './tripCovers';
 
 function formatFromToDate(startDate: string, endDate: string): string {
   const cleanStart = startDate?.replace(/\s*\([^)]*\)/g, '').trim() ?? '';
@@ -54,26 +54,11 @@ function formatFromToDate(startDate: string, endDate: string): string {
   return `${startStr} – ${endStr}`.replace(/\s*\([^)]*\)/g, '').trim();
 }
 
-/**
- * Maps trip cover preset IDs strictly to THM-01..06 tokens in tripmate-theme.css.
- */
-const THEME_TOKEN_MAP: Record<string, string> = {
-  'teal-lagoon': 'var(--thm-1)',
-  'sunset-coral': 'var(--thm-2)',
-  'alpine-fjord': 'var(--thm-3)',
-  'bamboo-grove': 'var(--thm-4)',
-  'amber-dunes': 'var(--thm-5)',
-  'twilight-plum': 'var(--thm-6)',
-};
-
-function resolveThemeToken(cover?: string): { themeVar: string; imageUrl: string | null } {
-  if (cover && THEME_TOKEN_MAP[cover]) {
-    return { themeVar: THEME_TOKEN_MAP[cover], imageUrl: null };
+function parseCover(cover?: string): { gradientStyle: string | null; imageUrl: string | null } {
+  if (cover && /^https?:\/\//i.test(cover.trim())) {
+    return { gradientStyle: null, imageUrl: cover.trim() };
   }
-  if (cover && !cover.startsWith('linear-gradient')) {
-    return { themeVar: 'var(--thm-3)', imageUrl: cover };
-  }
-  return { themeVar: 'var(--thm-1)', imageUrl: null };
+  return { gradientStyle: resolveCoverStyle(cover), imageUrl: null };
 }
 
 const imageLuminanceCache = new Map<string, number>();
@@ -109,7 +94,6 @@ function sampleCoverImageLuminance(img: HTMLImageElement): number | null {
 
     ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
 
-    // Sample the vertical band behind the TripCard h2 heading (~25%-66%)
     const { data } = ctx.getImageData(0, 6, width, 10);
     let totalLum = 0;
     let count = 0;
@@ -170,15 +154,13 @@ function useImageHeadingTone(
 
   if (!imageUrl) return null;
 
-  // In dark mode, card backdrop + scrim keeps the title zone dark, so white heading stays high-contrast.
   if (resolvedMode === 'dark') {
     const effectiveDarkLum = (rawLuminance ?? 0.35) * 0.22 + 0.03 * 0.78;
     return effectiveDarkLum > 0.52 ? 'black' : 'white';
   }
 
-  // In light mode, dark/medium-rich images (lum <= 0.60) use crisp white; bright/pale images (> 0.60) use black.
   const sampled = rawLuminance ?? 0.38;
-  return sampled > 0.60 ? 'black' : 'white';
+  return sampled > 0.6 ? 'black' : 'white';
 }
 
 interface TripCardProps {
@@ -190,6 +172,10 @@ interface TripCardProps {
   onManageMembers?: (trip: Trip) => void;
 }
 
+/**
+ * SCR-01 TripCard
+ * Uses Iris EL-05 `.card.soft-shadow`, EL-02 `.chip`, EL-08 `.icon-btn`, and `.divider`.
+ */
 export const TripCard: React.FC<TripCardProps> = ({
   trip,
   onSelect,
@@ -204,7 +190,7 @@ export const TripCard: React.FC<TripCardProps> = ({
   const { resolvedMode } = useThemePreference();
   const { defaultCurrency } = useCurrencyPreference();
 
-  const { themeVar, imageUrl } = resolveThemeToken(trip.cover);
+  const { gradientStyle, imageUrl } = parseCover(trip.cover);
   const headingTone = useImageHeadingTone(imageUrl, resolvedMode);
   const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
   const displayBudget = convertTripBudgetToCurrency(trip, defaultCurrency);
@@ -231,14 +217,28 @@ export const TripCard: React.FC<TripCardProps> = ({
     <EL05Card
       padding="none"
       interactive
-      themeColor={imageUrl ? undefined : themeVar}
-      className="group relative flex flex-col justify-between overflow-hidden min-h-[218px]"
+      className="group relative flex flex-col justify-between overflow-hidden min-h-[208px]"
     >
+      {/* Subtle preset cover accent strip/tint when no custom photo */}
+      {!imageUrl && gradientStyle && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-20 dark:opacity-30"
+          style={{
+            background: gradientStyle,
+            maskImage:
+              'linear-gradient(155deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0) 85%)',
+            WebkitMaskImage:
+              'linear-gradient(155deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0) 85%)',
+          }}
+        />
+      )}
+
       {imageUrl && (
         <>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-85 brightness-[0.86] contrast-[1.06] dark:opacity-55 dark:brightness-100 dark:contrast-100 transition-opacity duration-300"
+            className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-85 dark:opacity-55 transition-opacity duration-300"
             style={{
               backgroundImage: `url("${imageUrl}")`,
               maskImage:
@@ -247,24 +247,22 @@ export const TripCard: React.FC<TripCardProps> = ({
                 'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.62) 48%, rgba(0,0,0,0.08) 88%, rgba(0,0,0,0) 100%)',
             }}
           />
-          {/* Light mode gradient overlay: darker top/mid tint behind white headings, lighter base behind black headings */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 dark:hidden"
             style={{
               background:
                 headingTone === 'black'
-                  ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, color-mix(in srgb, var(--bg) 38%, transparent) 46%, color-mix(in srgb, var(--bg) 86%, transparent) 100%)'
-                  : 'linear-gradient(180deg, rgba(15, 23, 42, 0.22) 0%, rgba(15, 23, 42, 0.24) 48%, color-mix(in srgb, var(--bg) 68%, transparent) 78%, color-mix(in srgb, var(--bg) 92%, transparent) 100%)',
+                  ? 'linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, color-mix(in srgb, var(--elevated) 40%, transparent) 46%, color-mix(in srgb, var(--elevated) 90%, transparent) 100%)'
+                  : 'linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0.24) 48%, color-mix(in srgb, var(--elevated) 72%, transparent) 78%, color-mix(in srgb, var(--elevated) 95%, transparent) 100%)',
             }}
           />
-          {/* Dark mode gradient overlay: unchanged */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 hidden dark:block"
             style={{
               background:
-                'linear-gradient(180deg, color-mix(in srgb, var(--bg) 22%, transparent) 0%, color-mix(in srgb, var(--bg) 52%, transparent) 55%, color-mix(in srgb, var(--bg) 82%, transparent) 100%)',
+                'linear-gradient(180deg, color-mix(in srgb, var(--elevated) 24%, transparent) 0%, color-mix(in srgb, var(--elevated) 58%, transparent) 55%, color-mix(in srgb, var(--elevated) 88%, transparent) 100%)',
             }}
           />
         </>
@@ -274,7 +272,7 @@ export const TripCard: React.FC<TripCardProps> = ({
       <button
         type="button"
         onClick={() => onSelect(trip)}
-        className="relative z-10 flex h-full w-full flex-col justify-between p-[22px] text-left cursor-pointer"
+        className="relative z-10 flex h-full w-full flex-col justify-between p-4 text-left bg-transparent border-0 cursor-pointer"
       >
         {/* Top Row: Total trip days chip + Shared badge + Member avatar stack (EL-02) */}
         <div className="flex items-center flex-wrap gap-2 pr-12">
@@ -301,6 +299,7 @@ export const TripCard: React.FC<TripCardProps> = ({
                 ownerId={trip.ownerId}
                 profiles={memberProfiles}
                 currentUid={user?.uid}
+                ringColor="var(--elevated)"
                 maxVisible={3}
                 size={24}
               />
@@ -308,25 +307,25 @@ export const TripCard: React.FC<TripCardProps> = ({
           )}
         </div>
 
-        {/* Middle: Name (.card-title 24px/800) + MapPin + Destination */}
+        {/* Middle: Name + MapPin + Destination */}
         <div className="mt-5 mb-4 min-w-0">
           <h2
-            className="card-title truncate transition-colors duration-200"
+            className="text-[20px] leading-[26px] font-extrabold truncate transition-colors duration-200"
             style={
               headingTone === 'white'
                 ? { color: '#FFFFFF', textShadow: '0 1px 12px rgba(0, 0, 0, 0.42)' }
                 : headingTone === 'black'
-                  ? { color: '#09090B', textShadow: '0 1px 10px rgba(255, 255, 255, 0.32)' }
-                  : { color: 'var(--t)' }
+                  ? { color: '#000000', textShadow: '0 1px 10px rgba(255, 255, 255, 0.32)' }
+                  : { color: 'var(--ct)' }
             }
           >
             {trip.name}
           </h2>
-          <div className="mt-2 flex items-center gap-2 text-[var(--t2)] min-w-0">
+          <div className="mt-1.5 flex items-center gap-2 text-[var(--ct2)] min-w-0">
             <MapPin
-              size={16}
+              size={15}
               strokeWidth={2}
-              className="shrink-0 text-[var(--a)]"
+              className="shrink-0 text-[var(--accent)]"
               aria-hidden="true"
             />
             <span
@@ -335,7 +334,7 @@ export const TripCard: React.FC<TripCardProps> = ({
                 headingTone === 'white'
                   ? { color: '#FFFFFF', textShadow: '0 1px 10px rgba(0, 0, 0, 0.42)' }
                   : headingTone === 'black'
-                    ? { color: '#09090B', textShadow: '0 1px 8px rgba(255, 255, 255, 0.32)' }
+                    ? { color: '#000000', textShadow: '0 1px 8px rgba(255, 255, 255, 0.32)' }
                     : undefined
               }
             >
@@ -344,11 +343,11 @@ export const TripCard: React.FC<TripCardProps> = ({
           </div>
         </div>
 
-        {/* Bottom Row: Calendar + Dates left, Budget chip (EL-02 .chip--price) right */}
-        <div className="flex items-center justify-between gap-2.5 pt-3.5 border-t border-[var(--glass-b)]">
-          <div className="flex items-center gap-1.5 text-[var(--t2)] min-w-0">
-            <Calendar size={15} strokeWidth={2} className="shrink-0" aria-hidden="true" />
-            <span className="text-[12px] font-medium tabular-nums truncate">
+        {/* Bottom Row: Calendar + Dates left, Budget chip right */}
+        <div className="flex items-center justify-between gap-2.5 pt-3 border-t border-[var(--divider)]">
+          <div className="flex items-center gap-1.5 text-[var(--ct2)] min-w-0">
+            <Calendar size={14} strokeWidth={2} className="shrink-0" aria-hidden="true" />
+            <span className="caption font-medium tabular-nums truncate">
               {formatFromToDate(trip.startDate, trip.endDate)}
             </span>
           </div>
@@ -368,7 +367,7 @@ export const TripCard: React.FC<TripCardProps> = ({
 
       {/* Top-right overflow menu button (EL-08 IconButton) */}
       {hasMenuItems && (
-        <div ref={menuContainerRef} className="absolute top-4 right-4 z-20">
+        <div ref={menuContainerRef} className="absolute top-3.5 right-3.5 z-20">
           <EL08IconButton
             variant="glass"
             aria-label="Trip options"
@@ -385,8 +384,8 @@ export const TripCard: React.FC<TripCardProps> = ({
             open={menuOpen}
             anchorRef={menuContainerRef}
             onClose={() => setMenuOpen(false)}
-            width={168}
-            maxHeight={200}
+            width={184}
+            maxHeight={220}
             offsetY={6}
             ariaLabel="Trip options"
           >
@@ -399,7 +398,7 @@ export const TripCard: React.FC<TripCardProps> = ({
                   setMenuOpen(false);
                   onShare?.(trip);
                 }}
-                className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--a)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+                className="flex items-center gap-2.5 w-full h-[var(--h-btn)] px-3 rounded-[14px] text-left text-[13px] font-bold text-[var(--accent)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
               >
                 <Share2 size={14} strokeWidth={2} className="shrink-0" />
                 <span>{trip.cloudId ? 'Share & invite' : 'Share trip'}</span>
@@ -414,9 +413,9 @@ export const TripCard: React.FC<TripCardProps> = ({
                   setMenuOpen(false);
                   onManageMembers?.(trip);
                 }}
-                className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--t)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+                className="flex items-center gap-2.5 w-full h-[var(--h-btn)] px-3 rounded-[14px] text-left text-[13px] font-bold text-[var(--ct)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
               >
-                <Users size={14} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
+                <Users size={14} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
                 <span>Members &amp; roles</span>
               </button>
             )}
@@ -429,9 +428,9 @@ export const TripCard: React.FC<TripCardProps> = ({
                   setMenuOpen(false);
                   onEdit(trip);
                 }}
-                className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--t)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+                className="flex items-center gap-2.5 w-full h-[var(--h-btn)] px-3 rounded-[14px] text-left text-[13px] font-bold text-[var(--ct)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
               >
-                <Pencil size={14} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
+                <Pencil size={14} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
                 <span>Edit trip</span>
               </button>
             )}
@@ -444,7 +443,7 @@ export const TripCard: React.FC<TripCardProps> = ({
                   setMenuOpen(false);
                   onDelete(trip);
                 }}
-                className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--danger)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+                className="flex items-center gap-2.5 w-full h-[var(--h-btn)] px-3 rounded-[14px] text-left text-[13px] font-bold text-[var(--danger)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
               >
                 <Trash2 size={14} strokeWidth={2} className="shrink-0" />
                 <span>Delete</span>

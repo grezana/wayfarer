@@ -5,7 +5,7 @@ import { GlassIconButton } from './GlassIconButton';
 
 /**
  * EL-16 Toast
- * Uses tripmate-theme.css `.toast` and `.glass`.
+ * Uses tripmate-iris-theme.css `.glass`, `.g-popup`, `.soft-shadow`, `--r-card`.
  */
 export interface GlassToastProps {
   open: boolean;
@@ -43,12 +43,12 @@ export const GlassToast: React.FC<GlassToastProps> = ({
     <div
       role="status"
       aria-live="polite"
-      style={{ zIndex: 1400, maxWidth: 'calc(100vw - 28px)' }}
-      className="fixed bottom-[calc(104px+env(safe-area-inset-bottom))] min-[700px]:bottom-7 left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-7 min-[700px]:translate-x-0"
+      style={{ zIndex: 1400 }}
+      className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] min-[700px]:bottom-7 left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-7 min-[700px]:translate-x-0 w-[min(360px,calc(100vw-32px))]"
     >
-      <div className="toast glass justify-between" style={{ maxWidth: '100%' }}>
-        {icon && <span className="shrink-0 text-[var(--a)]">{icon}</span>}
-        <span className="min-w-0 flex-1 text-[14px] font-medium text-[var(--t)]">{message}</span>
+      <div className="glass g-popup soft-shadow rounded-[var(--r-card)] px-4 py-3 flex items-center justify-between gap-3 w-full">
+        {icon && <span className="shrink-0 text-[var(--accent)]">{icon}</span>}
+        <span className="min-w-0 flex-1 text-[14px] font-medium text-[var(--ct)]">{message}</span>
         {action && <span className="shrink-0">{action}</span>}
         {!action && (
           <GlassIconButton

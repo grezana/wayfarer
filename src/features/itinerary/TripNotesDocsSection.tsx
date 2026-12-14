@@ -65,7 +65,7 @@ const DOC_TYPES: Array<{
   {
     value: 'other',
     label: 'Document',
-    color: 'var(--a)',
+    color: 'var(--accent)',
     icon: <FileText size={18} strokeWidth={2} />,
   },
 ];
@@ -156,7 +156,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
       {/* Bookings & Documents Card (EL-05) */}
       <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3.5">
-          <h3 className="section text-[var(--t)]">Bookings &amp; Documents</h3>
+          <h3 className="label text-[var(--ct)]">Bookings &amp; Documents</h3>
           {!readOnly && (
             <EL01Button
               size="sm"
@@ -170,7 +170,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
         </div>
 
         {documents.length === 0 ? (
-          <p className="text-[13px] text-[var(--t2)] leading-relaxed">
+          <p className="text-[13px] text-[var(--ct2)] leading-relaxed">
             {readOnly
               ? 'No bookings or documents have been added to this trip yet.'
               : 'Save flight confirmation numbers, hotel check-in codes, eSIM details, or policy numbers for offline access.'}
@@ -182,20 +182,14 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
               return (
                 <div
                   key={doc.id}
-                  style={{ borderRadius: 'var(--r-input)' }}
-                  className="glass p-3.5 flex items-start gap-3"
+                  className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5 flex items-start gap-3"
                 >
-                  <EL14IconTile
-                    style={{
-                      backgroundColor: `color-mix(in srgb, ${meta.color} 18%, transparent)`,
-                      color: meta.color,
-                    }}
-                  >
+                  <EL14IconTile>
                     {meta.icon}
                   </EL14IconTile>
 
                   <div className="flex-1 min-w-0">
-                    <div className="text-[15px] font-bold text-[var(--t)] leading-snug break-words">
+                    <div className="text-[15px] font-bold text-[var(--ct)] leading-snug break-words">
                       {doc.title}
                     </div>
 
@@ -204,7 +198,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                         type="button"
                         onClick={() => void handleCopyRef(doc.reference!)}
                         aria-label={`Copy reference ${doc.reference}`}
-                        className="chip chip--price mono mt-2 min-h-[44px] cursor-pointer transition-transform active:scale-95"
+                        className="chip gap-1.5 bg-[var(--surface)] text-[var(--accent)] font-mono mt-2 cursor-pointer border-0 transition-transform active:scale-95"
                       >
                         <span>Ref: {doc.reference}</span>
                         <Copy size={12} strokeWidth={2} />
@@ -212,7 +206,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                     )}
 
                     {doc.details && (
-                      <p className="mt-2 text-[13px] text-[var(--t2)] whitespace-pre-line break-words">
+                      <p className="mt-2 text-[13px] text-[var(--ct2)] whitespace-pre-line break-words">
                         {doc.details}
                       </p>
                     )}
@@ -224,7 +218,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                       aria-label="Delete document"
                       onClick={() => void handleDeleteDocument(doc.id)}
                     >
-                      <Trash2 size={16} strokeWidth={2} className="text-[var(--t2)]" />
+                      <Trash2 size={16} strokeWidth={2} className="text-[var(--ct2)]" />
                     </EL08IconButton>
                   )}
                 </div>
@@ -237,7 +231,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
       {/* Trip Notes Card (EL-05) */}
       <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3">
-          <h3 className="section text-[var(--t)]">Trip Notes</h3>
+          <h3 className="label text-[var(--ct)]">Trip Notes</h3>
           {!readOnly && notesDirty && (
             <EL01Button
               size="sm"
@@ -269,8 +263,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
           onBlur={() => {
             if (!readOnly) void handleSaveNotes();
           }}
-          className="input w-full py-3.5 resize-y min-h-[132px] h-auto outline-none focus:outline-none focus-visible:outline-none"
-          style={{ height: 'auto' }}
+          className="field !h-auto w-full !py-3.5 resize-y min-h-[132px] placeholder:text-[var(--ct2)]"
         />
       </EL05Card>
 
@@ -311,7 +304,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
             options={DOC_TYPES.map((t) => ({
               value: t.value,
               label: t.label,
-              icon: <span style={{ color: t.color }}>{t.icon}</span>,
+              icon: <span className="text-[var(--accent)]">{t.icon}</span>,
             }))}
             menuMaxWidth={220}
           />
@@ -335,7 +328,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
           />
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="doc-details-textarea" className="label px-1">
+            <label htmlFor="doc-details-textarea" className="caption font-bold px-1">
               Details (Optional)
             </label>
             <textarea
@@ -345,8 +338,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
               placeholder="Terminal, check-in window, address, seat numbers..."
               value={docDetails}
               onChange={(e) => setDocDetails(e.target.value)}
-              className="input w-full py-3 resize-y h-auto outline-none focus:outline-none focus-visible:outline-none"
-              style={{ height: 'auto' }}
+              className="field !h-auto w-full !py-3 resize-y placeholder:text-[var(--ct2)]"
             />
           </div>
         </form>

@@ -22,21 +22,6 @@ interface PlaceDetailSheetProps {
   lastEditedLabel?: string | null;
 }
 
-function getCategoryColorToken(category: Place['category'], fallbackColor: string): string {
-  switch (category) {
-    case 'flights':
-      return 'var(--cat-flights)';
-    case 'lodging':
-      return 'var(--cat-lodging)';
-    case 'transit':
-      return 'var(--cat-transit)';
-    case 'food':
-      return 'var(--cat-food)';
-    default:
-      return fallbackColor;
-  }
-}
-
 export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
   place,
   linkedExpense,
@@ -47,7 +32,6 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
   lastEditedLabel,
 }) => {
   const meta = place ? getCategoryMeta(place.category) : null;
-  const catColor = place && meta ? getCategoryColorToken(place.category, meta.color) : 'var(--a)';
   const showStatus = place ? supportsPlaceStatus(place.category) : false;
   const statusMeta = place ? getPlaceStatusMeta(place.status ?? 'plan') : null;
 
@@ -90,10 +74,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
       {place && meta && (
         <div className="flex flex-col gap-4 py-1">
           <div className="flex items-start gap-3">
-            <span
-              className="w-10 h-10 rounded-full text-[15px] font-extrabold text-white flex items-center justify-center shrink-0 mt-0.5 tabular-nums"
-              style={{ backgroundColor: catColor }}
-            >
+            <span className="w-10 h-10 rounded-full text-[15px] font-extrabold bg-[var(--accent)] text-[var(--on-accent)] flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
               {stopIndex + 1}
             </span>
 
@@ -102,7 +83,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 <EL02Chip
                   tone="neutral"
                   icon={
-                    <span style={{ color: catColor }}>
+                    <span className="text-[var(--accent)]">
                       {getCategoryLucideIcon(place.category, 14)}
                     </span>
                   }
@@ -113,10 +94,10 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                   <EL02Chip
                     tone={
                       place.status === 'completed'
-                        ? 'success'
+                        ? 'accent'
                         : place.status === 'cancelled'
                           ? 'danger'
-                          : 'accent'
+                          : 'neutral'
                     }
                     icon={getPlaceStatusLucideIcon(place.status, 13)}
                     label={statusMeta.label}
@@ -153,31 +134,31 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 )}
               </div>
 
-              <h3 className="section text-[var(--t)] leading-snug">{place.name}</h3>
+              <h3 className="label text-[var(--ct)] leading-snug">{place.name}</h3>
             </div>
           </div>
 
           {place.lodgingDetails && (
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="glass tile">
-                <div className="label mb-1">Check-in</div>
-                <div className="text-[14px] font-bold text-[var(--t)] tabular-nums">
+              <div className="rounded-[var(--r-field)] bg-[var(--field)] px-3.5 py-2.5">
+                <div className="caption font-bold uppercase tracking-wide mb-1">Check-in</div>
+                <div className="text-[14px] font-bold text-[var(--ct)] tabular-nums">
                   {place.lodgingDetails.checkInDate || '—'}
                 </div>
                 {place.lodgingDetails.checkInTime && (
-                  <div className="text-[12px] text-[var(--t2)] tabular-nums mt-0.5">
+                  <div className="caption tabular-nums mt-0.5">
                     {place.lodgingDetails.checkInTime}
                   </div>
                 )}
               </div>
 
-              <div className="glass tile">
-                <div className="label mb-1">Check-out</div>
-                <div className="text-[14px] font-bold text-[var(--t)] tabular-nums">
+              <div className="rounded-[var(--r-field)] bg-[var(--field)] px-3.5 py-2.5">
+                <div className="caption font-bold uppercase tracking-wide mb-1">Check-out</div>
+                <div className="text-[14px] font-bold text-[var(--ct)] tabular-nums">
                   {place.lodgingDetails.checkOutDate || '—'}
                 </div>
                 {place.lodgingDetails.checkOutTime && (
-                  <div className="text-[12px] text-[var(--t2)] tabular-nums mt-0.5">
+                  <div className="caption tabular-nums mt-0.5">
                     {place.lodgingDetails.checkOutTime}
                   </div>
                 )}
@@ -186,21 +167,21 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
           )}
 
           {place.notes && (
-            <div style={{ borderRadius: 'var(--r-input)' }} className="glass p-3.5">
-              <div className="label mb-1">Notes</div>
-              <p className="text-[13px] text-[var(--t)] whitespace-pre-line">{place.notes}</p>
+            <div className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5">
+              <div className="caption font-bold uppercase tracking-wide mb-1">Notes</div>
+              <p className="text-[13px] text-[var(--ct)] whitespace-pre-line">{place.notes}</p>
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 text-[var(--t2)] px-1 flex-wrap">
+          <div className="flex items-center justify-between gap-2 text-[var(--ct2)] px-1 flex-wrap">
             <span className="inline-flex items-center gap-1.5">
-              <MapPin size={15} strokeWidth={2} className="text-[var(--a)]" />
-              <span className="text-[12px] font-semibold tabular-nums">
+              <MapPin size={15} strokeWidth={2} className="text-[var(--accent)]" />
+              <span className="caption font-semibold tabular-nums">
                 {place.lat.toFixed(5)}, {place.lng.toFixed(5)}
               </span>
             </span>
             {lastEditedLabel && (
-              <span className="text-[11.5px] font-medium text-[var(--t2)]">
+              <span className="caption font-medium">
                 {lastEditedLabel}
               </span>
             )}

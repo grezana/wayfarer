@@ -27,6 +27,7 @@ import {
   EL01Button,
   EL02Chip,
   EL10Switch,
+  EL14IconTile,
   EL15GlassDialog,
 } from '../glass';
 import { MemberAvatar, getSortedMemberEntries } from './MemberAvatarStack';
@@ -334,12 +335,9 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
         }}
         maxWidth={500}
         headerIcon={
-          <span
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full"
-            style={{ backgroundColor: 'var(--tint)', color: 'var(--a)' }}
-          >
+          <EL14IconTile>
             <Users size={18} strokeWidth={2} />
-          </span>
+          </EL14IconTile>
         }
         title={`Share "${trip.name}"`}
         subtitle={
@@ -388,8 +386,8 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
             {/* Role selection chips (EL-02) */}
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="label">INVITE ACCESS</span>
-                <span className="text-[11.5px] font-medium text-[var(--t2)]">
+                <span className="caption font-bold uppercase tracking-wide">INVITE ACCESS</span>
+                <span className="caption">
                   {inviteRole === 'editor'
                     ? 'Can edit itinerary, packing & budget'
                     : 'Read-only access'}
@@ -412,10 +410,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
             </div>
 
             {/* Expiration toggle (EL-10) */}
-            <div
-              className="glass px-3.5 py-2.5"
-              style={{ borderRadius: 'var(--r-tile)' }}
-            >
+            <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-3.5 py-2.5">
               <EL10Switch
                 checked={expiresIn7Days}
                 onChange={setExpiresIn7Days}
@@ -432,13 +427,10 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
             </div>
 
             {/* Invite link + QR + Copy + Native Share */}
-            <div
-              className="glass p-3.5 flex flex-col gap-3"
-              style={{ borderRadius: 'var(--r-tile)' }}
-            >
+            <div className="rounded-[var(--r-field)] bg-[var(--surface)] p-3.5 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="label flex items-center gap-1.5">
-                  <Link2 size={13} strokeWidth={2.2} className="text-[var(--a)]" />
+                <span className="caption font-bold uppercase tracking-wide flex items-center gap-1.5">
+                  <Link2 size={13} strokeWidth={2.2} className="text-[var(--accent)]" />
                   INVITE LINK ({formatRoleLabel(inviteRole).toUpperCase()})
                 </span>
                 {matchingInvite && (
@@ -446,7 +438,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
                     type="button"
                     disabled={creatingInvite}
                     onClick={() => void handleRegenerateInvite()}
-                    className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--a)] hover:underline disabled:opacity-50 cursor-pointer min-h-[28px] px-1"
+                    className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--accent)] hover:underline disabled:opacity-50 cursor-pointer min-h-[28px] px-1"
                   >
                     <RefreshCw
                       size={12}
@@ -461,27 +453,24 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
               {inviteError ? (
                 <div
                   role="alert"
-                  className="px-3 py-2.5 rounded-[12px] text-[12.5px] font-medium"
+                  className="px-3 py-2.5 rounded-[var(--r-field)] text-[12.5px] font-medium"
                   style={{
-                    backgroundColor: 'color-mix(in srgb, var(--danger) 12%, transparent)',
+                    backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)',
                     color: 'var(--danger)',
                   }}
                 >
                   {inviteError}
                 </div>
               ) : loadingInvites || creatingInvite || !shareUrl ? (
-                <div className="flex items-center justify-center gap-2.5 py-8 text-[13px] font-medium text-[var(--t2)]">
-                  <RefreshCw size={16} strokeWidth={2} className="animate-spin text-[var(--a)]" />
+                <div className="flex items-center justify-center gap-2.5 py-8 text-[13px] font-medium text-[var(--ct2)]">
+                  <RefreshCw size={16} strokeWidth={2} className="animate-spin text-[var(--accent)]" />
                   <span>Preparing {formatRoleLabel(inviteRole).toLowerCase()} invite link...</span>
                 </div>
               ) : (
                 <>
                   {/* URL bar + Copy */}
-                  <div
-                    className="flex items-center gap-2 px-3 py-2 border border-[var(--glass-b)] bg-[var(--bg)]/45"
-                    style={{ borderRadius: 'var(--r-input)' }}
-                  >
-                    <span className="flex-1 min-w-0 truncate text-[12.5px] font-mono text-[var(--t)] select-all">
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-[var(--r-field)] bg-[var(--field)]">
+                    <span className="flex-1 min-w-0 truncate text-[12.5px] font-mono text-[var(--ct)] select-all">
                       {shareUrl}
                     </span>
                     <EL01Button
@@ -504,7 +493,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
                   {/* QR Code + Native Share */}
                   <div className="flex flex-col sm:flex-row items-center gap-4 pt-1">
                     <div
-                      className="bg-white p-3 rounded-[16px] border border-black/10 shadow-sm shrink-0"
+                      className="bg-white p-3 rounded-[var(--r-field)] shrink-0"
                       aria-label="QR code for trip invite link"
                     >
                       <QRCodeSVG
@@ -517,12 +506,12 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
                     </div>
 
                     <div className="flex flex-col gap-2.5 flex-1 min-w-0 text-center sm:text-left">
-                      <div className="text-[13px] font-bold text-[var(--t)]">
+                      <div className="text-[13px] font-bold text-[var(--ct)]">
                         Scan QR code or send invite
                       </div>
-                      <p className="text-[12px] text-[var(--t2)] leading-relaxed">
+                      <p className="caption leading-relaxed">
                         Anyone with this link can join as{' '}
-                        <strong className="text-[var(--t)]">
+                        <strong className="text-[var(--ct)]">
                           {formatRoleLabel(inviteRole)}
                         </strong>{' '}
                         after signing in with Google.
@@ -544,10 +533,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
             </div>
           </>
         ) : (
-          <div
-            className="glass px-3.5 py-2.5 text-[12.5px] text-[var(--t2)]"
-            style={{ borderRadius: 'var(--r-tile)' }}
-          >
+          <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-3.5 py-2.5 text-[12.5px] text-[var(--ct2)]">
             Only the trip owner can generate or reset invite links.
           </div>
         )}
@@ -555,28 +541,22 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
         {/* Member list with avatars and role chips */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between px-0.5">
-            <span className="label">
+            <span className="caption font-bold uppercase tracking-wide">
               MEMBERS ({memberEntries.length})
             </span>
           </div>
 
           {memberEntries.length === 0 ? (
-            <div
-              className="glass border-dashed border-2 border-[var(--glass-b)] px-4 py-5 text-center flex flex-col items-center gap-1.5"
-              style={{ borderRadius: 'var(--r-tile)' }}
-            >
-              <Users size={18} strokeWidth={2} className="text-[var(--a)]" />
-              <div className="text-[13.5px] font-bold text-[var(--t)]">No members yet</div>
-              <p className="text-[12px] text-[var(--t2)]">
+            <div className="rounded-[var(--r-field)] bg-[var(--surface)] border-dashed border-2 border-[var(--divider)] px-4 py-5 text-center flex flex-col items-center gap-1.5">
+              <Users size={18} strokeWidth={2} className="text-[var(--accent)]" />
+              <div className="text-[13.5px] font-bold text-[var(--ct)]">No members yet</div>
+              <p className="caption">
                 Send the invite link or QR code above to add collaborators.
               </p>
             </div>
           ) : (
             <>
-              <div
-                className="glass divide-y divide-[var(--glass-b)] overflow-hidden"
-                style={{ borderRadius: 'var(--r-tile)' }}
-              >
+              <div className="rounded-[var(--r-field)] bg-[var(--surface)] divide-y divide-[var(--divider)] overflow-hidden">
                 {memberEntries.map(([uid, role]) => {
                   const profile = memberProfiles[uid];
                   const isMe = uid === user?.uid;
@@ -601,16 +581,16 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
                           name={displayName}
                           photoURL={photoURL}
                           size={34}
-                          ringColor="var(--dlg)"
+                          ringColor="var(--dialog)"
                           isOnline={activeUids.has(uid)}
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-[13.5px] font-bold text-[var(--t)] truncate">
+                            <span className="text-[13.5px] font-bold text-[var(--ct)] truncate">
                               {displayName}
                             </span>
                             {isMe && (
-                              <span className="text-[11px] font-semibold text-[var(--t2)] shrink-0">
+                              <span className="text-[11px] font-semibold text-[var(--ct2)] shrink-0">
                                 (You)
                               </span>
                             )}
@@ -643,7 +623,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
               </div>
 
               {memberEntries.length === 1 && (
-                <p className="text-[12px] text-[var(--t2)] px-0.5">
+                <p className="caption px-0.5">
                   No other collaborators yet — share the invite link or QR code above.
                 </p>
               )}
@@ -660,15 +640,9 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
       }}
       maxWidth={440}
       headerIcon={
-        <span
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full"
-          style={{
-            backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)',
-            color: 'var(--danger)',
-          }}
-        >
+        <EL14IconTile style={{ background: 'var(--danger)', color: '#FFFFFF' }}>
           <Link2Off size={18} strokeWidth={2} />
-        </span>
+        </EL14IconTile>
       }
       title={`Remove sharing for "${trip.name}"?`}
       subtitle="Switch back to a local-only trip"
@@ -693,18 +667,18 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
       }
     >
       <div className="flex flex-col gap-3 py-1">
-        <p className="text-[14px] text-[var(--t2)] leading-relaxed">
+        <p className="text-[14px] text-[var(--ct2)] leading-relaxed">
           All invite links and cloud sync data for{' '}
-          <strong className="text-[var(--t)]">{trip.name}</strong> will be deleted, and
+          <strong className="text-[var(--ct)]">{trip.name}</strong> will be deleted, and
           other collaborators will lose access. Your trip, stops, expenses, and checklist
           will stay saved on this device.
         </p>
         {removeError && (
           <div
             role="alert"
-            className="px-3 py-2.5 rounded-[12px] text-[12.5px] font-medium"
+            className="px-3 py-2.5 rounded-[var(--r-field)] text-[12.5px] font-medium"
             style={{
-              backgroundColor: 'color-mix(in srgb, var(--danger) 12%, transparent)',
+              backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)',
               color: 'var(--danger)',
             }}
           >

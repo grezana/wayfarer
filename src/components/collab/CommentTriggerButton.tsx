@@ -34,13 +34,13 @@ export const CommentTriggerButton: React.FC<CommentTriggerButtonProps> = ({
       }
       title={count > 0 ? `${count} ${count === 1 ? 'comment' : 'comments'}` : 'Add comment'}
       className={[
-        'relative inline-flex items-center justify-center gap-1 rounded-full transition-colors cursor-pointer shrink-0',
+        'relative inline-flex items-center justify-center gap-1 rounded-[var(--r-pill)] transition-colors cursor-pointer shrink-0',
         compact ? 'min-h-[30px] min-w-[30px] px-2 text-[11px]' : 'min-h-[32px] min-w-[32px] px-2.5 text-[11.5px]',
         hasUnread
-          ? 'bg-[var(--tint)] text-[var(--a)] font-bold'
+          ? 'bg-[var(--surface)] text-[var(--accent)] font-bold'
           : count > 0
-            ? 'glass text-[var(--t)] font-semibold hover:bg-[var(--tint)]'
-            : 'text-[var(--t2)] hover:text-[var(--t)] hover:bg-[var(--tint)] font-semibold',
+            ? 'glass g-sec text-[var(--ct)] font-semibold hover:bg-[var(--surface)]'
+            : 'text-[var(--ct2)] hover:text-[var(--ct)] hover:bg-[var(--surface)] font-semibold',
         className,
       ]
         .filter(Boolean)
@@ -51,8 +51,8 @@ export const CommentTriggerButton: React.FC<CommentTriggerButtonProps> = ({
       {hasUnread && (
         <span
           aria-hidden="true"
-          className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full ring-2 ring-[var(--bg)]"
-          style={{ backgroundColor: 'var(--a)' }}
+          className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full ring-2 ring-[var(--elevated)]"
+          style={{ backgroundColor: 'var(--accent)' }}
         />
       )}
     </button>

@@ -104,14 +104,14 @@ export const SettingsBackupContent: React.FC = () => {
       {errorMessage && (
         <div
           role="alert"
-          className="glass rounded-[var(--r-tile)] p-3.5 flex items-center gap-3"
+          className="glass g-sec soft-shadow rounded-[var(--r-card)] p-3.5 flex items-center gap-3"
         >
           <EL14IconTile
             style={{ background: 'var(--danger)', color: '#FFFFFF' }}
           >
             <AlertCircle size={18} strokeWidth={2} />
           </EL14IconTile>
-          <p className="min-w-0 flex-1 text-[13px] font-medium text-[var(--t)] leading-snug">
+          <p className="min-w-0 flex-1 text-[13px] font-medium text-[var(--ct)] leading-snug">
             {errorMessage}
           </p>
           <EL08IconButton
@@ -131,17 +131,15 @@ export const SettingsBackupContent: React.FC = () => {
             <EL14IconTile>
               <History size={18} strokeWidth={2} />
             </EL14IconTile>
-            <h2 className="section text-[var(--t)]">
-              JSON Full Backup
-            </h2>
+            <h2 className="label text-[var(--ct)]">JSON Full Backup</h2>
           </div>
 
-          <p className="text-[13px] text-[var(--t2)] leading-relaxed">
+          <p className="text-[13px] text-[var(--ct2)] leading-relaxed">
             Download a complete snapshot of your trips, places, notes, documents, checklists, and expenses, or restore from a previous backup.
           </p>
 
           {counts && (
-            <div className="glass rounded-[var(--r-tile)] px-4 py-3 text-[13px] font-bold text-[var(--t)] tabular-nums">
+            <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-4 py-3 text-[13px] font-bold text-[var(--ct)] tabular-nums">
               {counts.tripCount} {counts.tripCount === 1 ? 'trip' : 'trips'} ·{' '}
               {counts.placeCount} {counts.placeCount === 1 ? 'stop' : 'stops'} ·{' '}
               {counts.expenseCount} {counts.expenseCount === 1 ? 'expense' : 'expenses'}
@@ -183,12 +181,10 @@ export const SettingsBackupContent: React.FC = () => {
             <EL14IconTile>
               <Table2 size={18} strokeWidth={2} />
             </EL14IconTile>
-            <h2 className="section text-[var(--t)]">
-              CSV Expense Export
-            </h2>
+            <h2 className="label text-[var(--ct)]">CSV Expense Export</h2>
           </div>
 
-          <p className="text-[13px] text-[var(--t2)] leading-relaxed">
+          <p className="text-[13px] text-[var(--ct2)] leading-relaxed">
             Export expenses with original, locked home FX, and converted currencies plus payer and split details for Excel or Google Sheets.
           </p>
 
@@ -246,9 +242,9 @@ export const SettingsBackupContent: React.FC = () => {
           </div>
         }
       >
-        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-2">
-          Choose whether to <strong className="text-[var(--t)]">Merge</strong> matching records into your existing trips or{' '}
-          <strong className="text-[var(--t)]">Replace All</strong> data with this backup.
+        <p className="text-[14px] text-[var(--ct2)] leading-relaxed py-2">
+          Choose whether to <strong className="text-[var(--ct)]">Merge</strong> matching records into your existing trips or{' '}
+          <strong className="text-[var(--ct)]">Replace All</strong> data with this backup.
         </p>
       </EL15GlassDialog>
 

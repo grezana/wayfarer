@@ -151,9 +151,9 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
       {/* Progress & Add Item Card (EL-05) */}
       <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3">
-          <h3 className="section text-[var(--t)]">Packing</h3>
+          <h3 className="label text-[var(--ct)]">Packing</h3>
           <EL02Chip
-            tone={allPacked ? 'success' : 'accent'}
+            tone={allPacked ? 'accent' : 'neutral'}
             label={
               <span className="tabular-nums">
                 {completedCount} / {items.length} packed
@@ -173,6 +173,7 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
           <form onSubmit={handleAdd} className="mt-4 flex items-center gap-2">
             <div className="flex-1 min-w-0">
               <EL03Input
+                compact
                 placeholder="Add packing item..."
                 aria-label="Add packing item"
                 maxLength={240}
@@ -196,15 +197,12 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
 
       {/* Checklist Cards or Empty State */}
       {items.length === 0 ? (
-        <EL05Card
-          style={{ borderColor: 'var(--glass-b)' }}
-          className="border-dashed border-2 text-center flex flex-col items-center gap-2.5"
-        >
+        <EL05Card className="border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-2.5">
           <EL14IconTile>
             <ListChecks size={20} strokeWidth={2} />
           </EL14IconTile>
-          <div className="text-[15px] font-bold text-[var(--t)]">Empty packing list</div>
-          <p className="text-[13px] text-[var(--t2)] max-w-[260px]">
+          <div className="label text-[var(--ct)]">Empty packing list</div>
+          <p className="text-[13px] text-[var(--ct2)] max-w-[260px]">
             {readOnly
               ? 'No packing items have been added to this trip yet.'
               : 'Add your own items or load a starter travel essentials list.'}
@@ -218,10 +216,10 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
       ) : (
         <div className="flex flex-col gap-2 min-w-0">
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="label max-[699px]:!text-[10px]">
+            <span className="caption font-bold uppercase tracking-wide shrink-0">
               Checklist ({items.length})
             </span>
-            <span className="text-[10.5px] font-medium text-[var(--t2)] truncate">
+            <span className="caption truncate">
               {readOnly ? 'View only' : 'Tap box to check · Tap item to edit · Swipe to delete'}
             </span>
           </div>

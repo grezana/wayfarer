@@ -262,7 +262,7 @@ export const TripMembersPage: React.FC = () => {
     return (
       <div className="flex flex-1 items-center justify-center py-16">
         <div
-          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
           role="status"
           aria-label="Loading trip members"
         />
@@ -272,12 +272,12 @@ export const TripMembersPage: React.FC = () => {
 
   if (!trip || trip.id === undefined) {
     return (
-      <EL05Card className="mt-2 border-dashed border-2 text-center flex flex-col items-center gap-3 py-8">
+      <EL05Card className="mt-2 border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-3 py-8">
         <EL14IconTile>
-          <Users size={22} strokeWidth={2} />
+          <Users size={20} strokeWidth={2} />
         </EL14IconTile>
-        <h2 className="section text-[var(--t)]">Trip not found</h2>
-        <p className="text-[14px] text-[var(--t2)] max-w-[300px]">
+        <h2 className="label text-[var(--ct)]">Trip not found</h2>
+        <p className="text-[14px] text-[var(--ct2)] max-w-[300px]">
           This trip may have been deleted or you no longer have access to it.
         </p>
         <EL01Button variant="primary" onClick={() => navigate('/trips')}>
@@ -292,10 +292,10 @@ export const TripMembersPage: React.FC = () => {
       <div className="flex flex-col gap-4 max-w-[760px] w-full mx-auto">
         <EL05Card className="text-center flex flex-col items-center gap-3.5 py-8">
           <EL14IconTile>
-            <Share2 size={22} strokeWidth={2} />
+            <Share2 size={20} strokeWidth={2} />
           </EL14IconTile>
-          <h2 className="card-title text-[var(--t)]">{trip.name} is local only</h2>
-          <p className="text-[14px] text-[var(--t2)] max-w-[360px] leading-relaxed">
+          <h2 className="label text-[var(--ct)]">{trip.name} is local only</h2>
+          <p className="text-[14px] text-[var(--ct2)] max-w-[360px] leading-relaxed">
             Share this trip to Firestore first to invite collaborators, manage roles, and control budget visibility.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -326,7 +326,7 @@ export const TripMembersPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0 flex flex-col gap-2">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="card-title text-[var(--t)] truncate">{trip.name}</h2>
+              <h2 className="label text-[var(--ct)] truncate">{trip.name}</h2>
               <EL02Chip
                 tone="accent"
                 icon={<Cloud size={12} strokeWidth={2} />}
@@ -352,7 +352,7 @@ export const TripMembersPage: React.FC = () => {
                 label={formatRoleLabel(role)}
               />
             </div>
-            <p className="text-[13.5px] font-medium text-[var(--t2)]">
+            <p className="text-[13.5px] font-medium text-[var(--ct2)]">
               {trip.destination} · {memberEntries.length}{' '}
               {memberEntries.length === 1 ? 'member' : 'members'}
             </p>
@@ -384,17 +384,14 @@ export const TripMembersPage: React.FC = () => {
             )}
           </EL14IconTile>
           <div className="min-w-0">
-            <h3 className="section text-[var(--t)]">Viewer Permissions</h3>
-            <p className="text-[12.5px] text-[var(--t2)]">
+            <h3 className="label text-[var(--ct)]">Viewer Permissions</h3>
+            <p className="caption">
               Viewers have read-only itinerary, packing, and notes access.
             </p>
           </div>
         </div>
 
-        <div
-          className="glass px-3.5 py-2.5"
-          style={{ borderRadius: 'var(--r-tile)' }}
-        >
+        <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-3.5 py-2.5">
           {owner ? (
             <EL10Switch
               id="hide-budget-viewers-switch"
@@ -407,10 +404,10 @@ export const TripMembersPage: React.FC = () => {
           ) : (
             <div className="flex items-center justify-between gap-3 min-h-[40px]">
               <div className="min-w-0">
-                <div className="text-[14px] font-bold text-[var(--t)]">
+                <div className="text-[14px] font-bold text-[var(--ct)]">
                   Hide budget from viewers
                 </div>
-                <div className="text-[12px] text-[var(--t2)] mt-0.5">
+                <div className="caption mt-0.5">
                   {trip.hideBudgetFromViewers
                     ? 'Enabled by trip owner — budget totals and expenses are hidden from viewers.'
                     : 'Off — viewers can inspect trip budget totals and expenses.'}
@@ -429,10 +426,10 @@ export const TripMembersPage: React.FC = () => {
       <EL05Card>
         <div className="flex items-center justify-between gap-2 mb-3.5">
           <div>
-            <h3 className="section text-[var(--t)]">
+            <h3 className="label text-[var(--ct)]">
               Members ({memberEntries.length})
             </h3>
-            <p className="text-[12.5px] text-[var(--t2)] mt-0.5">
+            <p className="caption mt-0.5">
               {owner
                 ? 'Switch member roles, transfer ownership, or remove collaborators.'
                 : 'Only the trip owner can change roles or remove members.'}
@@ -441,15 +438,12 @@ export const TripMembersPage: React.FC = () => {
         </div>
 
         {memberEntries.length === 0 ? (
-          <div
-            className="glass border-dashed border-2 border-[var(--glass-b)] p-6 text-center flex flex-col items-center gap-2.5"
-            style={{ borderRadius: 'var(--r-tile)' }}
-          >
+          <div className="rounded-[var(--r-field)] bg-[var(--surface)] border-dashed border-2 border-[var(--divider)] p-6 text-center flex flex-col items-center gap-2.5">
             <EL14IconTile>
               <Users size={20} strokeWidth={2} />
             </EL14IconTile>
-            <div className="text-[14.5px] font-bold text-[var(--t)]">No members yet</div>
-            <p className="text-[12.5px] text-[var(--t2)] max-w-[260px]">
+            <div className="text-[14.5px] font-bold text-[var(--ct)]">No members yet</div>
+            <p className="caption max-w-[260px]">
               Invite travel companions with a link or QR code to collaborate on this trip.
             </p>
             {owner && (
@@ -465,10 +459,7 @@ export const TripMembersPage: React.FC = () => {
           </div>
         ) : (
           <>
-            <div
-              className="glass divide-y divide-[var(--glass-b)] overflow-hidden"
-              style={{ borderRadius: 'var(--r-tile)' }}
-            >
+            <div className="rounded-[var(--r-field)] bg-[var(--surface)] divide-y divide-[var(--divider)] overflow-hidden">
               {memberEntries.map(([uid, memberRole]) => {
                 const displayName = getDisplayName(uid, memberRole);
                 const profile = memberProfiles[uid];
@@ -490,21 +481,21 @@ export const TripMembersPage: React.FC = () => {
                         name={displayName}
                         photoURL={photoURL}
                         size={38}
-                        ringColor="var(--glass)"
+                        ringColor="var(--elevated)"
                         isOnline={activeUids.has(uid)}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-[14.5px] font-bold text-[var(--t)] truncate">
+                          <span className="text-[14.5px] font-bold text-[var(--ct)] truncate">
                             {displayName}
                           </span>
                           {isMe && (
-                            <span className="text-[11.5px] font-semibold text-[var(--t2)] shrink-0">
+                            <span className="text-[11.5px] font-semibold text-[var(--ct2)] shrink-0">
                               (You)
                             </span>
                           )}
                         </div>
-                        <div className="text-[12px] text-[var(--t2)]">
+                        <div className="caption">
                           {isRowOwner
                             ? 'Full access · manages members & settings'
                             : memberRole === 'editor'
@@ -599,14 +590,11 @@ export const TripMembersPage: React.FC = () => {
             </div>
 
             {memberEntries.length === 1 && (
-              <div
-                className="mt-3 glass border-dashed border-2 border-[var(--glass-b)] p-4 text-center flex flex-col items-center gap-2"
-                style={{ borderRadius: 'var(--r-tile)' }}
-              >
-                <div className="text-[13.5px] font-bold text-[var(--t)]">
+              <div className="mt-3 rounded-[var(--r-field)] bg-[var(--surface)] border-dashed border-2 border-[var(--divider)] p-4 text-center flex flex-col items-center gap-2">
+                <div className="text-[13.5px] font-bold text-[var(--ct)]">
                   No collaborators yet
                 </div>
-                <p className="text-[12px] text-[var(--t2)] max-w-[280px]">
+                <p className="caption max-w-[280px]">
                   Share an invite link or QR code so companions can join and plan together.
                 </p>
                 {owner && (
@@ -629,10 +617,10 @@ export const TripMembersPage: React.FC = () => {
       <EL05Card>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
           <div className="min-w-0">
-            <h3 className="section text-[var(--t)]">
+            <h3 className="label text-[var(--ct)]">
               {owner ? 'Ownership & Leaving' : 'Leave Shared Trip'}
             </h3>
-            <p className="text-[13px] text-[var(--t2)] mt-1 leading-relaxed">
+            <p className="text-[13px] text-[var(--ct2)] mt-1 leading-relaxed">
               {owner
                 ? memberEntries.length > 1
                   ? 'Select "Owner" on another member above to transfer ownership before leaving this trip.'
@@ -643,10 +631,9 @@ export const TripMembersPage: React.FC = () => {
 
           {!owner && (
             <EL01Button
-              variant="glass"
+              variant="danger"
               startIcon={<LogOut size={16} strokeWidth={2} />}
               onClick={() => setLeaveConfirmOpen(true)}
-              style={{ color: 'var(--danger)' }}
               className="shrink-0"
             >
               Leave trip
@@ -662,12 +649,9 @@ export const TripMembersPage: React.FC = () => {
           if (!transferring) setTransferTarget(null);
         }}
         headerIcon={
-          <span
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full"
-            style={{ backgroundColor: 'var(--tint)', color: 'var(--a)' }}
-          >
+          <EL14IconTile>
             <Crown size={18} strokeWidth={2} />
-          </span>
+          </EL14IconTile>
         }
         title="Transfer Ownership?"
         subtitle={transferTarget ? `Promote ${transferTarget.name} to Owner` : undefined}
@@ -691,11 +675,11 @@ export const TripMembersPage: React.FC = () => {
           </>
         }
       >
-        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-1">
-          <strong className="text-[var(--t)]">{transferTarget?.name}</strong> will become the new
-          owner of <strong className="text-[var(--t)]">{trip.name}</strong> and gain full
+        <p className="text-[14px] text-[var(--ct2)] leading-relaxed py-1">
+          <strong className="text-[var(--ct)]">{transferTarget?.name}</strong> will become the new
+          owner of <strong className="text-[var(--ct)]">{trip.name}</strong> and gain full
           control over members, invites, and deletion. Your role will change to{' '}
-          <strong className="text-[var(--t)]">Editor</strong>.
+          <strong className="text-[var(--ct)]">Editor</strong>.
         </p>
       </EL15GlassDialog>
 
@@ -706,15 +690,9 @@ export const TripMembersPage: React.FC = () => {
           if (!removing) setRemoveTarget(null);
         }}
         headerIcon={
-          <span
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)',
-              color: 'var(--danger)',
-            }}
-          >
+          <EL14IconTile style={{ background: 'var(--danger)', color: '#FFFFFF' }}>
             <UserMinus size={18} strokeWidth={2} />
-          </span>
+          </EL14IconTile>
         }
         title="Remove Member?"
         subtitle={removeTarget?.name}
@@ -728,9 +706,8 @@ export const TripMembersPage: React.FC = () => {
               Cancel
             </EL01Button>
             <EL01Button
-              variant="primary"
+              variant="danger"
               loading={removing}
-              style={{ background: 'var(--danger)', color: '#fff' }}
               onClick={() => void handleConfirmRemoveMember()}
             >
               Remove
@@ -738,9 +715,9 @@ export const TripMembersPage: React.FC = () => {
           </>
         }
       >
-        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-1">
-          <strong className="text-[var(--t)]">{removeTarget?.name}</strong> will immediately lose
-          access to <strong className="text-[var(--t)]">{trip.name}</strong>. You can invite them
+        <p className="text-[14px] text-[var(--ct2)] leading-relaxed py-1">
+          <strong className="text-[var(--ct)]">{removeTarget?.name}</strong> will immediately lose
+          access to <strong className="text-[var(--ct)]">{trip.name}</strong>. You can invite them
           again later with a new link if needed.
         </p>
       </EL15GlassDialog>
@@ -752,15 +729,9 @@ export const TripMembersPage: React.FC = () => {
           if (!leaving) setLeaveConfirmOpen(false);
         }}
         headerIcon={
-          <span
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--danger) 14%, transparent)',
-              color: 'var(--danger)',
-            }}
-          >
+          <EL14IconTile style={{ background: 'var(--danger)', color: '#FFFFFF' }}>
             <LogOut size={18} strokeWidth={2} />
-          </span>
+          </EL14IconTile>
         }
         title={`Leave "${trip.name}"?`}
         subtitle="Remove shared trip from your account"
@@ -774,9 +745,8 @@ export const TripMembersPage: React.FC = () => {
               Stay
             </EL01Button>
             <EL01Button
-              variant="primary"
+              variant="danger"
               loading={leaving}
-              style={{ background: 'var(--danger)', color: '#fff' }}
               onClick={() => void handleConfirmLeaveTrip()}
             >
               Leave trip
@@ -784,7 +754,7 @@ export const TripMembersPage: React.FC = () => {
           </>
         }
       >
-        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-1">
+        <p className="text-[14px] text-[var(--ct2)] leading-relaxed py-1">
           This trip and its cached itinerary stops, expenses, and checklist items will be removed
           from your device. Other collaborators will keep access.
         </p>

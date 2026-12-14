@@ -99,21 +99,18 @@ export const FlightCard: React.FC<FlightCardProps> = ({
 
   return (
     <>
-      <EL05Card className="relative max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
+      <EL05Card className="relative max-[699px]:!p-3.5">
         {/* Top Row: Airline monogram + airline + date chip + menu */}
-        <div className="flex items-center justify-between gap-2 mb-2.5 min-[700px]:mb-4">
+        <div className="flex items-center justify-between gap-2 mb-3 min-[700px]:mb-4">
           <div className="flex items-center gap-2.5 min-[700px]:gap-3 min-w-0">
-            <span
-              className="inline-flex items-center justify-center w-9 h-9 text-[12px] min-[700px]:w-11 min-[700px]:h-11 min-[700px]:text-[14px] rounded-full font-extrabold tracking-wide shrink-0 text-white"
-              style={{ backgroundColor: 'var(--cat-flights)' }}
-            >
+            <span className="inline-flex items-center justify-center w-9 h-9 text-[12px] min-[700px]:w-11 min-[700px]:h-11 min-[700px]:text-[14px] rounded-full font-extrabold tracking-wide shrink-0 bg-[var(--accent)] text-[var(--on-accent)]">
               {monogram}
             </span>
             <div className="min-w-0">
-              <div className="text-[14.5px] min-[700px]:text-[16px] font-bold text-[var(--t)] truncate leading-tight">
+              <div className="text-[15px] min-[700px]:text-[16px] font-bold text-[var(--ct)] truncate leading-tight">
                 {airline}
               </div>
-              <div className="text-[11px] min-[700px]:text-[12px] font-medium text-[var(--t2)] truncate mt-0.5">
+              <div className="caption truncate mt-0.5">
                 {flight?.direction ? DIRECTION_LABEL[flight.direction] : 'Flight'}
                 {flight?.bookingCode ? ` · ${flight.bookingCode}` : ''}
               </div>
@@ -123,127 +120,127 @@ export const FlightCard: React.FC<FlightCardProps> = ({
           <div className="flex items-center gap-1 min-[700px]:gap-1.5 shrink-0">
             <EL02Chip
               tone="neutral"
-              className="max-[699px]:!px-2.5 max-[699px]:!py-1 max-[699px]:!text-[11px]"
+              className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
               label={<span className="tabular-nums">{dateLabel}</span>}
             />
 
             {!readOnly && (
               <div ref={menuContainerRef} className="relative">
-              <EL08IconButton
-                variant="ghost"
-                aria-label="Flight options"
-                aria-expanded={menuOpen}
-                className="max-[699px]:!w-9 max-[699px]:!h-9"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMenuOpen((prev) => !prev);
-                }}
-              >
-                <MoreVertical size={17} strokeWidth={2} />
-              </EL08IconButton>
-
-              <GlassMenuPortal
-                open={menuOpen}
-                anchorRef={menuContainerRef}
-                onClose={() => setMenuOpen(false)}
-                width={168}
-                maxHeight={260}
-                ariaLabel="Flight options"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onEdit(place);
+                <EL08IconButton
+                  variant="ghost"
+                  aria-label="Flight options"
+                  aria-expanded={menuOpen}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen((prev) => !prev);
                   }}
-                  className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--t)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
                 >
-                  <Pencil size={14} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
-                  <span>Edit flight</span>
-                </button>
+                  <MoreVertical size={17} strokeWidth={2} />
+                </EL08IconButton>
 
-                <div className="my-0.5 h-px bg-[var(--glass-b)] opacity-50" />
-                <span className="label px-2.5 py-1">Move to day</span>
-
-                {dayOptions.map((targetDay) => (
+                <GlassMenuPortal
+                  open={menuOpen}
+                  anchorRef={menuContainerRef}
+                  onClose={() => setMenuOpen(false)}
+                  width={200}
+                  maxHeight={260}
+                  ariaLabel="Flight options"
+                >
                   <button
-                    key={targetDay}
                     type="button"
                     role="menuitem"
                     onClick={() => {
                       setMenuOpen(false);
-                      onMoveToDay(place, targetDay);
+                      onEdit(place);
                     }}
-                    className="flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left hover:bg-[var(--tint)] transition-colors cursor-pointer"
+                    className="w-full text-left text-[13px] font-semibold text-[var(--ct)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
                   >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <FolderInput size={13} strokeWidth={2} className="text-[var(--t2)] shrink-0" />
-                      <span className="text-[12.5px] font-semibold text-[var(--t)] truncate">
-                        {targetDay === 0 ? 'Ideas' : `Day ${targetDay}`}
-                      </span>
-                    </span>
-                    <span className="text-[10.5px] font-medium text-[var(--t2)] shrink-0 tabular-nums">
-                      {targetDay === 0 ? '' : getDateForTripDay(tripStartDate, targetDay)}
-                    </span>
+                    <Pencil size={14} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
+                    <span>Edit flight</span>
                   </button>
-                ))}
 
-                <div className="my-0.5 h-px bg-[var(--glass-b)] opacity-50" />
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onDelete(place);
-                  }}
-                  className="flex items-center gap-2 w-full min-h-[36px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--danger)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
-                >
-                  <Trash2 size={14} strokeWidth={2} className="shrink-0" />
-                  <span>Remove flight</span>
-                </button>
-              </GlassMenuPortal>
+                  <div className="divider !h-px !p-0 my-1 shrink-0" />
+                  <span className="caption font-bold uppercase tracking-wide !h-auto !py-1.5">
+                    Move to day
+                  </span>
+
+                  {dayOptions.map((targetDay) => (
+                    <button
+                      key={targetDay}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onMoveToDay(place, targetDay);
+                      }}
+                      className="justify-between w-full text-left hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <FolderInput size={13} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
+                        <span className="text-[13px] font-semibold text-[var(--ct)] truncate">
+                          {targetDay === 0 ? 'Ideas' : `Day ${targetDay}`}
+                        </span>
+                      </span>
+                      <span className="caption shrink-0 tabular-nums">
+                        {targetDay === 0 ? '' : getDateForTripDay(tripStartDate, targetDay)}
+                      </span>
+                    </button>
+                  ))}
+
+                  <div className="divider !h-px !p-0 my-1 shrink-0" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onDelete(place);
+                    }}
+                    className="w-full text-left text-[13px] font-semibold text-[var(--danger)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={14} strokeWidth={2} className="shrink-0" />
+                    <span>Remove flight</span>
+                  </button>
+                </GlassMenuPortal>
               </div>
             )}
           </div>
         </div>
 
         {/* Route Row: FROM -> Flight Track -> TO */}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 min-[700px]:gap-4 mb-2.5 min-[700px]:mb-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 min-[700px]:gap-4 mb-3 min-[700px]:mb-4">
           <div className="min-w-0">
-            <div className="text-[20px] min-[700px]:text-[24px] font-extrabold tracking-[-0.02em] text-[var(--t)] truncate leading-tight">
+            <div className="text-[20px] min-[700px]:text-[24px] font-extrabold tracking-[-0.02em] text-[var(--ct)] truncate leading-tight">
               {from}
             </div>
-            <div className="mt-0.5 min-[700px]:mt-1 flex items-center gap-1 text-[var(--t2)]">
+            <div className="mt-0.5 min-[700px]:mt-1 flex items-center gap-1 text-[var(--ct2)]">
               <PlaneTakeoff size={13} strokeWidth={2} className="shrink-0" />
-              <span className="text-[11.5px] min-[700px]:text-[12px] font-semibold tabular-nums truncate">
+              <span className="caption font-semibold tabular-nums truncate">
                 {depTime || '--:--'}
               </span>
             </div>
           </div>
 
           <div className="flex flex-col items-center min-w-[84px] sm:min-w-[112px] px-0.5 min-[700px]:px-1">
-            <span className="label max-[699px]:!text-[10px]">{flightNumber || 'FLIGHT'}</span>
-            <div className="w-full flex items-center justify-center gap-1.5 my-1 min-[700px]:my-1.5">
+            <span className="caption font-bold uppercase tracking-wide">
+              {flightNumber || 'FLIGHT'}
+            </span>
+            <div className="w-full flex items-center justify-center gap-1.5 my-1.5">
               <div aria-hidden="true" className="flex-1 flex items-center">
-                <div className="w-1.5 h-1.5 rounded-full bg-[var(--t2)] opacity-50 shrink-0" />
-                <div className="flex-1 border-t border-dashed border-[var(--t2)] opacity-45" />
+                <div className="w-1.5 h-1.5 rounded-full bg-[var(--ct3)] shrink-0" />
+                <div className="flex-1 border-t border-dashed border-[var(--divider)]" />
               </div>
-              <span className="glass relative inline-flex items-center justify-center px-2 py-0.5 min-[700px]:px-2.5 min-[700px]:py-1 rounded-full shrink-0">
-                <Plane size={14} strokeWidth={2} style={{ color: 'var(--cat-flights)' }} />
+              <span className="glass g-sec relative inline-flex items-center justify-center px-2.5 py-1 rounded-[var(--r-pill)] shrink-0 text-[var(--accent)]">
+                <Plane size={14} strokeWidth={2} />
               </span>
               <div aria-hidden="true" className="flex-1 flex items-center">
-                <div className="flex-1 border-t border-dashed border-[var(--t2)] opacity-45" />
-                <div
-                  className="w-1.5 h-1.5 rounded-full opacity-85 shrink-0"
-                  style={{ backgroundColor: 'var(--cat-flights)' }}
-                />
+                <div className="flex-1 border-t border-dashed border-[var(--divider)]" />
+                <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
               </div>
             </div>
             {duration && (
-              <div className="flex items-center gap-1 text-[var(--t2)]">
+              <div className="flex items-center gap-1 text-[var(--ct2)]">
                 <Clock size={11} strokeWidth={2} />
-                <span className="text-[10.5px] min-[700px]:text-[11px] font-semibold tabular-nums">
+                <span className="caption font-semibold tabular-nums">
                   {duration}
                 </span>
               </div>
@@ -251,12 +248,12 @@ export const FlightCard: React.FC<FlightCardProps> = ({
           </div>
 
           <div className="min-w-0 text-right">
-            <div className="text-[20px] min-[700px]:text-[24px] font-extrabold tracking-[-0.02em] text-[var(--t)] truncate leading-tight">
+            <div className="text-[20px] min-[700px]:text-[24px] font-extrabold tracking-[-0.02em] text-[var(--ct)] truncate leading-tight">
               {to}
             </div>
-            <div className="mt-0.5 min-[700px]:mt-1 flex items-center justify-end gap-1 text-[var(--t2)]">
+            <div className="mt-0.5 min-[700px]:mt-1 flex items-center justify-end gap-1 text-[var(--ct2)]">
               <PlaneLanding size={13} strokeWidth={2} className="shrink-0" />
-              <span className="text-[11.5px] min-[700px]:text-[12px] font-semibold tabular-nums truncate">
+              <span className="caption font-semibold tabular-nums truncate">
                 {arrTime || '--:--'}
               </span>
             </div>
@@ -264,13 +261,13 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         </div>
 
         {/* Bottom Hairline: Expense + metadata left, comments & View details right */}
-        <div className="pt-2.5 min-[700px]:pt-3.5 border-t border-dashed border-[var(--glass-b)] flex items-center justify-between gap-2">
+        <div className="pt-3 border-t border-dashed border-[var(--divider)] flex items-center justify-between gap-2">
           <div className="flex flex-row min-[700px]:flex-col items-center min-[700px]:items-start flex-wrap gap-1.5 min-w-0 flex-1">
             <ExpenseBadge
               expense={linkedExpense}
-              className="max-[699px]:!px-2.5 max-[699px]:!py-[3px] max-[699px]:!text-[11px]"
+              className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
             />
-            <span className="text-[11.5px] min-[700px]:text-[12px] font-medium text-[var(--t2)] truncate">
+            <span className="caption font-medium truncate">
               {quickTags.length > 0
                 ? quickTags.join(' · ')
                 : flightNumber
@@ -278,7 +275,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                   : airline}
             </span>
             {lastEditedLabel && (
-              <span className="text-[11px] font-medium text-[var(--t2)] truncate">
+              <span className="caption truncate">
                 {lastEditedLabel}
               </span>
             )}
@@ -297,7 +294,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
             <EL01Button
               variant="primary"
               size="sm"
-              className="max-[699px]:!h-8 max-[699px]:!px-3 max-[699px]:!text-[12px] shrink-0"
+              className="shrink-0"
               onClick={() => setDetailsOpen(true)}
             >
               View details
@@ -313,13 +310,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         phoneCentered
         compact
         headerIcon={
-          <span
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0"
-            style={{
-              backgroundColor: 'var(--a)',
-              color: 'var(--on-a)',
-            }}
-          >
+          <span className="inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 bg-[var(--accent)] text-[var(--on-accent)]">
             <Plane size={17} strokeWidth={2} />
           </span>
         }
@@ -350,33 +341,30 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         }
       >
         <div className="flex flex-col gap-2.5 pt-0.5">
-          <div
-            style={{ borderRadius: 'var(--r-input)' }}
-            className="glass px-3.5 py-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2"
-          >
+          <div className="rounded-[var(--r-field)] bg-[var(--field)] px-3.5 py-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <div>
-              <div className="text-[21px] font-extrabold tracking-[-0.02em] text-[var(--t)] leading-tight">
+              <div className="text-[21px] font-extrabold tracking-[-0.02em] text-[var(--ct)] leading-tight">
                 {from}
               </div>
-              <div className="text-[11.5px] font-medium text-[var(--t2)] tabular-nums mt-0.5">
+              <div className="caption font-medium tabular-nums mt-0.5">
                 {depTime || '--:--'}
               </div>
             </div>
 
             <div className="text-center px-2">
-              <Plane size={16} strokeWidth={2} style={{ color: 'var(--a)' }} className="mx-auto" />
+              <Plane size={16} strokeWidth={2} className="mx-auto text-[var(--accent)]" />
               {duration && (
-                <div className="text-[11px] font-semibold text-[var(--t2)] mt-0.5 tabular-nums">
+                <div className="caption font-semibold mt-0.5 tabular-nums">
                   {duration}
                 </div>
               )}
             </div>
 
             <div className="text-right">
-              <div className="text-[21px] font-extrabold tracking-[-0.02em] text-[var(--t)] leading-tight">
+              <div className="text-[21px] font-extrabold tracking-[-0.02em] text-[var(--ct)] leading-tight">
                 {to}
               </div>
-              <div className="text-[11.5px] font-medium text-[var(--t2)] tabular-nums mt-0.5">
+              <div className="caption font-medium tabular-nums mt-0.5">
                 {arrTime || '--:--'}
               </div>
             </div>
@@ -402,11 +390,10 @@ export const FlightCard: React.FC<FlightCardProps> = ({
             ].map((item) => (
               <div
                 key={item.label}
-                style={{ borderRadius: 'var(--r-input)' }}
-                className="glass px-3 py-2 min-w-0"
+                className="rounded-[var(--r-field)] bg-[var(--field)] px-3 py-2 min-w-0"
               >
-                <div className="label !text-[10px] mb-0.5">{item.label}</div>
-                <div className="text-[13.5px] font-bold text-[var(--t)] truncate tabular-nums">
+                <div className="caption font-bold uppercase tracking-wide mb-0.5">{item.label}</div>
+                <div className="text-[14px] font-bold text-[var(--ct)] truncate tabular-nums">
                   {item.value}
                 </div>
               </div>
@@ -414,9 +401,9 @@ export const FlightCard: React.FC<FlightCardProps> = ({
           </div>
 
           {place.notes && (
-            <div style={{ borderRadius: 'var(--r-input)' }} className="glass px-3.5 py-2.5">
-              <div className="label !text-[10px] mb-0.5">NOTES</div>
-              <p className="text-[12.5px] text-[var(--t)] whitespace-pre-line">{place.notes}</p>
+            <div className="rounded-[var(--r-field)] bg-[var(--field)] px-3.5 py-2.5">
+              <div className="caption font-bold uppercase tracking-wide mb-0.5">NOTES</div>
+              <p className="text-[13px] text-[var(--ct)] whitespace-pre-line">{place.notes}</p>
             </div>
           )}
         </div>

@@ -23,6 +23,10 @@ const getTodayISO = () => getLocalISODate(0);
 
 const getPlusDaysISO = (days: number) => getLocalISODate(days);
 
+/**
+ * SCR-01 TripFormDialog
+ * Uses Iris EL-15 GlassDialog (.bottom-sheet/.dialog), EL-03 Input (.field), and EL-01 Button.
+ */
 export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   open,
   initialTrip,
@@ -110,7 +114,6 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
 
     const queryKey = trimmedDest.toLowerCase();
 
-    // If user already fetched multiple photos for this destination and clicks again, cycle cleanly
     if (
       loadedImageMeta &&
       loadedImageMeta.queryKey === queryKey &&
@@ -197,9 +200,9 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
         {/* 5 Card Theme Swatches + 6th Online Destination Image Button */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="label">Card Theme</span>
+            <span className="caption font-bold uppercase tracking-wide">Card Theme</span>
             {hasCustomImage && !coverPromptError && (
-              <span className="text-[11px] font-medium text-[var(--t2)]">
+              <span className="caption">
                 {loadedImageMeta && loadedImageMeta.urls.length > 1
                   ? 'Destination photo · tap to switch'
                   : 'Destination photo applied'}
@@ -222,13 +225,12 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
                   aria-pressed={selected}
                   style={{
                     background: preset.gradient,
-                    outlineColor: selected ? 'var(--a)' : undefined,
+                    borderRadius: 'var(--r-small)',
+                    boxShadow: selected ? '0 0 0 2px var(--accent)' : undefined,
                   }}
                   className={[
-                    'h-10 w-full rounded-[12px] flex items-center justify-center transition-transform duration-150 cursor-pointer',
-                    selected
-                      ? 'ring-2 ring-[var(--a)] ring-offset-2 ring-offset-transparent scale-[1.03]'
-                      : 'opacity-85 hover:opacity-100',
+                    'h-10 w-full flex items-center justify-center border-0 transition-transform duration-150 cursor-pointer',
+                    selected ? 'scale-[1.03]' : 'opacity-85 hover:opacity-100',
                   ].join(' ')}
                 >
                   {selected && <Check size={18} strokeWidth={2.5} className="text-white" />}
@@ -252,22 +254,21 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
                   : 'Load popular destination photo online'
               }
               aria-pressed={hasCustomImage}
-              style={
-                hasCustomImage
+              style={{
+                borderRadius: 'var(--r-small)',
+                boxShadow: hasCustomImage ? '0 0 0 2px var(--accent)' : undefined,
+                ...(hasCustomImage
                   ? {
                       backgroundImage: `url("${cover}")`,
                       backgroundSize: 'cover',
                       backgroundPosition: 'center',
-                      outlineColor: 'var(--a)',
                     }
-                  : undefined
-              }
+                  : {}),
+              }}
               className={[
-                'relative overflow-hidden h-10 w-full rounded-[12px] flex items-center justify-center transition-transform duration-150 cursor-pointer',
-                'border border-[var(--glass-b)] bg-[var(--glass)] text-[var(--t)]',
-                hasCustomImage
-                  ? 'ring-2 ring-[var(--a)] ring-offset-2 ring-offset-transparent scale-[1.03]'
-                  : 'hover:bg-[var(--tint)] hover:text-[var(--a)]',
+                'relative overflow-hidden h-10 w-full flex items-center justify-center transition-transform duration-150 cursor-pointer',
+                'border border-[var(--divider)] bg-[var(--field)] text-[var(--ct)]',
+                hasCustomImage ? 'scale-[1.03]' : 'hover:border-[var(--accent)] hover:text-[var(--accent)]',
                 loadingImage ? 'opacity-80 cursor-wait' : '',
               ].join(' ')}
             >
@@ -279,7 +280,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
               )}
               <span className="relative z-10 inline-flex items-center justify-center">
                 {loadingImage ? (
-                  <Loader2 size={17} strokeWidth={2.2} className="animate-spin text-[var(--a)]" />
+                  <Loader2 size={17} strokeWidth={2.2} className="animate-spin text-[var(--accent)]" />
                 ) : hasCustomImage ? (
                   loadedImageMeta && loadedImageMeta.urls.length > 1 ? (
                     <RefreshCw size={15} strokeWidth={2.4} className="text-white drop-shadow" />
@@ -296,7 +297,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
           {coverPromptError && (
             <p
               role="alert"
-              className="px-1 text-[11.5px] font-semibold leading-snug"
+              className="px-1 caption font-bold leading-snug"
               style={{ color: 'var(--danger)' }}
             >
               {coverPromptError}

@@ -27,20 +27,20 @@ function getTargetBadge(targetType: ActivityTargetType): {
 } {
   switch (targetType) {
     case 'stop':
-      return { icon: <MapPin size={12} strokeWidth={2.2} />, color: 'var(--a)' };
+      return { icon: <MapPin size={12} strokeWidth={2.2} />, color: 'var(--accent)' };
     case 'expense':
-      return { icon: <Wallet size={12} strokeWidth={2.2} />, color: 'var(--cat-food)' };
+      return { icon: <Wallet size={12} strokeWidth={2.2} />, color: '#F2A33A' };
     case 'packing':
-      return { icon: <Luggage size={12} strokeWidth={2.2} />, color: 'var(--cat-transit)' };
+      return { icon: <Luggage size={12} strokeWidth={2.2} />, color: 'var(--accent)' };
     case 'comment':
-      return { icon: <MessageSquare size={12} strokeWidth={2.2} />, color: 'var(--cat-lodging)' };
+      return { icon: <MessageSquare size={12} strokeWidth={2.2} />, color: 'var(--accent)' };
     case 'note':
-      return { icon: <StickyNote size={12} strokeWidth={2.2} />, color: 'var(--thm-5)' };
+      return { icon: <StickyNote size={12} strokeWidth={2.2} />, color: '#F2A33A' };
     case 'member':
     case 'invite':
-      return { icon: <Users size={12} strokeWidth={2.2} />, color: 'var(--cat-flights)' };
+      return { icon: <Users size={12} strokeWidth={2.2} />, color: 'var(--accent)' };
     default:
-      return { icon: <Activity size={12} strokeWidth={2.2} />, color: 'var(--a)' };
+      return { icon: <Activity size={12} strokeWidth={2.2} />, color: 'var(--accent)' };
   }
 }
 
@@ -85,8 +85,8 @@ export const TripActivityList: React.FC<TripActivityListProps> = ({
         <EL14IconTile>
           <History size={18} strokeWidth={2} />
         </EL14IconTile>
-        <div className="text-[13.5px] font-bold text-[var(--t)]">No recent activity yet</div>
-        <p className="text-[12px] text-[var(--t2)] max-w-[230px]">
+        <div className="text-[13.5px] font-bold text-[var(--ct)]">No recent activity yet</div>
+        <p className="caption max-w-[230px]">
           Edits to stops, expenses, packing items, and comments appear here live.
         </p>
       </div>
@@ -94,7 +94,7 @@ export const TripActivityList: React.FC<TripActivityListProps> = ({
   }
 
   return (
-    <div className="flex flex-col divide-y divide-[var(--glass-b)]">
+    <div className="flex flex-col divide-y divide-[var(--divider)]">
       {visibleActivity.map((entry, idx) => {
         const profile = profiles[entry.actorId];
         const isMe = entry.actorId === user?.uid;
@@ -118,14 +118,14 @@ export const TripActivityList: React.FC<TripActivityListProps> = ({
                 name={displayName}
                 photoURL={photoURL}
                 size={28}
-                ringColor="var(--glass)"
+                ringColor="var(--elevated)"
               />
               <span
                 aria-hidden="true"
                 style={{
                   backgroundColor: 'var(--bg)',
                   color: badge.color,
-                  boxShadow: '0 0 0 1px var(--glass-b)',
+                  boxShadow: '0 0 0 1px var(--divider)',
                 }}
                 className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full inline-flex items-center justify-center"
               >
@@ -134,10 +134,10 @@ export const TripActivityList: React.FC<TripActivityListProps> = ({
             </div>
 
             <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] font-semibold text-[var(--t)] leading-snug break-words">
+              <p className="text-[12.5px] font-semibold text-[var(--ct)] leading-snug break-words">
                 {entry.summary}
               </p>
-              <span className="text-[11px] font-medium text-[var(--t2)] tabular-nums">
+              <span className="text-[11px] font-medium text-[var(--ct2)] tabular-nums">
                 {formatRelativeTime(entry.createdAt, nowMs)}
               </span>
             </div>
@@ -164,8 +164,8 @@ export const TripActivityCard: React.FC<TripActivityCardProps> = ({ trip, role }
     <EL05Card>
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-2 min-w-0">
-          <History size={16} strokeWidth={2.2} className="text-[var(--a)] shrink-0" />
-          <h3 className="section text-[var(--t)] truncate">Activity</h3>
+          <History size={16} strokeWidth={2.2} className="text-[var(--accent)] shrink-0" />
+          <h3 className="label text-[var(--ct)] truncate">Activity</h3>
         </div>
         {visibleCount > 0 && (
           <EL02Chip
@@ -201,12 +201,9 @@ export const TripActivitySheet: React.FC<TripActivitySheetProps> = ({
       onClose={onClose}
       maxWidth={480}
       headerIcon={
-        <span
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0"
-          style={{ backgroundColor: 'var(--tint)', color: 'var(--a)' }}
-        >
+        <EL14IconTile>
           <History size={18} strokeWidth={2} />
-        </span>
+        </EL14IconTile>
       }
       title="Trip Activity"
       subtitle={`Recent updates in "${trip.name}"`}

@@ -2,7 +2,7 @@ import React from 'react';
 
 /**
  * EL-07 ProgressBar
- * Uses tripmate-theme.css `.bar`, `.bar--warn` (--warn >= 80%), `.bar--over` (--danger over budget).
+ * Uses tripmate-iris-theme.css `.progress`, `.progress--warn`, `.progress--over`.
  */
 export type GlassProgressTone = 'accent' | 'success' | 'warning' | 'danger';
 
@@ -30,18 +30,18 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = ({
 
   const stateClass =
     tone === 'danger' || rawPct > 100
-      ? 'bar--over'
+      ? 'progress--over'
       : tone === 'warning' || rawPct >= 80
-        ? 'bar--warn'
+        ? 'progress--warn'
         : '';
 
   return (
     <div className={['flex flex-col gap-1.5 w-full', className].filter(Boolean).join(' ')}>
       {(label || valueText) && (
         <div className="flex items-center justify-between gap-2">
-          {label && <span className="label">{label}</span>}
+          {label && <span className="caption font-bold">{label}</span>}
           {valueText && (
-            <span className="tabular-nums text-[13px] font-bold text-[var(--t)]">
+            <span className="tabular-nums text-[13px] font-bold text-[var(--ct)]">
               {valueText}
             </span>
           )}
@@ -53,7 +53,7 @@ export const GlassProgressBar: React.FC<GlassProgressBarProps> = ({
         aria-valuemin={0}
         aria-valuemax={Math.round(safeMax)}
         aria-label={label}
-        className={['bar w-full overflow-hidden', stateClass].filter(Boolean).join(' ')}
+        className={['progress w-full overflow-hidden', stateClass].filter(Boolean).join(' ')}
       >
         <i style={{ width: `${pct}%` }} />
       </div>

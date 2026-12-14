@@ -55,35 +55,30 @@ export const SettingsAboutContent: React.FC = () => {
           <EL14IconTile>
             <Smartphone size={18} strokeWidth={2} />
           </EL14IconTile>
-          <h2 className="section text-[var(--t)]">
-            Software Update
-          </h2>
+          <h2 className="label text-[var(--ct)]">Software Update</h2>
         </div>
 
-        <p className="text-[13px] text-[var(--t2)] leading-relaxed">
+        <p className="text-[13px] text-[var(--ct2)] leading-relaxed">
           Current installed version is{' '}
-          <strong className="text-[var(--t)] tabular-nums">
+          <strong className="text-[var(--ct)] tabular-nums">
             v{APP_VERSION}
           </strong>
           . Check for the latest updates and offline cache improvements.
         </p>
 
         {updateAvailable && (
-          <div className="glass rounded-[var(--r-tile)] p-3.5 flex items-center gap-3">
+          <div className="rounded-[var(--r-field)] bg-[var(--surface)] p-3.5 flex items-center gap-3">
             <EL14IconTile>
               <Download size={16} strokeWidth={2} />
             </EL14IconTile>
-            <span className="text-[13px] font-bold text-[var(--t)] leading-snug">
+            <span className="text-[13px] font-bold text-[var(--ct)] leading-snug">
               A newer version of Tripmate is ready to install.
             </span>
           </div>
         )}
 
         {!updateAvailable && updateStatus === 'up-to-date' && (
-          <div
-            className="flex items-center gap-2"
-            style={{ color: 'var(--cat-transit)' }}
-          >
+          <div className="flex items-center gap-2 text-[var(--accent)]">
             <CheckCircle2 size={17} strokeWidth={2} />
             <span className="text-[13px] font-bold tabular-nums">
               You&apos;re up to date (v{APP_VERSION})
@@ -94,14 +89,12 @@ export const SettingsAboutContent: React.FC = () => {
         {updateStatus === 'error' && (
           <div
             role="alert"
-            className="glass rounded-[var(--r-tile)] p-3.5 flex items-center gap-3"
+            className="rounded-[var(--r-field)] bg-[var(--surface)] p-3.5 flex items-center gap-3"
           >
-            <EL14IconTile
-              style={{ background: 'var(--warn)', color: '#FFFFFF' }}
-            >
+            <EL14IconTile style={{ background: '#F2A33A', color: '#FFFFFF' }}>
               <AlertTriangle size={16} strokeWidth={2} />
             </EL14IconTile>
-            <span className="text-[13px] font-medium text-[var(--t)] leading-snug">
+            <span className="text-[13px] font-medium text-[var(--ct)] leading-snug">
               Unable to reach the server right now. Check your connection and try again.
             </span>
           </div>
@@ -130,7 +123,7 @@ export const SettingsAboutContent: React.FC = () => {
           )}
 
           {lastCheckedAt && (
-            <span className="text-[12px] font-medium text-[var(--t2)] text-center tabular-nums">
+            <span className="caption font-medium text-center tabular-nums">
               Last checked:{' '}
               {lastCheckedAt.toLocaleTimeString([], {
                 hour: '2-digit',
@@ -146,23 +139,21 @@ export const SettingsAboutContent: React.FC = () => {
         <img
           src="/pwa-192x192.svg"
           alt="Tripmate app icon"
-          className="w-16 h-16 rounded-[18px] shadow-[0_8px_24px_rgba(15,23,42,0.12)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.45)] select-none"
+          className="w-16 h-16 rounded-[var(--r-card)] soft-shadow select-none"
         />
 
         <div className="flex flex-col items-center gap-1">
-          <h2 className="text-[20px] font-bold tracking-[-0.02em] text-[var(--t)] leading-tight">
-            Tripmate
-          </h2>
-          <span className="text-[13px] font-semibold text-[var(--t2)] tabular-nums">
+          <h2 className="label text-[var(--ct)] leading-tight">Tripmate</h2>
+          <span className="caption font-semibold tabular-nums">
             Version {APP_VERSION}
           </span>
         </div>
 
-        <p className="max-w-[360px] text-[13.5px] font-medium text-[var(--t2)] leading-relaxed">
+        <p className="max-w-[360px] text-[13.5px] font-medium text-[var(--ct2)] leading-relaxed">
           Personal trip planner, itinerary map &amp; multi-currency budget tracker.
         </p>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[12px] font-medium text-[var(--t2)]">
+        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 caption font-medium">
           <span>{isInstalled ? 'Installed App' : 'Web Browser'}</span>
           <span aria-hidden="true">·</span>
           <span>{user ? `Cloud Sync (${user.email ?? 'Google'})` : 'Local Device'}</span>
@@ -176,7 +167,7 @@ export const SettingsAboutContent: React.FC = () => {
             size="sm"
             startIcon={<Sparkles size={15} strokeWidth={2} />}
             onClick={reopenOnboarding}
-            className="!text-[var(--a)] !px-3.5"
+            className="!text-[var(--accent)] !px-3.5"
           >
             View Welcome Tour
           </EL01Button>
@@ -187,7 +178,7 @@ export const SettingsAboutContent: React.FC = () => {
               size="sm"
               startIcon={<Download size={15} strokeWidth={2} />}
               onClick={handleInstallApp}
-              className="!text-[var(--a)] !px-3.5"
+              className="!text-[var(--accent)] !px-3.5"
             >
               Install on Device
             </EL01Button>

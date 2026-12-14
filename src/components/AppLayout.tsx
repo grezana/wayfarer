@@ -51,30 +51,37 @@ import {
   type GlassNavItem,
 } from './glass';
 
+/**
+ * CON-01..03 App Shell
+ * Uses tripmate-iris-theme.css variables and classes:
+ * - CON-01 Phone (<700px): .topbar + bottom .nav-pill (EL-09)
+ * - CON-02 Tablet (700-1100px): 88px rail (EL-12)
+ * - CON-03 Desktop (>1100px): 240px sidebar (EL-12) with 28px outer padding
+ */
 const NAV_ITEMS: GlassNavItem[] = [
   {
     id: 'trips',
     label: 'Trips',
     path: '/trips',
-    icon: <Compass size={22} strokeWidth={2} />,
+    icon: <Compass size={20} strokeWidth={2} />,
   },
   {
     id: 'map',
     label: 'Map',
     path: '/map',
-    icon: <MapIcon size={22} strokeWidth={2} />,
+    icon: <MapIcon size={20} strokeWidth={2} />,
   },
   {
     id: 'budget',
     label: 'Budget',
     path: '/budget',
-    icon: <Wallet size={22} strokeWidth={2} />,
+    icon: <Wallet size={20} strokeWidth={2} />,
   },
   {
     id: 'settings',
     label: 'Settings',
     path: '/settings',
-    icon: <Settings size={22} strokeWidth={2} />,
+    icon: <Settings size={20} strokeWidth={2} />,
   },
 ];
 
@@ -131,12 +138,14 @@ const ShellContent: React.FC = () => {
   const [searchFocused, setSearchFocused] = useState(false);
   const [syncToast, setSyncToast] = useState<string | null>(null);
   const [conflictToast, setConflictToast] = useState<CollabConflictToastEvent | null>(null);
+  const [topBlurProgress, setTopBlurProgress] = useState(0);
 
   const syncStatus = useSyncStatus();
 
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
   const bellContainerRef = useRef<HTMLDivElement | null>(null);
   const accountContainerRef = useRef<HTMLDivElement | null>(null);
+  const topBlurRafRef = useRef<number | null>(null);
 
   const isTripDetail = /^\/trips\/[^/]+$/.test(location.pathname);
   const fallbackBackPath = getFallbackBackPath(location.pathname);
@@ -152,6 +161,36 @@ const ShellContent: React.FC = () => {
     setSearchFocused(false);
     setBellOpen(false);
     setAccountOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const syncTopBlur = () => {
+      topBlurRafRef.current = null;
+      const y = Math.max(
+        0,
+        window.scrollY || document.documentElement.scrollTop || 0
+      );
+      const next = Math.round(Math.min(1, y / 48) * 100) / 100;
+      setTopBlurProgress((prev) => (prev === next ? prev : next));
+    };
+
+    syncTopBlur();
+
+    const handleScroll = () => {
+      if (topBlurRafRef.current !== null) return;
+      topBlurRafRef.current = window.requestAnimationFrame(syncTopBlur);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (topBlurRafRef.current !== null) {
+        window.cancelAnimationFrame(topBlurRafRef.current);
+        topBlurRafRef.current = null;
+      }
+    };
   }, [location.pathname]);
 
   const matchingTrips = useMemo(() => {
@@ -220,12 +259,12 @@ const ShellContent: React.FC = () => {
   return (
     <div
       id="tripmate-shell"
-      className="min-h-[100dvh] w-full bg-[var(--bg)] text-[var(--t)] flex flex-col min-[700px]:flex-row min-[700px]:gap-5 min-[700px]:p-5 min-[1101px]:gap-[28px] min-[1101px]:p-[28px] max-w-[1680px] mx-auto"
+      className="min-h-[100dvh] w-full bg-[var(--bg)] text-[var(--ct)] flex flex-col min-[700px]:flex-row min-[700px]:gap-5 min-[700px]:p-5 min-[1101px]:gap-[28px] min-[1101px]:p-[28px] max-w-[1680px] mx-auto"
     >
       <PwaUpdatePrompt />
 
       {/* CON-02 Tablet (700-1100px): 88px rail (EL-12) */}
-      <div className="hidden min-[700px]:flex min-[1101px]:hidden">
+      <div className="hidden min-[700px]:flex min-[1101px]:hidden relative z-30">
         <EL12Rail
           items={NAV_ITEMS}
           activePath={location.pathname}
@@ -235,7 +274,7 @@ const ShellContent: React.FC = () => {
       </div>
 
       {/* CON-03 Desktop (> 1100px): 240px sidebar (EL-12) */}
-      <div className="hidden min-[1101px]:flex">
+      <div className="hidden min-[1101px]:flex relative z-30">
         <EL12Sidebar
           items={NAV_ITEMS}
           activePath={location.pathname}
@@ -246,16 +285,61 @@ const ShellContent: React.FC = () => {
 
       {/* Main Content Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar */}
+        {/* Progressive Liquid Glass Top Scroll Blur across all screens */}
+        <div
+          aria-hidden="true"
+          style={{
+            opacity: topBlurProgress > 0.01 ? 1 : 0,
+            transition: 'opacity 160ms ease',
+          }}
+          className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+28px)] min-[700px]:h-[calc(var(--h-topbar)+40px)]"
+        >
+          <div
+            className="absolute inset-0"
+            style={{
+              backdropFilter: `blur(${(14 * topBlurProgress).toFixed(2)}px) saturate(${(1 + 0.55 * topBlurProgress).toFixed(2)})`,
+              WebkitBackdropFilter: `blur(${(14 * topBlurProgress).toFixed(2)}px) saturate(${(1 + 0.55 * topBlurProgress).toFixed(2)})`,
+              maskImage:
+                'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.88) 48%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0) 100%)',
+              WebkitMaskImage:
+                'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.88) 48%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0) 100%)',
+            }}
+          />
+          <div
+            className="absolute inset-x-0 top-0 h-[76%]"
+            style={{
+              backdropFilter: `blur(calc(var(--blur-bar) * ${topBlurProgress.toFixed(3)})) saturate(${(1 + 0.75 * topBlurProgress).toFixed(2)})`,
+              WebkitBackdropFilter: `blur(calc(var(--blur-bar) * ${topBlurProgress.toFixed(3)})) saturate(${(1 + 0.75 * topBlurProgress).toFixed(2)})`,
+              maskImage:
+                'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 52%, rgba(0,0,0,0) 100%)',
+              WebkitMaskImage:
+                'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 52%, rgba(0,0,0,0) 100%)',
+            }}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              opacity: topBlurProgress,
+              background:
+                'linear-gradient(180deg, color-mix(in srgb, var(--bg) 76%, transparent) 0%, color-mix(in srgb, var(--bg) 48%, transparent) 54%, color-mix(in srgb, var(--bg) 16%, transparent) 80%, transparent 100%)',
+            }}
+          />
+        </div>
+
+        {/* Top Bar (.topbar height --h-topbar) */}
         <header
           style={{
-            paddingTop: 'max(12px, env(safe-area-inset-top))',
+            paddingTop: 'max(10px, env(safe-area-inset-top))',
           }}
           className={[
-            'sticky top-0 z-30 flex items-center justify-between gap-4 px-5 pb-3',
-            'min-[700px]:px-0 min-[700px]:pt-0 min-[700px]:pb-5',
-            isTripDetail ? 'min-[700px]:relative max-[699px]:fixed max-[699px]:inset-x-0 max-[699px]:top-0' : '',
-          ].join(' ')}
+            'sticky top-0 z-30 flex items-center justify-between gap-3 px-4 pb-2.5 min-h-[var(--h-topbar)]',
+            'min-[700px]:px-0 min-[700px]:pb-5',
+            isTripDetail
+              ? 'min-[700px]:sticky min-[700px]:top-0 max-[699px]:fixed max-[699px]:inset-x-0 max-[699px]:top-0'
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           {/* Left Zone: Back button or Page Title */}
           <div className="flex items-center gap-3 min-w-0">
@@ -272,11 +356,18 @@ const ShellContent: React.FC = () => {
             )}
 
             {!isTripDetail && (
-              <h1 className="title text-[var(--t)] truncate">{pageTitle}</h1>
+              <h1
+                className={[
+                  'text-[var(--ct)] truncate',
+                  fallbackBackPath ? 'label' : 'large-title',
+                ].join(' ')}
+              >
+                {pageTitle}
+              </h1>
             )}
           </div>
 
-          {/* Right Zone: Search, COL-08 Sync Chip, Install, Bell, Profile */}
+          {/* Right Zone: COL-08 Sync Chip, Install, Search (EL-03 .search), Bell, Profile */}
           <div className="flex items-center gap-2.5 shrink-0">
             {(user || !syncStatus.isOnline || syncStatus.queuedCount > 0) && (
               <EL02Chip
@@ -306,7 +397,7 @@ const ShellContent: React.FC = () => {
               <EL01Button
                 variant="glass"
                 size="sm"
-                startIcon={<Download size={16} strokeWidth={2} />}
+                startIcon={<Download size={15} strokeWidth={2} />}
                 onClick={handleInstallClick}
                 className="hidden sm:inline-flex"
               >
@@ -314,12 +405,13 @@ const ShellContent: React.FC = () => {
               </EL01Button>
             )}
 
-            {/* Tablet Portrait (190px), Tablet Landscape (240px) & Desktop (300px) Search (EL-03) */}
+            {/* Tablet & Desktop Search (EL-03 .search.glass.g-bar) */}
             <div
               ref={searchContainerRef}
               className="relative hidden min-[700px]:block w-[190px] min-[900px]:w-[240px] min-[1101px]:w-[300px]"
             >
               <EL03Input
+                variant="search"
                 value={searchQuery}
                 onFocus={() => setSearchFocused(true)}
                 onChange={(e) => {
@@ -341,14 +433,14 @@ const ShellContent: React.FC = () => {
                 }}
                 placeholder="Search trips..."
                 aria-label="Search trips"
-                leadingIcon={<Search size={17} strokeWidth={2} />}
+                leadingIcon={<Search size={16} strokeWidth={2} />}
                 trailingElement={
                   searchQuery ? (
                     <button
                       type="button"
                       aria-label="Clear search"
                       onClick={() => setSearchQuery('')}
-                      className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-full text-[var(--t2)] hover:text-[var(--t)] cursor-pointer"
+                      className="inline-flex items-center justify-center w-8 h-8 -mr-1.5 rounded-full bg-transparent border-0 text-[var(--ct2)] hover:text-[var(--ct)] cursor-pointer"
                     >
                       <X size={15} strokeWidth={2} />
                     </button>
@@ -365,43 +457,40 @@ const ShellContent: React.FC = () => {
                 maxHeight={260}
                 role="listbox"
                 ariaLabel="Matching trips"
-                className="p-1.5 rounded-[20px]"
               >
                 {matchingTrips.length === 0 ? (
-                  <div className="px-2.5 py-2 text-[12px] font-medium text-[var(--t2)]">
+                  <div className="px-3 py-2 caption">
                     No trips matching &ldquo;{searchQuery.trim()}&rdquo;
                   </div>
                 ) : (
-                  <div className="flex flex-col gap-0.5">
-                    {matchingTrips.map((trip) => (
-                      <button
-                        key={trip.id}
-                        type="button"
-                        role="option"
-                        aria-selected={false}
-                        onClick={() => {
-                          if (trip.id !== undefined) {
-                            navigate(`/trips/${trip.id}`);
-                            setSearchQuery('');
-                            setSearchFocused(false);
-                          }
-                        }}
-                        className="flex flex-col items-start text-left px-2.5 py-1.5 min-h-[38px] rounded-[12px] hover:bg-[var(--tint)] transition-colors cursor-pointer"
-                      >
-                        <span className="text-[13px] font-bold text-[var(--t)] truncate w-full">
-                          {trip.name}
-                        </span>
-                        <span className="text-[11px] font-medium text-[var(--t2)] truncate w-full">
-                          {trip.destination} · {trip.startDate}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
+                  matchingTrips.map((trip) => (
+                    <button
+                      key={trip.id}
+                      type="button"
+                      role="option"
+                      aria-selected={false}
+                      onClick={() => {
+                        if (trip.id !== undefined) {
+                          navigate(`/trips/${trip.id}`);
+                          setSearchQuery('');
+                          setSearchFocused(false);
+                        }
+                      }}
+                      className="!h-auto py-2 flex flex-col items-start text-left bg-transparent border-0 text-[var(--ct)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                    >
+                      <span className="text-[13px] font-bold text-[var(--ct)] truncate w-full">
+                        {trip.name}
+                      </span>
+                      <span className="caption truncate w-full">
+                        {trip.destination} · {trip.startDate}
+                      </span>
+                    </button>
+                  ))
                 )}
               </GlassMenuPortal>
             </div>
 
-            {/* Bell Notifications Popover */}
+            {/* Bell Notifications Popover (EL-08 IconButton) */}
             <div ref={bellContainerRef} className="relative">
               <EL08IconButton
                 variant="glass"
@@ -413,7 +502,7 @@ const ShellContent: React.FC = () => {
                   setAccountOpen(false);
                 }}
               >
-                <Bell size={20} strokeWidth={2} />
+                <Bell size={18} strokeWidth={2} />
               </EL08IconButton>
 
               <GlassMenuPortal
@@ -421,30 +510,32 @@ const ShellContent: React.FC = () => {
                 anchorRef={bellContainerRef}
                 onClose={() => setBellOpen(false)}
                 align="right"
-                width={268}
+                width={280}
                 maxHeight={340}
                 ariaLabel="Notifications and alerts"
-                className="p-3 rounded-[22px] gap-2.5"
+                className="!p-3 gap-2.5"
               >
-                <div className="flex items-center justify-between">
-                  <span className="label">Activity &amp; Status</span>
+                <div className="!h-auto !p-0 flex items-center justify-between w-full">
+                  <span className="caption font-bold uppercase tracking-wide">
+                    Activity &amp; Status
+                  </span>
                   <button
                     type="button"
                     aria-label="Close notifications"
                     onClick={() => setBellOpen(false)}
-                    className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-2.5 -mr-1.5 -my-1.5 rounded-full text-[12px] font-bold text-[var(--a)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center px-2.5 h-8 rounded-[var(--r-pill)] text-[12px] font-bold text-[var(--accent)] bg-transparent border-0 hover:bg-[var(--surface)] cursor-pointer"
                   >
                     Close
                   </button>
                 </div>
 
                 {needRefresh && (
-                  <div className="glass rounded-[16px] p-2.5 flex items-center justify-between gap-2">
+                  <div className="!h-auto !p-3 card flex items-center justify-between gap-2 w-full">
                     <div className="min-w-0">
-                      <div className="text-[12.5px] font-bold text-[var(--t)]">
+                      <div className="text-[13px] font-bold text-[var(--ct)]">
                         App update ready
                       </div>
-                      <div className="text-[11px] text-[var(--t2)]">
+                      <div className="caption">
                         Reload to apply the latest version
                       </div>
                     </div>
@@ -460,8 +551,8 @@ const ShellContent: React.FC = () => {
                 )}
 
                 {upcomingTrips.length > 0 ? (
-                  <div className="flex flex-col gap-1">
-                    <span className="label px-1">Upcoming Trips</span>
+                  <div className="!h-auto !p-0 flex flex-col items-stretch gap-1 w-full">
+                    <span className="caption font-bold uppercase px-1">Upcoming Trips</span>
                     {upcomingTrips.map((trip) => (
                       <button
                         key={trip.id}
@@ -473,16 +564,16 @@ const ShellContent: React.FC = () => {
                             setBellOpen(false);
                           }
                         }}
-                        className="flex items-center gap-2.5 px-2 py-1.5 min-h-[38px] rounded-[12px] text-left hover:bg-[var(--tint)] transition-colors cursor-pointer"
+                        className="flex items-center gap-2.5 h-[var(--h-btn)] px-2 rounded-[14px] text-left bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
                       >
                         <EL14IconTile>
                           <Calendar size={14} strokeWidth={2} />
                         </EL14IconTile>
                         <div className="min-w-0 flex-1">
-                          <div className="text-[12.5px] font-bold text-[var(--t)] truncate">
+                          <div className="text-[13px] font-bold text-[var(--ct)] truncate">
                             {trip.name}
                           </div>
-                          <div className="text-[11px] text-[var(--t2)] truncate">
+                          <div className="caption truncate">
                             {trip.destination} · {trip.startDate}
                           </div>
                         </div>
@@ -491,7 +582,7 @@ const ShellContent: React.FC = () => {
                   </div>
                 ) : (
                   !needRefresh && (
-                    <div className="py-2 text-center text-[12px] text-[var(--t2)]">
+                    <div className="!h-auto py-3 justify-center caption">
                       No upcoming alerts.
                     </div>
                   )
@@ -499,7 +590,7 @@ const ShellContent: React.FC = () => {
               </GlassMenuPortal>
             </div>
 
-            {/* Profile / Auth Button */}
+            {/* Profile / Auth Button (EL-08 IconButton) */}
             {authReady && !user && (
               <EL08IconButton
                 variant="glass"
@@ -511,7 +602,7 @@ const ShellContent: React.FC = () => {
                 {signingIn ? (
                   <RefreshCw size={18} strokeWidth={2} className="animate-spin" />
                 ) : (
-                  <User size={20} strokeWidth={2} />
+                  <User size={18} strokeWidth={2} />
                 )}
               </EL08IconButton>
             )}
@@ -538,8 +629,8 @@ const ShellContent: React.FC = () => {
                     <span
                       className="w-8 h-8 rounded-full inline-flex items-center justify-center text-[12px] font-bold"
                       style={{
-                        backgroundColor: 'var(--a)',
-                        color: 'var(--on-a)',
+                        backgroundColor: 'var(--accent)',
+                        color: 'var(--on-accent)',
                       }}
                     >
                       {(user.displayName || user.email || 'T')[0].toUpperCase()}
@@ -552,16 +643,16 @@ const ShellContent: React.FC = () => {
                   anchorRef={accountContainerRef}
                   onClose={() => setAccountOpen(false)}
                   align="right"
-                  width={224}
+                  width={232}
                   maxHeight={240}
                   ariaLabel="Account menu"
-                  className="p-3 rounded-[22px] gap-2.5"
+                  className="!p-3 gap-2.5"
                 >
-                  <div className="flex flex-col gap-0.5 min-w-0">
-                    <div className="text-[13px] font-bold text-[var(--t)] truncate">
+                  <div className="!h-auto !p-0 flex flex-col items-start gap-0.5 min-w-0 w-full">
+                    <div className="text-[13px] font-bold text-[var(--ct)] truncate w-full">
                       {user.displayName || 'Tripmate Account'}
                     </div>
-                    <div className="text-[11.5px] text-[var(--t2)] truncate">{user.email}</div>
+                    <div className="caption truncate w-full">{user.email}</div>
                     <div className="pt-1.5">
                       <EL02Chip
                         tone="success"
@@ -571,19 +662,17 @@ const ShellContent: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="h-px bg-[var(--glass-b)] opacity-60" />
+                  <div className="!h-[1px] !p-0 divider w-full" />
 
-                  <div className="flex flex-col gap-1">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={handleSignOutClick}
-                      className="flex items-center gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold text-[var(--danger)] hover:bg-[var(--tint)] transition-colors cursor-pointer"
-                    >
-                      <LogOut size={14} strokeWidth={2} className="shrink-0" />
-                      <span>Sign out</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleSignOutClick}
+                    className="flex items-center gap-2 w-full h-[var(--h-btn)] px-3 rounded-[14px] text-left text-[13px] font-bold text-[var(--danger)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                  >
+                    <LogOut size={15} strokeWidth={2} className="shrink-0" />
+                    <span>Sign out</span>
+                  </button>
                 </GlassMenuPortal>
               </div>
             )}
@@ -595,16 +684,16 @@ const ShellContent: React.FC = () => {
           className={[
             'flex-1 min-w-0 flex flex-col w-full',
             isTripDetail
-              ? 'px-5 min-[700px]:px-0'
-              : 'px-5 pt-2 min-[700px]:px-0 min-[700px]:pt-0',
-            'pb-[calc(112px+env(safe-area-inset-bottom))] min-[700px]:pb-0',
+              ? 'px-4 min-[700px]:px-0'
+              : 'px-4 pt-2 min-[700px]:px-0 min-[700px]:pt-0',
+            'pb-[calc(96px+env(safe-area-inset-bottom))] min-[700px]:pb-0',
           ].join(' ')}
         >
           <Outlet />
         </main>
       </div>
 
-      {/* CON-01 Phone (< 700px): Floating bottom glass tab bar (EL-09) */}
+      {/* CON-01 Phone (< 700px): Floating bottom glass pill tab bar (EL-09) */}
       <div className="min-[700px]:hidden">
         <EL09TabBar
           items={NAV_ITEMS}
@@ -613,7 +702,7 @@ const ShellContent: React.FC = () => {
         />
       </div>
 
-      {/* Shell New Trip Dialog (triggered by Sidebar/Rail New Trip button) */}
+      {/* Shell New Trip Dialog */}
       <TripFormDialog
         open={newTripOpen}
         initialTrip={null}
@@ -630,7 +719,7 @@ const ShellContent: React.FC = () => {
         open={Boolean(conflictToast)}
         autoHideDuration={4500}
         onClose={() => setConflictToast(null)}
-        icon={<Users size={18} strokeWidth={2} style={{ color: 'var(--a)' }} />}
+        icon={<Users size={18} strokeWidth={2} style={{ color: 'var(--accent)' }} />}
         message={conflictToast?.message ?? ''}
       />
 

@@ -473,7 +473,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
       <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-2.5 py-0.5">
         {/* Category Selector */}
         <div className="flex flex-col gap-1.5">
-          <span className="label px-1">Category</span>
+          <span className="caption font-bold px-1">Category</span>
           <div className="flex flex-wrap gap-1.5">
             {PLACE_CATEGORIES.map((cat) => {
               const selected = category === cat.value;
@@ -483,21 +483,16 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   type="button"
                   onClick={() => handleSelectCategory(cat.value)}
                   aria-pressed={selected}
-                  style={
-                    selected
-                      ? {
-                          backgroundColor: cat.color,
-                          borderColor: cat.color,
-                          color: '#FFFFFF',
-                        }
-                      : undefined
-                  }
-                  className={[
-                    'chip inline-flex items-center gap-1.5 min-h-[34px] !px-3 !py-1 text-[12px] font-bold transition-all duration-150 cursor-pointer active:scale-[0.97]',
-                    selected ? 'chip--status' : 'text-[var(--t)]',
-                  ].join(' ')}
+                  style={{
+                    background: selected ? 'var(--accent)' : 'var(--surface)',
+                    color: selected ? 'var(--on-accent)' : 'var(--ct)',
+                  }}
+                  className="chip gap-1.5 border-0 transition-transform duration-150 cursor-pointer active:scale-[0.97]"
                 >
-                  <span style={{ color: selected ? '#FFFFFF' : cat.color }}>
+                  <span
+                    className="inline-flex items-center shrink-0"
+                    style={{ color: selected ? 'var(--on-accent)' : 'var(--accent)' }}
+                  >
                     {getCategoryLucideIcon(cat.value, 13)}
                   </span>
                   <span>{cat.label}</span>
@@ -806,7 +801,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               }
               trailingElement={
                 isForeignExpense && parsedExpense > 0 ? (
-                  <span className="text-[11px] font-semibold text-[var(--t2)] whitespace-nowrap tabular-nums">
+                  <span className="caption font-semibold whitespace-nowrap tabular-nums">
                     {hasConfiguredRate
                       ? `≈ ${formatCurrency(convertedExpense, tripCurrency)}`
                       : '1:1'}
@@ -817,9 +812,9 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
           </div>
 
           {parsedExpense > 0 && (
-            <p className="text-[11.5px] font-medium text-[var(--t2)] px-1">
+            <p className="caption font-medium px-1">
               Syncs to Budget under{' '}
-              <strong className="text-[var(--t)]">{mergedExpenseMeta.label}</strong>.
+              <strong className="text-[var(--ct)]">{mergedExpenseMeta.label}</strong>.
             </p>
           )}
         </div>
@@ -840,7 +835,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   ? 'Notes (platform, ticket ref...)'
                   : 'Notes & address (optional)'
           }
-          className="glass w-full rounded-[var(--r-input)] px-3.5 py-2.5 text-[14px] font-medium text-[var(--t)] placeholder:text-[var(--t2)] outline-none focus:outline-none focus-visible:outline-none resize-y min-h-[44px]"
+          className="field !h-auto w-full !py-3 placeholder:text-[var(--ct2)] resize-y min-h-[var(--h-input)]"
         />
       </form>
     </EL15GlassDialog>

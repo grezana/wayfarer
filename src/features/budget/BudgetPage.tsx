@@ -85,24 +85,9 @@ import {
 import { SplitSettleSection } from './SplitSettleSection';
 import { SwipeableExpenseCard } from './SwipeableExpenseCard';
 
-function getCategoryColor(category: ExpenseCategory, fallbackColor: string): string {
-  switch (category) {
-    case 'flights':
-      return 'var(--cat-flights)';
-    case 'lodging':
-      return 'var(--cat-lodging)';
-    case 'transit':
-      return 'var(--cat-transit)';
-    case 'food':
-      return 'var(--cat-food)';
-    default:
-      return fallbackColor;
-  }
-}
-
 /**
  * SCR-04 Budget
- * Uses tripmate-theme.css classes/tokens and EL-01, EL-02, EL-05, EL-07, EL-08, EL-14, EL-16.
+ * Uses tripmate-iris-theme.css classes/tokens and EL-01, EL-02, EL-05, EL-07, EL-08, EL-14, EL-16.
  */
 export const BudgetPage: React.FC = () => {
   const navigate = useNavigate();
@@ -286,7 +271,7 @@ export const BudgetPage: React.FC = () => {
       category: meta.value,
       label: meta.label,
       value: Number((catTotals[meta.value] ?? 0).toFixed(2)),
-      color: getCategoryColor(meta.value, meta.color),
+      color: meta.color,
     }))
       .filter((d) => d.value > 0)
       .sort((a, b) => b.value - a.value);
@@ -456,7 +441,7 @@ export const BudgetPage: React.FC = () => {
     return (
       <div className="flex justify-center items-center flex-1 py-16">
         <div
-          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
           role="status"
           aria-label="Loading budget"
         />
@@ -466,15 +451,12 @@ export const BudgetPage: React.FC = () => {
 
   if (trips.length === 0 || !activeTrip) {
     return (
-      <EL05Card
-        style={{ borderColor: 'var(--glass-b)' }}
-        className="mt-4 border-dashed border-2 text-center flex flex-col items-center gap-3"
-      >
+      <EL05Card className="mt-4 border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-3">
         <EL14IconTile>
           <Wallet size={22} strokeWidth={2} />
         </EL14IconTile>
-        <h2 className="section text-[var(--t)]">No trips to budget yet</h2>
-        <p className="text-[14px] text-[var(--t2)] max-w-[280px] leading-relaxed">
+        <h2 className="label text-[var(--ct)]">No trips to budget yet</h2>
+        <p className="text-[14px] text-[var(--ct2)] max-w-[280px] leading-relaxed">
           Create a trip first to set a spending budget and log multi-currency expenses.
         </p>
         <EL01Button variant="primary" onClick={() => navigate('/trips')} className="mt-1">
@@ -498,7 +480,7 @@ export const BudgetPage: React.FC = () => {
               value: String(trip.id ?? ''),
               label: `${trip.name} (${displayCurrency})`,
             }))}
-            className="flex-1 min-w-0 max-[699px]:!min-h-[40px] max-[699px]:!px-3.5 max-[699px]:!py-1"
+            className="flex-1 min-w-0 max-[699px]:!h-[var(--h-search)] max-[699px]:!px-3.5"
             menuMaxWidth={248}
           />
           {!canEdit && (
@@ -510,15 +492,12 @@ export const BudgetPage: React.FC = () => {
           )}
         </div>
 
-        <EL05Card
-          style={{ borderColor: 'var(--glass-b)' }}
-          className="mt-2 border-dashed border-2 text-center flex flex-col items-center gap-3 py-8"
-        >
+        <EL05Card className="mt-2 border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-3 py-8">
           <EL14IconTile>
             <Lock size={22} strokeWidth={2} />
           </EL14IconTile>
-          <h2 className="section text-[var(--t)]">Budget hidden by trip owner</h2>
-          <p className="text-[14px] text-[var(--t2)] max-w-[320px] leading-relaxed">
+          <h2 className="label text-[var(--ct)]">Budget hidden by trip owner</h2>
+          <p className="text-[14px] text-[var(--ct2)] max-w-[320px] leading-relaxed">
             The trip owner hid budget totals and expenses from viewers on this shared trip.
           </p>
           <EL01Button
@@ -548,7 +527,7 @@ export const BudgetPage: React.FC = () => {
               value: String(trip.id ?? ''),
               label: `${trip.name} (${displayCurrency})`,
             }))}
-            className="flex-1 min-w-0 max-[699px]:!min-h-[40px] max-[699px]:!px-3.5 max-[699px]:!py-1"
+            className="flex-1 min-w-0 max-[699px]:!h-[var(--h-search)] max-[699px]:!px-3.5"
             menuMaxWidth={248}
           />
 
@@ -557,7 +536,7 @@ export const BudgetPage: React.FC = () => {
               variant="glass"
               onClick={() => setRatesDialogOpen(true)}
               startIcon={<RefreshCw size={15} strokeWidth={2} />}
-              className="max-[699px]:!h-[40px] max-[699px]:!px-3 max-[699px]:!text-[12.5px]"
+              className="max-[699px]:!h-[var(--h-search)] max-[699px]:!px-3.5 max-[699px]:!text-[13px]"
             >
               FX Rates
             </EL01Button>
@@ -578,7 +557,7 @@ export const BudgetPage: React.FC = () => {
                 key={code}
                 tone="neutral"
                 onClick={canEdit ? () => setRatesDialogOpen(true) : undefined}
-                className="max-[699px]:!min-h-[28px] max-[699px]:!px-2.5 max-[699px]:!py-1 max-[699px]:!text-[11px]"
+                className="max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
                 label={
                   <span className="tabular-nums">
                     1 {displayCurrency} = {rate} {code}
@@ -594,19 +573,10 @@ export const BudgetPage: React.FC = () => {
       {isOverBudget && (
         <div
           role="alert"
-          style={{
-            borderColor: 'var(--danger)',
-          }}
-          className="glass rounded-[18px] min-[700px]:rounded-[var(--r-tile)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center gap-2.5 min-[700px]:gap-3 text-[12.5px] min-[700px]:text-[14px] text-[var(--t)]"
+          className="glass g-sec soft-shadow rounded-[var(--r-card)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center gap-2.5 min-[700px]:gap-3 text-[12.5px] min-[700px]:text-[14px] text-[var(--ct)]"
         >
-          <EL14IconTile
-            className="max-[699px]:!w-8 max-[699px]:!h-8 max-[699px]:!rounded-[10px]"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--danger) 18%, transparent)',
-              color: 'var(--danger)',
-            }}
-          >
-            <AlertCircle className="w-4 h-4 min-[700px]:w-5 min-[700px]:h-5" strokeWidth={2} />
+          <EL14IconTile style={{ backgroundColor: 'var(--danger)', color: '#FFFFFF' }}>
+            <AlertCircle size={18} strokeWidth={2} />
           </EL14IconTile>
           <div className="min-w-0 flex-1 break-words leading-snug">
             <strong>Over budget!</strong> You have exceeded your{' '}
@@ -620,19 +590,10 @@ export const BudgetPage: React.FC = () => {
       {isNearBudget && (
         <div
           role="status"
-          style={{
-            borderColor: 'var(--warn)',
-          }}
-          className="glass rounded-[18px] min-[700px]:rounded-[var(--r-tile)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center gap-2.5 min-[700px]:gap-3 text-[12.5px] min-[700px]:text-[14px] text-[var(--t)]"
+          className="glass g-sec soft-shadow rounded-[var(--r-card)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center gap-2.5 min-[700px]:gap-3 text-[12.5px] min-[700px]:text-[14px] text-[var(--ct)]"
         >
-          <EL14IconTile
-            className="max-[699px]:!w-8 max-[699px]:!h-8 max-[699px]:!rounded-[10px]"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--warn) 18%, transparent)',
-              color: 'var(--warn)',
-            }}
-          >
-            <AlertTriangle className="w-4 h-4 min-[700px]:w-5 min-[700px]:h-5" strokeWidth={2} />
+          <EL14IconTile style={{ backgroundColor: '#F2A33A', color: '#FFFFFF' }}>
+            <AlertTriangle size={18} strokeWidth={2} />
           </EL14IconTile>
           <div className="min-w-0 flex-1 break-words leading-snug">
             <strong>Heads up — {Math.round(rawPct)}% of budget used.</strong> Only{' '}
@@ -644,11 +605,11 @@ export const BudgetPage: React.FC = () => {
       {unconfiguredCurrencies.length > 0 && (
         <div
           role="status"
-          className="glass rounded-[18px] min-[700px]:rounded-[var(--r-tile)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center justify-between gap-2.5 min-[700px]:gap-3 flex-wrap text-[12.5px] min-[700px]:text-[14px] text-[var(--t)]"
+          className="glass g-sec soft-shadow rounded-[var(--r-card)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center justify-between gap-2.5 min-[700px]:gap-3 flex-wrap text-[12.5px] min-[700px]:text-[14px] text-[var(--ct)]"
         >
           <div className="flex items-center gap-2.5 min-[700px]:gap-3 min-w-0 flex-1">
-            <EL14IconTile className="max-[699px]:!w-8 max-[699px]:!h-8 max-[699px]:!rounded-[10px]">
-              <Info className="w-4 h-4 min-[700px]:w-5 min-[700px]:h-5" strokeWidth={2} />
+            <EL14IconTile>
+              <Info size={18} strokeWidth={2} />
             </EL14IconTile>
             <span className="min-w-0 break-words leading-snug">
               Missing exchange rate for {unconfiguredCurrencies.join(', ')} (currently counted 1:1).
@@ -659,7 +620,6 @@ export const BudgetPage: React.FC = () => {
               variant="tinted"
               size="sm"
               onClick={() => setRatesDialogOpen(true)}
-              className="max-[699px]:!h-8 max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
             >
               Set Rate
             </EL01Button>
@@ -670,14 +630,14 @@ export const BudgetPage: React.FC = () => {
       {/* Row 1: Total Card (+ Tablet Landscape / Desktop FX Card; Tablet Portrait hides FX Card) */}
       <div className="grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 min-[700px]:gap-4 items-stretch min-w-0">
         {/* Total Spent Card (EL-05) */}
-        <EL05Card className="min-w-0 flex flex-col justify-between gap-2.5 min-[700px]:gap-4 max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
+        <EL05Card className="min-w-0 flex flex-col justify-between gap-2.5 min-[700px]:gap-4 max-[699px]:!p-3.5">
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 mb-1 min-[700px]:mb-1.5">
-              <span className="label max-[699px]:!text-[10px]">Total Spent</span>
+              <span className="caption font-bold uppercase tracking-wide">Total Spent</span>
               {budget > 0 && (
                 <EL02Chip
                   tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
-                  className="max-[699px]:!px-2.5 max-[699px]:!py-[2.5px] max-[699px]:!text-[10.5px]"
+                  className="max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
                   label={
                     <span className="tabular-nums">
                       {remaining >= 0
@@ -697,8 +657,8 @@ export const BudgetPage: React.FC = () => {
                     ? 'clamp(22px, 6.2vw, 38px)'
                     : 'clamp(26px, 7.6vw, 44px)';
                 return (
-                  <span className="num-xl tabular-nums text-[var(--t)] inline-flex items-baseline gap-1 min-[700px]:gap-1.5 max-w-full min-w-0 leading-none">
-                    <span className="text-[12.5px] min-[700px]:text-[18px] font-bold text-[var(--t2)] tracking-[0.02em] shrink-0">
+                  <span className="font-extrabold tracking-tight tabular-nums text-[var(--ct)] inline-flex items-baseline gap-1 min-[700px]:gap-1.5 max-w-full min-w-0 leading-none">
+                    <span className="text-[12.5px] min-[700px]:text-[18px] font-bold text-[var(--ct2)] tracking-[0.02em] shrink-0">
                       {totalParts.currencyLabel}
                     </span>
                     <span style={{ fontSize: heroSize }} className="truncate">
@@ -708,7 +668,7 @@ export const BudgetPage: React.FC = () => {
                 );
               })()}
               {budget > 0 && (
-                <span className="text-[11.5px] min-[700px]:text-[14px] font-semibold text-[var(--t2)] tabular-nums">
+                <span className="text-[11.5px] min-[700px]:text-[14px] font-semibold text-[var(--ct2)] tabular-nums">
                   of budget {formatCurrency(budget, displayCurrency)}
                 </span>
               )}
@@ -721,7 +681,7 @@ export const BudgetPage: React.FC = () => {
               max={100}
               tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
             />
-            <div className="flex items-center justify-between mt-1.5 min-[700px]:mt-2.5 text-[11px] min-[700px]:text-[12px] font-semibold text-[var(--t2)] tabular-nums">
+            <div className="flex items-center justify-between mt-1.5 min-[700px]:mt-2.5 text-[11px] min-[700px]:text-[12px] font-semibold text-[var(--ct2)] tabular-nums">
               <span>{budget > 0 ? `${Math.round(rawPct)}% used` : 'No budget cap set'}</span>
               <span>
                 {expenses.length} {expenses.length === 1 ? 'expense' : 'expenses'}
@@ -734,8 +694,10 @@ export const BudgetPage: React.FC = () => {
         <EL05Card className="hidden min-[900px]:flex flex-col justify-between gap-4 min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <span className="label block mb-1">FX Rates</span>
-              <h3 className="section text-[var(--t)] truncate">
+              <span className="caption font-bold uppercase tracking-wide block mb-1">
+                FX Rates
+              </span>
+              <h3 className="label text-[var(--ct)] truncate">
                 1 {displayCurrency} = other currency
               </h3>
             </div>
@@ -760,14 +722,16 @@ export const BudgetPage: React.FC = () => {
                   onClick={canEdit ? () => setRatesDialogOpen(true) : undefined}
                   disabled={!canEdit}
                   className={[
-                    'glass tile text-left transition-colors',
-                    canEdit ? 'hover:bg-[var(--tint)] cursor-pointer' : 'cursor-default',
+                    'rounded-[var(--r-field)] bg-[var(--surface)] p-3 text-left transition-opacity',
+                    canEdit ? 'hover:opacity-90 cursor-pointer' : 'cursor-default',
                   ].join(' ')}
                 >
-                  <div className="label">1 {displayCurrency} → {code}</div>
+                  <div className="caption font-bold uppercase tracking-wide">
+                    1 {displayCurrency} → {code}
+                  </div>
                   <b
                     style={{ fontSize: 'clamp(16px, 1.9vw, 24px)' }}
-                    className="tabular-nums text-[var(--t)] mt-1 block truncate"
+                    className="tabular-nums text-[var(--ct)] mt-1 block truncate"
                   >
                     {rate}
                   </b>
@@ -775,11 +739,8 @@ export const BudgetPage: React.FC = () => {
               ))}
             </div>
           ) : (
-            <div
-              style={{ borderRadius: 'var(--r-tile)' }}
-              className="glass p-4 flex items-center justify-between gap-3"
-            >
-              <p className="text-[13px] text-[var(--t2)] leading-snug">
+            <div className="rounded-[var(--r-field)] bg-[var(--surface)] p-4 flex items-center justify-between gap-3">
+              <p className="text-[13px] text-[var(--ct2)] leading-snug">
                 {canEdit
                   ? `Add manual exchange rates to convert foreign spend to ${displayCurrency}.`
                   : `No custom exchange rates configured for ${displayCurrency}.`}
@@ -820,11 +781,11 @@ export const BudgetPage: React.FC = () => {
       <section className="flex flex-col gap-2 min-[700px]:gap-3 min-w-0">
         <div className="flex items-center justify-between gap-2 px-0.5 min-[700px]:px-1">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="label max-[699px]:!text-[10px]">
+            <span className="caption font-bold uppercase tracking-wide">
               Recent Expenses ({filteredExpenses.length})
             </span>
             {filteredExpenses.length > 0 && (
-              <span className="min-[700px]:hidden text-[10.5px] font-medium text-[var(--t2)] truncate">
+              <span className="min-[700px]:hidden text-[10.5px] font-medium text-[var(--ct2)] truncate">
                 {canEdit ? '· Tap to edit · Swipe to delete' : '· View only'}
               </span>
             )}
@@ -836,7 +797,6 @@ export const BudgetPage: React.FC = () => {
               size="sm"
               startIcon={<Filter size={14} strokeWidth={2} />}
               onClick={() => setFilterMenuOpen((prev) => !prev)}
-              className="max-[699px]:!h-8 max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
             >
               {selectedCategory === 'all'
                 ? 'Filter'
@@ -848,7 +808,7 @@ export const BudgetPage: React.FC = () => {
               anchorRef={filterMenuRef}
               onClose={() => setFilterMenuOpen(false)}
               align="right"
-              width={196}
+              width={208}
               maxHeight={380}
               ariaLabel="Filter expenses by category"
             >
@@ -861,17 +821,17 @@ export const BudgetPage: React.FC = () => {
                   setSwipedExpenseId(null);
                 }}
                 className={[
-                  'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold transition-colors cursor-pointer',
+                  'w-full justify-between text-left text-[13px] font-bold transition-colors cursor-pointer',
                   selectedCategory === 'all'
-                    ? 'bg-[var(--tint)] text-[var(--a)]'
-                    : 'text-[var(--t)] hover:bg-[var(--tint)]',
+                    ? 'bg-[var(--surface)] text-[var(--accent)]'
+                    : 'text-[var(--ct)] hover:bg-[var(--surface)]',
                 ].join(' ')}
               >
                 <span>All Categories</span>
-                <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--t2)] tabular-nums">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ct2)] tabular-nums">
                   {expenses.length}
                   {selectedCategory === 'all' && (
-                    <Check size={13} strokeWidth={2.5} className="text-[var(--a)]" />
+                    <Check size={13} strokeWidth={2.5} className="text-[var(--accent)]" />
                   )}
                 </span>
               </button>
@@ -879,7 +839,7 @@ export const BudgetPage: React.FC = () => {
               {EXPENSE_CATEGORIES.map((cat) => {
                 const count = categoryCounts[cat.value] ?? 0;
                 const isSelected = selectedCategory === cat.value;
-                const catColor = getCategoryColor(cat.value, cat.color);
+                const catColor = cat.color;
                 return (
                   <button
                     key={cat.value}
@@ -891,10 +851,10 @@ export const BudgetPage: React.FC = () => {
                       setSwipedExpenseId(null);
                     }}
                     className={[
-                      'flex items-center justify-between gap-2 w-full min-h-[34px] px-2.5 rounded-[12px] text-left text-[12.5px] font-semibold transition-colors cursor-pointer',
+                      'w-full justify-between text-left text-[13px] font-bold transition-colors cursor-pointer',
                       isSelected
-                        ? 'bg-[var(--tint)] text-[var(--a)]'
-                        : 'text-[var(--t)] hover:bg-[var(--tint)]',
+                        ? 'bg-[var(--surface)] text-[var(--accent)]'
+                        : 'text-[var(--ct)] hover:bg-[var(--surface)]',
                     ].join(' ')}
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
@@ -903,10 +863,10 @@ export const BudgetPage: React.FC = () => {
                       </span>
                       <span className="truncate">{cat.label}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--t2)] tabular-nums shrink-0">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ct2)] tabular-nums shrink-0">
                       {count}
                       {isSelected && (
-                        <Check size={13} strokeWidth={2.5} className="text-[var(--a)]" />
+                        <Check size={13} strokeWidth={2.5} className="text-[var(--accent)]" />
                       )}
                     </span>
                   </button>
@@ -919,20 +879,17 @@ export const BudgetPage: React.FC = () => {
         {expensesLoading ? (
           <div className="flex justify-center py-8">
             <div
-              className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
+              className="h-7 w-7 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
               role="status"
               aria-label="Loading expenses"
             />
           </div>
         ) : expenses.length === 0 ? (
-          <EL05Card
-            style={{ borderColor: 'var(--glass-b)' }}
-            className="border-dashed border-2 text-center flex flex-col items-center gap-2.5 min-[700px]:gap-3 max-[699px]:!p-4 max-[699px]:!rounded-[var(--r-tile)]"
-          >
-            <h3 className="text-[15px] min-[700px]:text-[18px] font-bold text-[var(--t)]">
+          <EL05Card className="border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-2.5 min-[700px]:gap-3 max-[699px]:!p-4">
+            <h3 className="label text-[var(--ct)] max-[699px]:!text-[15px]">
               No expenses recorded yet
             </h3>
-            <p className="text-[12px] min-[700px]:text-[13px] text-[var(--t2)] max-w-[300px]">
+            <p className="text-[12px] min-[700px]:text-[13px] text-[var(--ct2)] max-w-[300px]">
               {canEdit
                 ? 'Tap the + button to log meals, flights, transit, or shopping in any currency.'
                 : 'No expenses have been added to this shared trip yet.'}
@@ -952,14 +909,11 @@ export const BudgetPage: React.FC = () => {
             )}
           </EL05Card>
         ) : filteredExpenses.length === 0 ? (
-          <EL05Card
-            style={{ borderColor: 'var(--glass-b)' }}
-            className="border-dashed border-2 text-center flex flex-col items-center gap-2 max-[699px]:!p-4 max-[699px]:!rounded-[var(--r-tile)]"
-          >
-            <h3 className="text-[15px] min-[700px]:text-[18px] font-bold text-[var(--t)]">
+          <EL05Card className="border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-2 max-[699px]:!p-4">
+            <h3 className="label text-[var(--ct)] max-[699px]:!text-[15px]">
               No {getExpenseCategoryMeta(selectedCategory as ExpenseCategory).label} expenses
             </h3>
-            <p className="text-[12px] min-[700px]:text-[13px] text-[var(--t2)]">
+            <p className="text-[12px] min-[700px]:text-[13px] text-[var(--ct2)]">
               Try selecting another category or view all trip expenses.
             </p>
             <EL01Button
@@ -977,7 +931,7 @@ export const BudgetPage: React.FC = () => {
             <div className="flex flex-col gap-2 min-[700px]:hidden">
               {filteredExpenses.map((expense, idx) => {
                 const meta = getExpenseCategoryMeta(expense.category);
-                const catColor = getCategoryColor(expense.category, meta.color);
+                const catColor = meta.color;
                 const isForeign = expense.currency !== displayCurrency;
                 const converted = convertExpenseToDisplayCurrency(
                   expense.amount,
@@ -1020,26 +974,38 @@ export const BudgetPage: React.FC = () => {
               })}
             </div>
 
-            {/* Tablet & Desktop (>= 700px): Structured Glass Expenses Table */}
+            {/* Tablet & Desktop (>= 700px): Structured Card Expenses Table */}
             <EL05Card padding="none" className="hidden min-[700px]:block overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[var(--glass-b)]">
-                      <th className="label px-[22px] py-3.5">Expense</th>
-                      <th className="label px-3 py-3.5">Category</th>
-                      <th className="label px-3 py-3.5">Date</th>
-                      <th className="label px-3 py-3.5 text-right">Original</th>
-                      <th className="label px-3 py-3.5 text-right">Converted</th>
+                    <tr className="border-b border-[var(--divider)]">
+                      <th className="caption font-bold uppercase tracking-wide px-[22px] py-3.5">
+                        Expense
+                      </th>
+                      <th className="caption font-bold uppercase tracking-wide px-3 py-3.5">
+                        Category
+                      </th>
+                      <th className="caption font-bold uppercase tracking-wide px-3 py-3.5">
+                        Date
+                      </th>
+                      <th className="caption font-bold uppercase tracking-wide px-3 py-3.5 text-right">
+                        Original
+                      </th>
+                      <th className="caption font-bold uppercase tracking-wide px-3 py-3.5 text-right">
+                        Converted
+                      </th>
                       {(canEdit || Boolean(activeTrip.cloudId)) && (
-                        <th className="label px-[22px] py-3.5 text-right">Actions</th>
+                        <th className="caption font-bold uppercase tracking-wide px-[22px] py-3.5 text-right">
+                          Actions
+                        </th>
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--glass-b)]">
+                  <tbody className="divide-y divide-[var(--divider)]">
                     {visibleTableExpenses.map((expense) => {
                       const meta = getExpenseCategoryMeta(expense.category);
-                      const catColor = getCategoryColor(expense.category, meta.color);
+                      const catColor = meta.color;
                       const isForeign = expense.currency !== displayCurrency;
                       const converted = convertExpenseToDisplayCurrency(
                         expense.amount,
@@ -1055,7 +1021,7 @@ export const BudgetPage: React.FC = () => {
                           onClick={canEdit ? () => handleOpenEditExpense(expense) : undefined}
                           className={
                             canEdit
-                              ? 'hover:bg-[var(--tint)] transition-colors cursor-pointer'
+                              ? 'hover:bg-[var(--surface)] transition-colors cursor-pointer'
                               : ''
                           }
                         >
@@ -1070,11 +1036,11 @@ export const BudgetPage: React.FC = () => {
                                 {getExpenseCategoryLucideIcon(expense.category, 16)}
                               </EL14IconTile>
                               <div className="min-w-0 max-w-[240px]">
-                                <div className="text-[15px] font-bold text-[var(--t)] truncate">
+                                <div className="text-[15px] font-bold text-[var(--ct)] truncate">
                                   {expense.note || meta.label}
                                 </div>
                                 {collabProps.lastEditedLabel && (
-                                  <div className="text-[11px] font-medium text-[var(--t2)] truncate mt-0.5">
+                                  <div className="text-[11px] font-medium text-[var(--ct2)] truncate mt-0.5">
                                     {collabProps.lastEditedLabel}
                                   </div>
                                 )}
@@ -1092,13 +1058,13 @@ export const BudgetPage: React.FC = () => {
                               label={meta.label}
                             />
                           </td>
-                          <td className="px-3 py-3 text-[13px] font-medium text-[var(--t2)] tabular-nums whitespace-nowrap">
+                          <td className="px-3 py-3 text-[13px] font-medium text-[var(--ct2)] tabular-nums whitespace-nowrap">
                             {expense.date}
                           </td>
-                          <td className="px-3 py-3 text-[14px] font-bold text-[var(--t)] tabular-nums text-right whitespace-nowrap">
+                          <td className="px-3 py-3 text-[14px] font-bold text-[var(--ct)] tabular-nums text-right whitespace-nowrap">
                             {formatCurrency(expense.amount, expense.currency)}
                           </td>
-                          <td className="px-3 py-3 text-[13px] font-semibold text-[var(--t2)] tabular-nums text-right whitespace-nowrap">
+                          <td className="px-3 py-3 text-[13px] font-semibold text-[var(--ct2)] tabular-nums text-right whitespace-nowrap">
                             {isForeign
                               ? formatCurrency(converted, displayCurrency)
                               : formatCurrency(expense.amount, displayCurrency)}
@@ -1150,8 +1116,8 @@ export const BudgetPage: React.FC = () => {
               </div>
 
               {isTabletRange && filteredExpenses.length > 3 && (
-                <div className="px-[22px] py-3 border-t border-[var(--glass-b)] flex items-center justify-between">
-                  <span className="text-[12px] font-medium text-[var(--t2)] tabular-nums">
+                <div className="px-[22px] py-3 border-t border-[var(--divider)] flex items-center justify-between">
+                  <span className="caption font-medium tabular-nums">
                     Showing {visibleTableExpenses.length} of {filteredExpenses.length} expenses
                   </span>
                   <EL01Button

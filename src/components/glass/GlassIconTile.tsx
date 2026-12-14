@@ -2,7 +2,7 @@ import React from 'react';
 
 /**
  * EL-14 IconTile
- * Uses tripmate-theme.css `.icon-tile`.
+ * Uses tripmate-iris-theme.css `.icon-tile` (`--tile`, `--r-small`, `--accent`, `--on-accent`).
  */
 export interface GlassIconTileProps extends React.HTMLAttributes<HTMLSpanElement> {
   children: React.ReactNode;

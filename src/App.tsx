@@ -70,7 +70,7 @@ const RouteFallback: React.FC = () => (
     <Loader2
       size={28}
       strokeWidth={2}
-      className="animate-spin text-[var(--a)]"
+      className="animate-spin text-[var(--accent)]"
       aria-hidden="true"
     />
   </div>
@@ -112,13 +112,10 @@ const ThemedAppContent: React.FC = () => {
           <div
             role="alert"
             style={{
-              background: 'var(--dlg)',
-              borderBottom: '1px solid var(--warn)',
-              WebkitBackdropFilter: 'var(--blur-dlg)',
-              backdropFilter: 'var(--blur-dlg)',
-              color: 'var(--t)',
+              borderBottom: '1px solid #F2A33A',
+              color: 'var(--ct)',
             }}
-            className="px-4 py-3 text-[12px] min-[700px]:text-[13px] text-center sticky top-0 z-[1400]"
+            className="glass g-popup px-4 py-3 text-[12px] min-[700px]:text-[13px] text-center sticky top-0 z-[1400]"
           >
             <span>
               Google Maps Platform quota reached. If you are the app owner, visit{' '}
@@ -127,7 +124,7 @@ const ThemedAppContent: React.FC = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="font-bold underline"
-                style={{ color: 'var(--a)' }}
+                style={{ color: 'var(--accent)' }}
               >
                 maps developer site
               </a>{' '}

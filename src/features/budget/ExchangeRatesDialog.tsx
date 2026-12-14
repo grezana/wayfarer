@@ -230,7 +230,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
       maxWidth={460}
       title={
         <span className="inline-flex items-center gap-2">
-          <RefreshCw size={19} strokeWidth={2} className="text-[var(--a)]" />
+          <RefreshCw size={19} strokeWidth={2} className="text-[var(--accent)]" />
           <span>FX Rates</span>
         </span>
       }
@@ -269,7 +269,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
           return (
             <div key={row.id} className="flex flex-col gap-1.5">
               <div className="flex items-center gap-2.5">
-                <span className="min-w-[66px] shrink-0 text-[13px] font-bold text-[var(--t2)] tabular-nums">
+                <span className="min-w-[66px] shrink-0 text-[13px] font-bold text-[var(--ct2)] tabular-nums">
                   1 {baseCurrency} =
                 </span>
 
@@ -295,7 +295,8 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                   }
                   aria-expanded={isEditingCode}
                   aria-label={`Edit or remove ${code || 'currency'}`}
-                  className="shrink-0 min-w-[68px] h-11 px-3.5 rounded-[var(--r-pill)] border border-[var(--a)] bg-[var(--tint)] text-[var(--a)] text-[13px] font-bold tracking-wide hover:opacity-90 transition-opacity cursor-pointer"
+                  style={{ boxShadow: 'inset 0 0 0 1px var(--accent)' }}
+                  className="shrink-0 min-w-[68px] h-[var(--h-btn)] px-3.5 rounded-[var(--r-pill)] bg-[var(--surface)] text-[var(--accent)] text-[13px] font-bold tracking-wide hover:opacity-90 transition-opacity cursor-pointer"
                 >
                   {code || 'CODE'}
                 </button>
@@ -317,7 +318,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
               )}
 
               {isEditingCode && (
-                <div className="glass rounded-[var(--r-tile)] p-3 flex flex-col gap-2.5">
+                <div className="rounded-[var(--r-field)] bg-[var(--surface)] p-3 flex flex-col gap-2.5">
                   <div className="flex items-end gap-2">
                     <GlassCurrencyField
                       label="Currency code"
@@ -339,7 +340,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
                     </EL01Button>
                   </div>
                   {code && Number.isFinite(rateNum) && rateNum > 0 && (
-                    <span className="text-[12px] font-medium text-[var(--t2)] tabular-nums">
+                    <span className="caption font-medium tabular-nums">
                       100 {code} ≈ {formatCurrency(100 / rateNum, baseCurrency)}
                     </span>
                   )}
@@ -353,21 +354,21 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
           <button
             type="button"
             onClick={() => setAddPanelOpen(true)}
-            className="mt-1 min-h-[46px] w-full rounded-[var(--r-input)] border border-dashed border-[var(--glass-b)] bg-[var(--glass)] text-[var(--a)] text-[14px] font-bold flex items-center justify-center gap-2 hover:bg-[var(--tint)] transition-colors cursor-pointer"
+            className="mt-1 min-h-[var(--h-btn)] w-full rounded-[var(--r-field)] border border-dashed border-[var(--divider)] bg-[var(--surface)] text-[var(--accent)] text-[14px] font-bold flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer"
           >
             <Plus size={17} strokeWidth={2} />
             <span>Add currency</span>
           </button>
         ) : (
-          <div className="glass rounded-[var(--r-tile)] p-3.5 flex flex-col gap-3 mt-1">
+          <div className="rounded-[var(--r-field)] bg-[var(--surface)] p-3.5 flex flex-col gap-3 mt-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="label">
+              <span className="caption font-bold uppercase tracking-wide">
                 New Currency
               </span>
               <button
                 type="button"
                 onClick={handleAutoFillDefaults}
-                className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--a)] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
               >
                 <Sparkles size={13} strokeWidth={2} />
                 <span>Fill 1 {baseCurrency} defaults</span>

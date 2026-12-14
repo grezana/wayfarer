@@ -288,11 +288,10 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
     >
       {/* Accent circle icon */}
       <span
-        className="w-24 h-24 rounded-full flex items-center justify-center transition-transform duration-300"
+        className="w-24 h-24 rounded-full flex items-center justify-center soft-shadow transition-transform duration-300"
         style={{
-          backgroundColor: 'var(--a)',
-          color: 'var(--on-a)',
-          boxShadow: 'var(--shadow)',
+          backgroundColor: 'var(--accent)',
+          color: 'var(--on-accent)',
         }}
       >
         {step.heroIcon}
@@ -303,11 +302,11 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
         <span
           key={chip.label}
           className={[
-            'chip glass absolute text-[var(--t)] whitespace-nowrap',
+            'chip glass g-sec gap-1.5 absolute text-[var(--ct)] whitespace-nowrap',
             chip.positionClass,
           ].join(' ')}
         >
-          <span className="text-[var(--a)] inline-flex items-center">
+          <span className="text-[var(--accent)] inline-flex items-center">
             {chip.icon}
           </span>
           <span>{chip.label}</span>
@@ -338,8 +337,8 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
               className={[
                 'h-2 rounded-full transition-all duration-200',
                 active
-                  ? 'w-7 bg-[var(--a)]'
-                  : 'w-2 bg-[var(--t2)]/35 hover:bg-[var(--t2)]/55',
+                  ? 'w-7 bg-[var(--accent)]'
+                  : 'w-2 bg-[var(--ct3)] hover:bg-[var(--ct2)]',
               ].join(' ')}
             />
           </button>
@@ -355,7 +354,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
       aria-label={step.title}
       style={{
         backgroundColor: 'var(--bg)',
-        color: 'var(--t)',
+        color: 'var(--ct)',
         paddingTop: 'max(16px, env(safe-area-inset-top))',
         paddingBottom: 'max(24px, env(safe-area-inset-bottom))',
       }}
@@ -374,10 +373,10 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
           {renderHeroCard(true)}
 
           <div className="flex flex-col gap-3 px-1">
-            <h1 className="title leading-[1.12] tracking-[-0.03em] text-[var(--t)]">
+            <h1 className="title text-[var(--ct)]">
               {step.title}
             </h1>
-            <p className="text-[15px] font-medium text-[var(--t2)] leading-relaxed">
+            <p className="text-[15px] font-medium text-[var(--ct2)] leading-relaxed">
               {step.description}
             </p>
           </div>
@@ -400,33 +399,36 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
           {/* Right: Step N of 4, Title, Description, 3 Feature Rows, Dots, Back / Continue */}
           <div className="flex flex-col gap-5 min-w-0">
             <div className="flex flex-col gap-2">
-              <span className="label" style={{ color: 'var(--a)' }}>
+              <span
+                className="caption font-bold uppercase tracking-wide"
+                style={{ color: 'var(--accent)' }}
+              >
                 Step {stepIndex + 1} of {ONBOARDING_STEPS.length}
               </span>
-              <h1 className="title leading-[1.12] tracking-[-0.03em] text-[var(--t)]">
+              <h1 className="title text-[var(--ct)]">
                 {step.title}
               </h1>
-              <p className="text-[15px] font-medium text-[var(--t2)] leading-relaxed">
+              <p className="text-[15px] font-medium text-[var(--ct2)] leading-relaxed">
                 {step.description}
               </p>
             </div>
 
             <div className="flex flex-col gap-2.5">
               {step.features.map((feat) => (
-                <div
+                <EL05Card
                   key={feat.title}
-                  className="glass rounded-[var(--r-tile)] px-4 py-3 flex items-center gap-3.5"
+                  className="!px-4 !py-3 flex items-center gap-3.5"
                 >
                   <EL14IconTile>{feat.icon}</EL14IconTile>
                   <div className="min-w-0">
-                    <div className="text-[14px] font-bold text-[var(--t)] leading-snug">
+                    <div className="text-[14px] font-bold text-[var(--ct)] leading-snug">
                       {feat.title}
                     </div>
-                    <div className="text-[12px] font-medium text-[var(--t2)] leading-snug mt-0.5">
+                    <div className="caption leading-snug mt-0.5">
                       {feat.detail}
                     </div>
                   </div>
-                </div>
+                </EL05Card>
               ))}
             </div>
 

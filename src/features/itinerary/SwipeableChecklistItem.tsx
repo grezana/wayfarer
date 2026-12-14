@@ -212,7 +212,7 @@ export const SwipeableChecklistItem: React.FC<SwipeableChecklistItemProps> = ({
   return (
     <div
       className={[
-        'relative overflow-hidden rounded-[20px] select-none transition-[opacity] duration-200',
+        'relative overflow-hidden rounded-[var(--r-card)] select-none transition-[opacity] duration-200',
         isDeleting ? 'opacity-0' : 'opacity-100',
       ].join(' ')}
     >
@@ -231,16 +231,16 @@ export const SwipeableChecklistItem: React.FC<SwipeableChecklistItemProps> = ({
             opacity: revealWidth > 4 ? Math.min(1, revealWidth / 28) : 0,
             background: 'var(--danger)',
           }}
-          className="absolute right-0 top-0 bottom-0 rounded-[20px] flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer overflow-hidden shadow-[var(--hi)]"
+          className="absolute right-0 top-0 bottom-0 rounded-[var(--r-card)] flex flex-col items-center justify-center gap-0.5 text-[#FFFFFF] cursor-pointer overflow-hidden"
         >
           <Trash2 size={16} strokeWidth={2.2} className="shrink-0" />
-          <span className="text-[10.5px] font-bold tracking-[0.02em] leading-none">
+          <span className="text-[11px] font-bold tracking-[0.02em] leading-none">
             Delete
           </span>
         </button>
       )}
 
-      {/* Foreground Glass Checklist Item */}
+      {/* Foreground Card Checklist Item */}
       <div
         role={readOnly || isEditing ? undefined : 'button'}
         tabIndex={readOnly || isEditing ? undefined : 0}
@@ -263,12 +263,12 @@ export const SwipeableChecklistItem: React.FC<SwipeableChecklistItemProps> = ({
         style={{
           touchAction: 'pan-y',
           transform: `translate3d(${readOnly ? 0 : offsetX}px, 0, 0)`,
-          transition: isDragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transition: isDragging ? 'none' : 'transform 220ms var(--ease-decel)',
         }}
       >
         <EL05Card
           interactive={!readOnly && !isDragging && !isEditing}
-          className="flex items-center gap-3 !px-3.5 !py-2.5 !rounded-[20px] min-h-[54px]"
+          className="flex items-center gap-3.5 !px-4 !py-2.5 !min-h-[var(--h-row)]"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -334,8 +334,8 @@ export const SwipeableChecklistItem: React.FC<SwipeableChecklistItemProps> = ({
           ) : (
             <span
               className={[
-                'flex-1 min-w-0 text-[14.5px] font-semibold break-words leading-snug',
-                item.completed ? 'line-through text-[var(--t2)] opacity-80' : 'text-[var(--t)]',
+                'flex-1 min-w-0 text-[15px] font-semibold break-words leading-snug',
+                item.completed ? 'line-through text-[var(--ct2)] opacity-75' : 'text-[var(--ct)]',
               ].join(' ')}
             >
               {item.text}

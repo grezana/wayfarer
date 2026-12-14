@@ -23,6 +23,7 @@ import {
   EL01Button,
   EL05Card,
   EL08IconButton,
+  EL13List,
   EL14IconTile,
   EL16Toast,
 } from '../../components/glass';
@@ -132,14 +133,14 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
       {errorMessage && (
         <div
           role="alert"
-          className="glass rounded-[var(--r-tile)] p-3.5 flex items-center gap-3"
+          className="glass g-sec soft-shadow rounded-[var(--r-card)] p-3.5 flex items-center gap-3"
         >
           <EL14IconTile
             style={{ background: 'var(--danger)', color: '#FFFFFF' }}
           >
             <AlertCircle size={18} strokeWidth={2} />
           </EL14IconTile>
-          <p className="min-w-0 flex-1 text-[13px] font-medium text-[var(--t)] leading-snug">
+          <p className="min-w-0 flex-1 text-[13px] font-medium text-[var(--ct)] leading-snug">
             {errorMessage}
           </p>
           <EL08IconButton
@@ -162,14 +163,14 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
                   src={user.photoURL}
                   alt={user.displayName ?? 'User'}
                   referrerPolicy="no-referrer"
-                  className="w-12 h-12 rounded-full object-cover shrink-0 border border-[var(--glass-b)]"
+                  className="w-12 h-12 rounded-full object-cover shrink-0 border border-[var(--divider)]"
                 />
               ) : (
                 <span
                   className="w-12 h-12 rounded-full flex items-center justify-center text-[16px] font-extrabold shrink-0"
                   style={{
-                    backgroundColor: 'var(--a)',
-                    color: 'var(--on-a)',
+                    backgroundColor: 'var(--accent)',
+                    color: 'var(--on-accent)',
                   }}
                 >
                   {(user.displayName || user.email || 'T')[0].toUpperCase()}
@@ -177,16 +178,13 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
               )}
 
               <div className="min-w-0 flex-1">
-                <div className="text-[16px] font-bold text-[var(--t)] truncate leading-snug">
+                <div className="text-[16px] font-bold text-[var(--ct)] truncate leading-snug">
                   {user.displayName || 'Google Account'}
                 </div>
-                <div className="text-[12px] font-medium text-[var(--t2)] truncate">
+                <div className="caption truncate">
                   {user.email}
                 </div>
-                <div
-                  className="flex items-center gap-1.5 mt-1"
-                  style={{ color: 'var(--cat-transit)' }}
-                >
+                <div className="flex items-center gap-1.5 mt-1 text-[var(--accent)]">
                   <CheckCircle2 size={14} strokeWidth={2} />
                   <span className="text-[12px] font-bold tabular-nums">
                     Cloud Sync Active · {trips.length} {trips.length === 1 ? 'trip' : 'trips'}
@@ -195,7 +193,7 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
               </div>
             </div>
 
-            <div className="h-px bg-[var(--glass-b)] opacity-70" />
+            <div className="divider" />
 
             <div className="flex flex-col gap-2">
               <EL01Button
@@ -211,20 +209,20 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex items-center gap-3.5">
-              <EL14IconTile className="w-12 h-12 rounded-[16px]">
+              <EL14IconTile className="!w-12 !h-12 !rounded-[var(--r-field)]">
                 <Cloud size={22} strokeWidth={2} />
               </EL14IconTile>
               <div className="min-w-0">
-                <h2 className="section text-[var(--t)] leading-tight">
+                <h2 className="label text-[var(--ct)] leading-tight">
                   Account &amp; Sync
                 </h2>
-                <p className="text-[12px] font-medium text-[var(--t2)] mt-0.5 tabular-nums">
+                <p className="caption mt-0.5 tabular-nums">
                   Device-only · {trips.length} {trips.length === 1 ? 'trip' : 'trips'} saved locally
                 </p>
               </div>
             </div>
 
-            <p className="text-[13px] text-[var(--t2)] leading-relaxed">
+            <p className="text-[13px] text-[var(--ct2)] leading-relaxed">
               Sign in with Google to share trips with friends and sync shared itineraries, checklists, and budgets across devices. Local trips stay private on this device until shared.
             </p>
 
@@ -240,9 +238,9 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
         )}
       </EL05Card>
 
-      {/* Grouped Navigation Menu List Card (EL-05 + EL-13 + EL-14) */}
-      <EL05Card padding="none" className="overflow-hidden">
-        <nav aria-label="Settings menu" className="flex flex-col p-2 gap-1">
+      {/* Grouped Navigation Menu List Card (EL-13 + EL-14) */}
+      <EL13List>
+        <nav aria-label="Settings menu" className="flex flex-col">
           {menuItems.map((item) => {
             const isSelected = highlightActiveOnDesktop && activeSection === item.id;
             return (
@@ -252,10 +250,10 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
                 onClick={() => navigate(item.path)}
                 aria-current={isSelected ? 'page' : undefined}
                 className={[
-                  'row w-full min-h-[64px] rounded-[var(--r-tile)] text-left transition-all duration-150 cursor-pointer',
+                  'list-item w-full min-h-[64px] !py-2.5 text-left border-0 bg-transparent transition-colors cursor-pointer',
                   isSelected
-                    ? 'min-[700px]:bg-[var(--tint)] min-[700px]:shadow-[var(--hi)]'
-                    : 'hover:bg-[var(--tint)]/50',
+                    ? 'min-[700px]:bg-[var(--surface)]'
+                    : 'hover:bg-[var(--surface)]',
                 ].join(' ')}
               >
                 <EL14IconTile>{item.icon}</EL14IconTile>
@@ -265,13 +263,13 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
                     className={[
                       'text-[15px] font-bold leading-snug truncate',
                       isSelected
-                        ? 'min-[700px]:text-[var(--a)] text-[var(--t)]'
-                        : 'text-[var(--t)]',
+                        ? 'min-[700px]:text-[var(--accent)] text-[var(--ct)]'
+                        : 'text-[var(--ct)]',
                     ].join(' ')}
                   >
                     {item.title}
                   </div>
-                  <div className="text-[12px] font-medium text-[var(--t2)] truncate tabular-nums mt-0.5">
+                  <div className="caption truncate tabular-nums mt-0.5">
                     {item.subtitle}
                   </div>
                 </div>
@@ -282,15 +280,15 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
                   className={[
                     'shrink-0',
                     isSelected
-                      ? 'min-[700px]:text-[var(--a)] text-[var(--t2)]'
-                      : 'text-[var(--t2)]',
+                      ? 'min-[700px]:text-[var(--accent)] text-[var(--ct2)]'
+                      : 'text-[var(--ct2)]',
                   ].join(' ')}
                 />
               </button>
             );
           })}
         </nav>
-      </EL05Card>
+      </EL13List>
 
       <EL16Toast
         open={Boolean(toastMessage)}

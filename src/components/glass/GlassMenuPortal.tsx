@@ -1,6 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+/**
+ * Floating popup menu anchored to trigger using Iris `.popup-menu`, `.glass`, `.g-popup`, `.soft-shadow`.
+ */
 export interface GlassMenuPortalProps {
   open: boolean;
   anchorRef: React.RefObject<HTMLElement | null>;
@@ -60,7 +63,7 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
         : maxWidth && width
           ? Math.min(width, maxWidth)
           : width;
-    const targetWidth = resolvedWidth ?? Math.max(150, rect.width);
+    const targetWidth = resolvedWidth ?? Math.max(200, rect.width);
     const menuHeight = menuRef.current?.offsetHeight ?? Math.min(maxHeight, 220);
 
     const spaceBelow = vh - rect.bottom - margin;
@@ -153,19 +156,14 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
         width: coords?.resolvedWidth ? `${coords.resolvedWidth}px` : width ? `${width}px` : undefined,
         maxHeight: `${maxHeight}px`,
         zIndex,
-        background: 'var(--dlg)',
-        border: '1px solid var(--dlg-b)',
-        WebkitBackdropFilter: 'var(--blur-dlg)',
-        backdropFilter: 'var(--blur-dlg)',
-        boxShadow: 'var(--hi-dlg), var(--shadow-dlg)',
         transformOrigin: `${align === 'right' ? '100%' : '0%'} ${coords?.originY === 'bottom' ? '100%' : '0%'}`,
         transform: visible ? 'scale(1)' : 'scale(0.95)',
         opacity: visible && coords ? 1 : 0,
         transition:
-          'transform 180ms cubic-bezier(0.22, 1.18, 0.36, 1), opacity 140ms ease-out',
+          'transform var(--t-fade) var(--spring-press), opacity var(--t-fade) ease-out',
       }}
       className={[
-        'overflow-y-auto rounded-[var(--r-input)] p-1 flex flex-col gap-0.5',
+        'popup-menu glass g-popup soft-shadow overflow-y-auto flex flex-col gap-0.5',
         className,
       ]
         .filter(Boolean)

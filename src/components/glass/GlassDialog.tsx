@@ -5,8 +5,8 @@ import { GlassIconButton } from './GlassIconButton';
 
 /**
  * EL-15 GlassDialog
- * Uses tripmate-theme.css `.backdrop`, `.behind`, and `.dialog`.
- * Never exceeds viewport height/width; blurs shell behind `.backdrop`.
+ * Uses tripmate-iris-theme.css `.scrim`, `.bottom-sheet`, `.dialog`, `.glass`, `.g-sheet`, `.g-dialog`, `.soft-shadow`.
+ * Phone (<700px) uses bottom-sheet (`.bottom-sheet.glass.g-sheet`), tablet/desktop uses centered `.dialog.glass.g-dialog`.
  */
 export interface GlassDialogProps {
   open: boolean;
@@ -25,16 +25,11 @@ export interface GlassDialogProps {
   ariaLabel?: string;
 }
 
-let activeBackdropBlurCount = 0;
 let activeBodyScrollLockCount = 0;
 let savedBodyOverflow: string | null = null;
 
 function acquireDialogOverlayLock(): () => void {
   if (typeof document === 'undefined') return () => {};
-
-  const shell = document.getElementById('tripmate-shell');
-  activeBackdropBlurCount += 1;
-  shell?.classList.add('behind');
 
   if (activeBodyScrollLockCount === 0) {
     savedBodyOverflow = document.body.style.overflow;
@@ -46,11 +41,6 @@ function acquireDialogOverlayLock(): () => void {
   return () => {
     if (released) return;
     released = true;
-
-    activeBackdropBlurCount = Math.max(0, activeBackdropBlurCount - 1);
-    if (activeBackdropBlurCount === 0) {
-      document.getElementById('tripmate-shell')?.classList.remove('behind');
-    }
 
     activeBodyScrollLockCount = Math.max(0, activeBodyScrollLockCount - 1);
     if (activeBodyScrollLockCount === 0) {
@@ -148,8 +138,10 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     return null;
   }
 
+  const useSheetLayout = !isWideViewport && !phoneCentered;
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (window.innerWidth >= 700) return;
+    if (!useSheetLayout) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('button, a, input, select, textarea, [role="button"]')) {
@@ -206,34 +198,26 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     }
   };
 
-  const isPhoneCentered = !isWideViewport && phoneCentered;
-
-  const desktopWidthStyle =
-    maxWidth && isWideViewport
-      ? { width: `min(${Math.min(520, maxWidth)}px, calc(100vw - 28px))` }
+  const centeredWidthStyle =
+    !useSheetLayout && maxWidth
+      ? { maxWidth: `min(${Math.max(420, maxWidth)}px, calc(100vw - 28px))`, width: '100%' }
       : undefined;
 
-  const positioningStyle: React.CSSProperties = isPhoneCentered
-    ? {
-        top: '50%',
-        bottom: 'auto',
-        transform:
-          dragY > 0
-            ? `translate3d(0, calc(-50% + ${dragY}px), 0)`
-            : 'translate3d(0, -50%, 0)',
-      }
-    : dragY > 0
-      ? { transform: `translate3d(0, ${dragY}px, 0)` }
-      : {};
+  const maxHeightValue = useSheetLayout
+    ? 'calc(100dvh - 36px - env(safe-area-inset-bottom))'
+    : 'calc(100dvh - 32px)';
 
-  const maxHeightValue =
-    isWideViewport || phoneCentered
-      ? 'calc(100dvh - 28px - env(safe-area-inset-bottom))'
-      : 'calc(100dvh - 42px - env(safe-area-inset-bottom))';
+  const transformStyle = useSheetLayout
+    ? dragY > 0
+      ? `translate3d(0, ${dragY}px, 0)`
+      : visible
+        ? 'translate3d(0, 0, 0)'
+        : 'translate3d(0, 24px, 0)'
+    : 'translate3d(-50%, -50%, 0)';
 
   return createPortal(
     <>
-      {/* Scrim Backdrop (.backdrop from tripmate-theme.css) */}
+      {/* Iris Scrim Backdrop (.scrim) */}
       <div
         aria-hidden="true"
         onClick={() => {
@@ -242,12 +226,12 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
         style={{
           zIndex: 1300,
           opacity: visible ? 1 : 0,
-          transition: 'opacity 180ms ease-out',
+          transition: 'opacity var(--t-fade) ease-out',
         }}
-        className="backdrop"
+        className="scrim"
       />
 
-      {/* Dialog Surface (.dialog from tripmate-theme.css) */}
+      {/* Iris Sheet (phone) or Dialog (tablet/desktop) */}
       <div
         role="dialog"
         aria-modal="true"
@@ -255,23 +239,37 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
         aria-label={!title ? ariaLabel : undefined}
         style={{
           zIndex: 1301,
+          position: 'fixed',
+          ...(useSheetLayout
+            ? {
+                left: 0,
+                right: 0,
+                bottom: 0,
+                paddingBottom: 'calc(22px + env(safe-area-inset-bottom))',
+              }
+            : {
+                left: '50%',
+                top: '50%',
+              }),
           maxHeight: maxHeightValue,
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          ...positioningStyle,
-          ...desktopWidthStyle,
+          transform: transformStyle,
+          ...centeredWidthStyle,
           opacity: visible ? Math.max(0.25, 1 - dragY / 260) : 0,
-          transition: isDragging ? 'none' : 'opacity 180ms ease-out',
+          transition: isDragging
+            ? 'none'
+            : 'opacity var(--t-fade) ease-out, transform var(--t-page) var(--ease-decel)',
         }}
         className={[
-          'dialog',
-          compact ? 'max-[699px]:!px-[18px] max-[699px]:!pt-3.5 max-[699px]:!pb-[18px]' : '',
+          useSheetLayout ? 'bottom-sheet glass g-sheet soft-shadow' : 'dialog glass g-dialog soft-shadow',
+          compact && useSheetLayout ? '!pt-3' : '',
         ]
           .filter(Boolean)
           .join(' ')}
       >
-        {/* Header / Phone swipe-down handle */}
+        {/* Header / Phone swipe-down handle (::before pill provided by .bottom-sheet) */}
         <div
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -279,16 +277,6 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
           onPointerCancel={handlePointerUp}
           className="flex flex-col shrink-0 touch-none"
         >
-          {!phoneCentered && (
-            <div
-              aria-hidden="true"
-              className={[
-                'mx-auto h-1 w-10 rounded-full bg-[var(--t2)]/40 min-[700px]:hidden',
-                compact ? 'mb-2' : 'mb-3',
-              ].join(' ')}
-            />
-          )}
-
           {(title || showCloseButton) && (
             <div
               className={[
@@ -302,18 +290,13 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
                   {title && (
                     <h2
                       id={titleId}
-                      className={[
-                        'section text-[var(--t)] leading-snug truncate',
-                        compact ? 'max-[699px]:!text-[18px]' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
+                      className="label text-[var(--ct)] truncate"
                     >
                       {title}
                     </h2>
                   )}
                   {subtitle && (
-                    <p className="mt-0.5 text-[12.5px] text-[var(--t2)] leading-snug truncate">
+                    <p className="mt-0.5 caption leading-snug truncate">
                       {subtitle}
                     </p>
                   )}
@@ -328,12 +311,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
                     e.stopPropagation();
                     onClose();
                   }}
-                  className={[
-                    '-mr-1 relative z-10',
-                    compact ? 'max-[699px]:!w-9 max-[699px]:!h-9' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
+                  className="-mr-1 relative z-10"
                 >
                   <X size={17} strokeWidth={2} />
                 </GlassIconButton>
@@ -345,7 +323,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
         {/* Scrollable body bounded to viewport */}
         <div
           className={[
-            'flex-1 min-h-0 overflow-y-auto text-[var(--t)]',
+            'flex-1 min-h-0 overflow-y-auto text-[var(--ct)]',
             compact ? 'py-0.5' : 'py-1',
           ].join(' ')}
         >

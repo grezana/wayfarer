@@ -47,6 +47,10 @@ import { ShareTripDialog } from '../../components/collab/ShareTripDialog';
 import { splitFormattedCurrency } from './tripCovers';
 import { getLocalISODate } from '../../utils/localDate';
 
+/**
+ * SCR-01 Trips
+ * Rebuilt with tripmate-iris-theme.css variables, classes, and EL-01..16 components.
+ */
 interface DeletedTripSnapshot {
   trip: Trip;
   places: Place[];
@@ -272,7 +276,7 @@ export const TripsPage: React.FC = () => {
     return (
       <div className="flex flex-1 items-center justify-center py-16">
         <div
-          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--a)] border-t-transparent"
+          className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
           role="status"
           aria-label="Loading trips"
         />
@@ -283,18 +287,18 @@ export const TripsPage: React.FC = () => {
   return (
     <div className="flex flex-1 flex-col gap-5">
       {trips.length === 0 ? (
-        <EL05Card className="mt-2 border-dashed border-2 text-center flex flex-col items-center gap-3.5 py-8">
+        <EL05Card className="mt-2 border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-3.5 py-8">
           <div
             className="w-16 h-16 rounded-full flex items-center justify-center"
             style={{
-              backgroundColor: 'var(--a)',
-              color: 'var(--on-a)',
+              backgroundColor: 'var(--accent)',
+              color: 'var(--on-accent)',
             }}
           >
             <Compass size={30} strokeWidth={2} />
           </div>
-          <h2 className="card-title text-[var(--t)]">No trips yet</h2>
-          <p className="max-w-[340px] text-[15px] text-[var(--t2)]">
+          <h2 className="label text-[var(--ct)]">No trips yet</h2>
+          <p className="max-w-[340px] text-[14px] text-[var(--ct2)]">
             Start planning your next getaway with day-by-day itineraries, offline maps, and expense tracking.
           </p>
           <div className="mt-1 flex flex-col items-center gap-2.5">
@@ -309,7 +313,7 @@ export const TripsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => navigate('/settings/backup')}
-              className="text-[13px] font-bold text-[var(--a)] hover:underline px-3 py-1.5 min-h-[44px] inline-flex items-center cursor-pointer"
+              className="text-[13px] font-bold text-[var(--accent)] hover:underline px-3 h-[var(--h-btn)] inline-flex items-center bg-transparent border-0 cursor-pointer"
             >
               or restore from a JSON backup
             </button>
@@ -386,9 +390,9 @@ export const TripsPage: React.FC = () => {
                   }}
                 >
                   {searchOpen ? (
-                    <X size={19} strokeWidth={2} />
+                    <X size={18} strokeWidth={2} />
                   ) : (
-                    <Search size={19} strokeWidth={2} />
+                    <Search size={18} strokeWidth={2} />
                   )}
                 </EL08IconButton>
               </div>
@@ -398,11 +402,12 @@ export const TripsPage: React.FC = () => {
               <div className="min-[700px]:hidden">
                 <EL03Input
                   ref={searchInputRef}
+                  variant="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search trip by name or destination..."
                   aria-label="Search trips by name or destination"
-                  leadingIcon={<Search size={18} strokeWidth={2} />}
+                  leadingIcon={<Search size={16} strokeWidth={2} />}
                   trailingElement={
                     searchQuery ? (
                       <button
@@ -412,9 +417,9 @@ export const TripsPage: React.FC = () => {
                           setSearchQuery('');
                           searchInputRef.current?.focus();
                         }}
-                        className="inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-full text-[var(--t2)] hover:text-[var(--t)] cursor-pointer"
+                        className="inline-flex items-center justify-center w-8 h-8 -mr-1.5 rounded-full bg-transparent border-0 text-[var(--ct2)] hover:text-[var(--ct)] cursor-pointer"
                       >
-                        <X size={16} strokeWidth={2} />
+                        <X size={15} strokeWidth={2} />
                       </button>
                     ) : null
                   }
@@ -425,22 +430,22 @@ export const TripsPage: React.FC = () => {
 
           {/* Count Label */}
           <div className="flex items-center justify-between px-1">
-            <span className="label">
-              {filteredTrips.length} {filteredTrips.length === 1 ? 'TRIP' : 'TRIPS'}
+            <span className="caption font-bold uppercase tracking-wide">
+              {filteredTrips.length} {filteredTrips.length === 1 ? 'Trip' : 'Trips'}
             </span>
           </div>
 
           {/* Trip Cards Grid or Empty Filter Card */}
           {filteredTrips.length === 0 ? (
-            <EL05Card className="border-dashed border-2 text-center flex flex-col items-center gap-3 py-8">
-              <h3 className="section text-[var(--t)]">
+            <EL05Card className="border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-3 py-8">
+              <h3 className="label text-[var(--ct)]">
                 {normalizedQuery
                   ? `No trips matching "${searchQuery.trim()}"`
                   : dateFilter === 'completed'
                     ? 'No completed trips yet'
                     : 'No upcoming trips'}
               </h3>
-              <p className="max-w-[320px] text-[15px] text-[var(--t2)]">
+              <p className="max-w-[320px] text-[14px] text-[var(--ct2)]">
                 {normalizedQuery
                   ? 'Try a different trip name or destination, or switch date filters.'
                   : dateFilter === 'completed'
@@ -488,23 +493,23 @@ export const TripsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenCreate}
-                style={{ borderRadius: 'var(--r-card)', borderColor: 'var(--glass-b)' }}
-                className="hidden min-[700px]:flex flex-col items-center justify-center gap-3 min-h-[218px] border-2 border-dashed p-[22px] text-center cursor-pointer transition-colors duration-150 hover:bg-[var(--tint)]"
+                style={{ borderRadius: 'var(--r-card)', borderColor: 'var(--divider)' }}
+                className="hidden min-[700px]:flex flex-col items-center justify-center gap-3 min-h-[208px] border-2 border-dashed p-5 text-center bg-transparent cursor-pointer transition-colors duration-150 hover:bg-[var(--surface)]"
               >
                 <span
                   className="inline-flex items-center justify-center w-12 h-12 rounded-full"
                   style={{
-                    backgroundColor: 'var(--tint)',
-                    color: 'var(--a)',
+                    backgroundColor: 'var(--surface)',
+                    color: 'var(--accent)',
                   }}
                 >
                   <Plus size={22} strokeWidth={2} />
                 </span>
                 <div>
-                  <div className="text-[16px] font-bold text-[var(--t)]">
+                  <div className="text-[16px] font-bold text-[var(--ct)]">
                     Plan a new trip
                   </div>
-                  <div className="text-[12px] text-[var(--t2)] mt-0.5">
+                  <div className="caption mt-0.5">
                     Add destination, dates &amp; budget
                   </div>
                 </div>
@@ -515,7 +520,7 @@ export const TripsPage: React.FC = () => {
       )}
 
       {/* Floating Action Button (EL-08) */}
-      <div className="fixed bottom-[calc(108px+env(safe-area-inset-bottom))] right-[20px] min-[700px]:bottom-7 min-[700px]:right-[28px] z-30">
+      <div className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-4 min-[700px]:bottom-7 min-[700px]:right-7 z-30">
         <EL08Fab
           aria-label="New Trip"
           title="New Trip"
@@ -560,8 +565,8 @@ export const TripsPage: React.FC = () => {
           </>
         }
       >
-        <p className="text-[14px] text-[var(--t2)] leading-relaxed py-2">
-          <strong className="text-[var(--t)]">{shareSignInTrip?.name}</strong> is currently stored
+        <p className="text-[14px] text-[var(--ct2)] leading-relaxed py-2">
+          <strong className="text-[var(--ct)]">{shareSignInTrip?.name}</strong> is currently stored
           only on this device. Sign in with Google to migrate and share it in the cloud.
         </p>
       </EL15GlassDialog>

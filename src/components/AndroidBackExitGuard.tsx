@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
-import { EL01Button, EL15GlassDialog, EL16Toast } from './glass';
+import { EL01Button, EL14IconTile, EL15GlassDialog, EL16Toast } from './glass';
 
 const ROOT_TAB_PATHS = new Set(['/trips', '/map', '/budget', '/settings']);
 const DOUBLE_BACK_WINDOW_MS = 2200;
@@ -200,15 +200,9 @@ export const AndroidBackExitGuard: React.FC = () => {
         phoneCentered
         compact
         headerIcon={
-          <span
-            className="inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0"
-            style={{
-              backgroundColor: 'var(--tint)',
-              color: 'var(--a)',
-            }}
-          >
+          <EL14IconTile>
             <LogOut size={17} strokeWidth={2} />
-          </span>
+          </EL14IconTile>
         }
         title="Exit Tripmate?"
         subtitle="Confirm before leaving the app"
@@ -223,7 +217,7 @@ export const AndroidBackExitGuard: React.FC = () => {
           </div>
         }
       >
-        <p className="text-[13.5px] text-[var(--t2)] leading-relaxed py-0.5">
+        <p className="text-[13.5px] text-[var(--ct2)] leading-relaxed py-0.5">
           Your trips, itinerary stops, and expenses are safely saved. Are you sure you
           want to exit?
         </p>

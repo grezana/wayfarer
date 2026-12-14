@@ -52,7 +52,7 @@ export const SettingsAppearanceContent: React.FC = () => {
           <EL14IconTile>
             <SunMoon size={18} strokeWidth={2} />
           </EL14IconTile>
-          <h2 className="section text-[var(--t)]">Color Mode</h2>
+          <h2 className="label text-[var(--ct)]">Color Mode</h2>
         </div>
 
         {/* Auto / Light / Dark Segmented Control (EL-04) */}
@@ -67,11 +67,11 @@ export const SettingsAppearanceContent: React.FC = () => {
         {/* Compact Material Dark & AMOLED Pure Dark Cards for Dark Mode */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="label">Dark Mode Style</span>
+            <span className="caption font-bold uppercase tracking-wide">
+              Dark Mode Style
+            </span>
             {themeMode === 'light' && (
-              <span className="text-[11px] font-medium text-[var(--t2)]">
-                Applies in Dark / Auto
-              </span>
+              <span className="caption">Applies in Dark / Auto</span>
             )}
           </div>
 
@@ -89,23 +89,20 @@ export const SettingsAppearanceContent: React.FC = () => {
                   aria-pressed={selected}
                   style={
                     selected
-                      ? {
-                          background: 'var(--tint)',
-                          borderColor: 'var(--a)',
-                        }
+                      ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' }
                       : undefined
                   }
-                  className="glass rounded-[var(--r-tile)] px-3 py-2.5 min-h-[48px] flex items-center gap-2.5 text-left transition-all duration-150 cursor-pointer active:scale-[0.98]"
+                  className="rounded-[var(--r-field)] bg-[var(--surface)] px-3 py-2.5 min-h-[48px] flex items-center gap-2.5 text-left transition-transform duration-150 cursor-pointer active:scale-[0.98]"
                 >
                   <span
-                    className="w-6 h-6 rounded-full border border-[var(--glass-b)] flex items-center justify-center shrink-0"
+                    className="w-6 h-6 rounded-full border border-[var(--divider)] flex items-center justify-center shrink-0"
                     style={{ backgroundColor: previewBg }}
                   >
                     {selected && (
                       <Check
                         size={12}
                         strokeWidth={2.75}
-                        style={{ color: 'var(--a)' }}
+                        style={{ color: 'var(--accent)' }}
                       />
                     )}
                   </span>
@@ -113,7 +110,7 @@ export const SettingsAppearanceContent: React.FC = () => {
                   <span
                     className={[
                       'min-w-0 flex-1 text-[13px] max-[400px]:text-[12px] font-bold leading-tight',
-                      selected ? 'text-[var(--a)]' : 'text-[var(--t)]',
+                      selected ? 'text-[var(--accent)]' : 'text-[var(--ct)]',
                     ].join(' ')}
                   >
                     {styleOption.name}
@@ -131,11 +128,13 @@ export const SettingsAppearanceContent: React.FC = () => {
           <EL14IconTile>
             <Palette size={18} strokeWidth={2} />
           </EL14IconTile>
-          <h2 className="section text-[var(--t)]">Themes</h2>
+          <h2 className="label text-[var(--ct)]">Themes</h2>
         </div>
 
         <div className="flex flex-col gap-2.5">
-          <span className="label">Material You Palettes</span>
+          <span className="caption font-bold uppercase tracking-wide">
+            Material You Palettes
+          </span>
           <div className="grid grid-cols-3 gap-2.5">
             {ACCENT_PALETTES.map((palette) => {
               const selected = !materialYouEnabled && accentPaletteId === palette.id;
@@ -155,22 +154,18 @@ export const SettingsAppearanceContent: React.FC = () => {
                   aria-pressed={selected}
                   style={
                     selected
-                      ? {
-                          background: 'var(--tint)',
-                          borderColor: 'var(--a)',
-                          borderWidth: 2,
-                        }
+                      ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' }
                       : undefined
                   }
                   className={[
-                    'glass rounded-[var(--r-tile)] px-2.5 py-3 min-h-[82px] flex flex-col items-center justify-center gap-2 text-center transition-all duration-150 cursor-pointer active:scale-[0.97]',
+                    'rounded-[var(--r-field)] bg-[var(--surface)] px-2.5 py-3 min-h-[82px] flex flex-col items-center justify-center gap-2 text-center transition-all duration-150 cursor-pointer active:scale-[0.97]',
                     materialYouEnabled ? 'opacity-65 hover:opacity-100' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                 >
                   {/* Material You tri-tone circular swatch */}
-                  <div className="relative w-9 h-9 rounded-full overflow-hidden border border-[var(--glass-b)] grid grid-cols-2 grid-rows-2 shrink-0">
+                  <div className="relative w-9 h-9 rounded-full overflow-hidden border border-[var(--divider)] grid grid-cols-2 grid-rows-2 shrink-0">
                     <span
                       className="col-span-2"
                       style={{ backgroundColor: primaryHex }}
@@ -190,7 +185,7 @@ export const SettingsAppearanceContent: React.FC = () => {
                   <span
                     className={[
                       'text-[12.5px] font-bold truncate max-w-full leading-tight',
-                      selected ? 'text-[var(--a)]' : 'text-[var(--t)]',
+                      selected ? 'text-[var(--accent)]' : 'text-[var(--ct)]',
                     ].join(' ')}
                   >
                     {palette.name}
@@ -202,21 +197,21 @@ export const SettingsAppearanceContent: React.FC = () => {
         </div>
 
         {/* Auto Material You Accent Switch (EL-10) */}
-        <div className="glass rounded-[var(--r-tile)] px-4 py-3 flex items-center justify-between gap-3">
+        <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <span
               aria-hidden="true"
               className="w-4 h-4 rounded-full shrink-0"
               style={{
-                backgroundColor: 'var(--a)',
-                boxShadow: '0 0 0 4px var(--tint)',
+                backgroundColor: 'var(--accent)',
+                boxShadow: '0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent)',
               }}
             />
             <div className="min-w-0">
-              <div className="text-[14px] font-bold text-[var(--t)]">
+              <div className="text-[14px] font-bold text-[var(--ct)]">
                 Auto Material You
               </div>
-              <div className="text-[12px] font-medium text-[var(--t2)] truncate">
+              <div className="caption truncate">
                 {materialYouEnabled
                   ? 'On · Matched with device accent'
                   : `Off · Using ${activePalette.name} palette`}

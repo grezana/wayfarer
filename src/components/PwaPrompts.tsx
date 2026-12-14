@@ -271,20 +271,20 @@ export const IosInstallHelpDialog: React.FC<IosInstallHelpDialogProps> = ({
       }
     >
       <div className="flex flex-col gap-3 py-2">
-        <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5">
+        <div className="card flex items-center gap-3.5">
           <EL14IconTile>
             <Share size={18} strokeWidth={2} />
           </EL14IconTile>
-          <p className="text-[14px] text-[var(--t)] leading-snug">
+          <p className="text-[14px] text-[var(--ct)] leading-snug">
             1. Tap the <strong>Share</strong> button in Safari&apos;s toolbar.
           </p>
         </div>
 
-        <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5">
+        <div className="card flex items-center gap-3.5">
           <EL14IconTile>
             <PlusSquare size={18} strokeWidth={2} />
           </EL14IconTile>
-          <p className="text-[14px] text-[var(--t)] leading-snug">
+          <p className="text-[14px] text-[var(--ct)] leading-snug">
             2. Scroll down and tap <strong>Add to Home Screen</strong>.
           </p>
         </div>

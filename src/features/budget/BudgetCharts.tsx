@@ -64,13 +64,13 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
   }
 
   const tooltipStyle: React.CSSProperties = {
-    borderRadius: 'var(--r-input)',
-    border: '1px solid var(--dlg-b)',
-    background: 'var(--dlg)',
-    backdropFilter: 'var(--blur-dlg)',
-    WebkitBackdropFilter: 'var(--blur-dlg)',
-    color: 'var(--t)',
-    boxShadow: 'var(--hi-dlg), var(--shadow-dlg)',
+    borderRadius: 'var(--r-card)',
+    border: 'none',
+    background: 'var(--g-dialog)',
+    backdropFilter: 'blur(var(--blur-sheet)) saturate(1.7)',
+    WebkitBackdropFilter: 'blur(var(--blur-sheet)) saturate(1.7)',
+    color: 'var(--ct)',
+    boxShadow: 'inset 0 0 0 1px var(--rim), 0 6px 20px rgba(0,0,0,.22), 0 2px 6px rgba(0,0,0,.14)',
     fontFamily: 'var(--font)',
     fontSize: '12px',
     fontWeight: 600,
@@ -82,12 +82,12 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
   return (
     <div className="grid grid-cols-1 min-[700px]:grid-cols-2 gap-3 min-[700px]:gap-4 min-w-0 w-full">
       {/* Category Donut Card (EL-05) */}
-      <EL05Card className="min-w-0 flex flex-col justify-between max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
+      <EL05Card className="min-w-0 flex flex-col justify-between max-[699px]:!p-3.5">
         <div className="min-w-0">
-          <span className="label max-[699px]:!text-[10px] block mb-0.5 min-[700px]:mb-1">
+          <span className="caption font-bold uppercase tracking-wide block mb-0.5 min-[700px]:mb-1">
             Breakdown
           </span>
-          <h3 className="text-[15px] min-[700px]:text-[18px] font-bold tracking-[-0.015em] text-[var(--t)] leading-tight">
+          <h3 className="label text-[var(--ct)] max-[699px]:!text-[15px] leading-tight">
             Spending by Category
           </h3>
 
@@ -114,15 +114,17 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                   <Tooltip
                     formatter={(val: number) => formatCurrency(val, currency)}
                     contentStyle={tooltipStyle}
-                    itemStyle={{ color: 'var(--t)' }}
-                    labelStyle={{ color: 'var(--t2)' }}
+                    itemStyle={{ color: 'var(--ct)' }}
+                    labelStyle={{ color: 'var(--ct2)' }}
                   />
                 </PieChart>
               </ResponsiveContainer>
 
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-3 min-[700px]:px-5 text-center">
-                <span className="label max-[699px]:!text-[8.5px]">Total</span>
-                <span className="text-[9px] min-[700px]:text-[10.5px] font-bold text-[var(--t2)] tracking-[0.03em] mt-0.5 leading-none">
+                <span className="caption font-bold uppercase tracking-wide max-[699px]:!text-[9px]">
+                  Total
+                </span>
+                <span className="text-[9px] min-[700px]:text-[10.5px] font-bold text-[var(--ct2)] tracking-[0.03em] mt-0.5 leading-none">
                   {totalParts.currencyLabel}
                 </span>
                 <span
@@ -137,7 +139,7 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                           ? '16px'
                           : '18px',
                   }}
-                  className="font-extrabold tabular-nums text-[var(--t)] max-w-[74px] min-[700px]:max-w-[116px] truncate mt-0.5 leading-tight"
+                  className="font-extrabold tabular-nums text-[var(--ct)] max-w-[74px] min-[700px]:max-w-[116px] truncate mt-0.5 leading-tight"
                 >
                   {totalParts.numberText}
                 </span>
@@ -156,19 +158,19 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                           className="w-2 h-2 min-[700px]:w-2.5 min-[700px]:h-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: item.color }}
                         />
-                        <span className="text-[11.5px] min-[700px]:text-[13px] font-semibold text-[var(--t)] truncate">
+                        <span className="text-[11.5px] min-[700px]:text-[13px] font-semibold text-[var(--ct)] truncate">
                           {item.label}
                         </span>
                       </div>
-                      <span className="text-[11.5px] min-[700px]:text-[13px] font-bold text-[var(--t)] tabular-nums shrink-0 whitespace-nowrap">
+                      <span className="text-[11.5px] min-[700px]:text-[13px] font-bold text-[var(--ct)] tabular-nums shrink-0 whitespace-nowrap">
                         <span className="hidden min-[700px]:inline">
                           {formatCurrency(item.value, currency)}{' '}
-                          <span className="text-[12px] font-medium text-[var(--t2)]">({pct}%)</span>
+                          <span className="caption font-medium">({pct}%)</span>
                         </span>
                         <span className="min-[700px]:hidden">{pct}%</span>
                       </span>
                     </div>
-                    <div className="min-[700px]:hidden pl-3.5 text-[10.5px] font-medium text-[var(--t2)] tabular-nums leading-tight truncate">
+                    <div className="min-[700px]:hidden pl-3.5 text-[10.5px] font-medium text-[var(--ct2)] tabular-nums leading-tight truncate">
                       {formatCurrency(item.value, currency)}
                     </div>
                   </div>
@@ -181,12 +183,12 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
 
       {/* Daily Spending Bars Card (EL-05) */}
       {dailyData.length > 0 && (
-        <EL05Card className="min-w-0 flex flex-col justify-between max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
+        <EL05Card className="min-w-0 flex flex-col justify-between max-[699px]:!p-3.5">
           <div>
-            <span className="label max-[699px]:!text-[10px] block mb-0.5 min-[700px]:mb-1">
+            <span className="caption font-bold uppercase tracking-wide block mb-0.5 min-[700px]:mb-1">
               Timeline
             </span>
-            <h3 className="text-[15px] min-[700px]:text-[18px] font-bold tracking-[-0.015em] text-[var(--t)] leading-tight">
+            <h3 className="label text-[var(--ct)] max-[699px]:!text-[15px] leading-tight">
               Daily Spending
             </h3>
           </div>
@@ -197,31 +199,31 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
-                  stroke="var(--glass-b)"
-                  strokeOpacity={0.6}
+                  stroke="var(--divider)"
+                  strokeOpacity={0.7}
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fill: 'var(--t2)', fontSize: isMobile ? 10 : 11, fontWeight: 600 }}
+                  tick={{ fill: 'var(--ct2)', fontSize: isMobile ? 10 : 11, fontWeight: 600 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   width={isMobile ? 38 : 46}
-                  tick={{ fill: 'var(--t2)', fontSize: isMobile ? 10 : 11, fontWeight: 600 }}
+                  tick={{ fill: 'var(--ct2)', fontSize: isMobile ? 10 : 11, fontWeight: 600 }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip
-                  cursor={{ fill: 'var(--tint)' }}
+                  cursor={{ fill: 'var(--surface)' }}
                   formatter={(val: number) => [formatCurrency(val, currency), 'Spent']}
                   contentStyle={tooltipStyle}
-                  itemStyle={{ color: 'var(--t)' }}
-                  labelStyle={{ color: 'var(--t2)' }}
+                  itemStyle={{ color: 'var(--ct)' }}
+                  labelStyle={{ color: 'var(--ct2)' }}
                 />
                 <Bar
                   dataKey="amount"
-                  fill="var(--a)"
+                  fill="var(--accent)"
                   radius={[8, 8, 0, 0]}
                   maxBarSize={isMobile ? 28 : 36}
                 />

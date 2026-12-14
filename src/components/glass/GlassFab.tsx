@@ -2,7 +2,7 @@ import React from 'react';
 
 /**
  * EL-08 FAB
- * Uses tripmate-theme.css `.fab` and `.glass`.
+ * Uses tripmate-iris-theme.css `.fab`.
  */
 export interface GlassFabProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   'aria-label': string;
@@ -12,15 +12,17 @@ export interface GlassFabProps extends React.ButtonHTMLAttributes<HTMLButtonElem
 }
 
 export const GlassFab = React.forwardRef<HTMLButtonElement, GlassFabProps>(
-  ({ icon, label, variant = 'glass', className = '', style, type = 'button', ...rest }, ref) => {
+  ({ icon, label, variant = 'accent', className = '', style, type = 'button', ...rest }, ref) => {
     const extraStyle: React.CSSProperties | undefined =
-      variant === 'accent'
+      variant === 'glass'
         ? {
-            background: 'var(--a)',
-            color: 'var(--on-a)',
-            borderColor: 'transparent',
+            background: 'var(--g-sec)',
+            color: 'var(--ct)',
+            transition: 'transform .2s var(--spring-press)',
           }
-        : undefined;
+        : {
+            transition: 'transform .2s var(--spring-press)',
+          };
 
     return (
       <button
@@ -28,8 +30,9 @@ export const GlassFab = React.forwardRef<HTMLButtonElement, GlassFabProps>(
         type={type}
         style={{ ...extraStyle, ...style }}
         className={[
-          'fab glass inline-flex items-center justify-center cursor-pointer select-none',
-          label ? 'w-auto px-5 gap-2 font-bold text-[14px]' : '',
+          'fab inline-flex items-center justify-center border-0 cursor-pointer select-none active:scale-[0.96]',
+          variant === 'glass' ? 'glass' : '',
+          label ? '!w-auto !rounded-[var(--r-pill)] px-5 gap-2 font-bold text-[15px]' : '',
           className,
         ]
           .filter(Boolean)

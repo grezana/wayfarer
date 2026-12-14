@@ -163,18 +163,18 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
   };
 
   return (
-    <EL05Card className="flex flex-col gap-4 min-w-0 max-[699px]:!p-3.5 max-[699px]:!rounded-[var(--r-tile)]">
+    <EL05Card className="flex flex-col gap-4 min-w-0 max-[699px]:!p-3.5">
       {/* Section Header */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
-          <EL14IconTile className="max-[699px]:!w-8 max-[699px]:!h-8 max-[699px]:!rounded-[10px]">
-            <Scale className="w-4 h-4 min-[700px]:w-5 min-[700px]:h-5" strokeWidth={2} />
+          <EL14IconTile>
+            <Scale size={18} strokeWidth={2} />
           </EL14IconTile>
           <div className="min-w-0">
-            <h2 className="section text-[var(--t)] truncate leading-tight">
+            <h2 className="label text-[var(--ct)] truncate">
               Split &amp; Settle
             </h2>
-            <p className="text-[11.5px] font-medium text-[var(--t2)] leading-snug">
+            <p className="caption leading-snug">
               Balances in home currency ({summary.homeCurrency}) · Locked FX
             </p>
           </div>
@@ -206,14 +206,11 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
 
       {/* Empty / Solo State if no other collaborators yet */}
       {currentTripMembers.length <= 1 && otherMemberUids.length === 0 ? (
-        <div
-          style={{ borderRadius: 'var(--r-tile)' }}
-          className="glass p-4 flex items-center gap-3 text-[13px] text-[var(--t2)]"
-        >
-          <Users size={18} strokeWidth={2} className="text-[var(--a)] shrink-0" />
+        <div className="rounded-[var(--r-field)] bg-[var(--surface)] p-4 flex items-center gap-3 text-[13px] text-[var(--ct2)]">
+          <Users size={18} strokeWidth={2} className="text-[var(--accent)] shrink-0" />
           <span>
             Invite travel companions to split shared expenses equally and settle up in{' '}
-            <strong className="text-[var(--t)]">{summary.homeCurrency}</strong>.
+            <strong className="text-[var(--ct)]">{summary.homeCurrency}</strong>.
           </span>
         </div>
       ) : (
@@ -228,7 +225,7 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
               const fullName = getPersonFullName(uid);
 
               let statusText = 'Settled up';
-              let statusToneClass = 'text-[var(--t2)]';
+              let statusToneClass = 'text-[var(--ct2)]';
               let chipTone: 'accent' | 'warning' | 'neutral' = 'neutral';
 
               if (ledger.directWithCurrentUserCents > 0) {
@@ -236,28 +233,28 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
                   ledger.directWithCurrentUserCents / 100,
                   summary.homeCurrency
                 )}`;
-                statusToneClass = 'text-[var(--a)]';
+                statusToneClass = 'text-[var(--accent)]';
                 chipTone = 'accent';
               } else if (ledger.directWithCurrentUserCents < 0) {
                 statusText = `You owe ${firstName} ${formatCurrency(
                   Math.abs(ledger.directWithCurrentUserCents) / 100,
                   summary.homeCurrency
                 )}`;
-                statusToneClass = 'text-[var(--warn)]';
+                statusToneClass = 'text-[#F2A33A]';
                 chipTone = 'warning';
               } else if (ledger.netBalanceCents > 0) {
                 statusText = `${firstName} is owed ${formatCurrency(
                   ledger.netBalanceCents / 100,
                   summary.homeCurrency
                 )}`;
-                statusToneClass = 'text-[var(--a)]';
+                statusToneClass = 'text-[var(--accent)]';
                 chipTone = 'accent';
               } else if (ledger.netBalanceCents < 0) {
                 statusText = `${firstName} owes group ${formatCurrency(
                   Math.abs(ledger.netBalanceCents) / 100,
                   summary.homeCurrency
                 )}`;
-                statusToneClass = 'text-[var(--warn)]';
+                statusToneClass = 'text-[#F2A33A]';
                 chipTone = 'warning';
               }
 
@@ -267,19 +264,18 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
               return (
                 <div
                   key={uid}
-                  style={{ borderRadius: 'var(--r-tile)' }}
-                  className="glass p-3.5 flex items-center gap-3 min-w-0"
+                  className="rounded-[var(--r-field)] bg-[var(--surface)] p-3.5 flex items-center gap-3 min-w-0"
                 >
                   <MemberAvatar
                     uid={uid}
                     name={fullName}
                     photoURL={profile?.photoURL}
                     size={38}
-                    ringColor="var(--bg)"
+                    ringColor="var(--elevated)"
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[14px] font-bold text-[var(--t)] truncate">
+                      <span className="text-[14px] font-bold text-[var(--ct)] truncate">
                         {fullName}
                       </span>
                       {isSettled && (
@@ -287,7 +283,7 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
                           tone={chipTone}
                           icon={<Check size={11} strokeWidth={2.5} />}
                           label="Settled"
-                          className="!min-h-[22px] !px-2 !py-0.5 !text-[10.5px]"
+                          className="!h-6 !px-2.5 !text-[11px]"
                         />
                       )}
                     </div>
@@ -299,7 +295,7 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
                     >
                       {statusText}
                     </div>
-                    <div className="text-[11px] font-medium text-[var(--t2)] tabular-nums mt-0.5 truncate">
+                    <div className="text-[11px] font-medium text-[var(--ct2)] tabular-nums mt-0.5 truncate">
                       Paid {formatCurrency(ledger.paidCents / 100, summary.homeCurrency)} ·
                       Share {formatCurrency(ledger.shareCents / 100, summary.homeCurrency)}
                     </div>
@@ -312,20 +308,17 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
           {/* Simplified Who-Pays-Whom List */}
           <div className="flex flex-col gap-2 pt-1">
             <div className="flex items-center justify-between gap-2 px-0.5">
-              <span className="label max-[699px]:!text-[10px]">
+              <span className="caption font-bold uppercase tracking-wide">
                 Who Pays Whom ({summary.simplifiedTransfers.length})
               </span>
             </div>
 
             {summary.simplifiedTransfers.length === 0 ? (
-              <div
-                style={{ borderRadius: 'var(--r-tile)' }}
-                className="glass px-3.5 py-3 flex items-center gap-2.5 text-[13px] font-semibold text-[var(--t2)]"
-              >
-                <CheckCircle2 size={17} strokeWidth={2} className="text-[var(--a)] shrink-0" />
+              <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-3.5 py-3 flex items-center gap-2.5 text-[13px] font-semibold text-[var(--ct2)]">
+                <CheckCircle2 size={17} strokeWidth={2} className="text-[var(--accent)] shrink-0" />
                 <span>
                   Everyone is settled up in{' '}
-                  <strong className="text-[var(--t)]">{summary.homeCurrency}</strong>.
+                  <strong className="text-[var(--ct)]">{summary.homeCurrency}</strong>.
                 </span>
               </div>
             ) : (
@@ -344,8 +337,7 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
                   return (
                     <div
                       key={key}
-                      style={{ borderRadius: 'var(--r-tile)' }}
-                      className="glass px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap min-w-0"
+                      className="rounded-[var(--r-field)] bg-[var(--surface)] px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap min-w-0"
                     >
                       <div className="flex items-center gap-2 min-w-0 flex-1">
                         <MemberAvatar
@@ -353,30 +345,30 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
                           name={getPersonFullName(transfer.fromUid)}
                           photoURL={fromProfile?.photoURL}
                           size={26}
-                          ringColor="var(--bg)"
+                          ringColor="var(--elevated)"
                         />
-                        <span className="text-[13px] font-bold text-[var(--t)] truncate">
+                        <span className="text-[13px] font-bold text-[var(--ct)] truncate">
                           {fromName}
                         </span>
                         <ArrowRight
                           size={14}
                           strokeWidth={2.2}
-                          className="text-[var(--t2)] shrink-0"
+                          className="text-[var(--ct2)] shrink-0"
                         />
                         <MemberAvatar
                           uid={transfer.toUid}
                           name={getPersonFullName(transfer.toUid)}
                           photoURL={toProfile?.photoURL}
                           size={26}
-                          ringColor="var(--bg)"
+                          ringColor="var(--elevated)"
                         />
-                        <span className="text-[13px] font-bold text-[var(--t)] truncate">
+                        <span className="text-[13px] font-bold text-[var(--ct)] truncate">
                           {toName}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span className="text-[14px] font-bold text-[var(--t)] tabular-nums">
+                        <span className="text-[14px] font-bold text-[var(--ct)] tabular-nums">
                           {formattedAmount}
                         </span>
                         {canEdit && (
@@ -402,15 +394,15 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
 
       {/* Settlement History */}
       {settlements.length > 0 && (
-        <div className="flex flex-col gap-2 pt-2 border-t border-[var(--glass-b)]">
+        <div className="flex flex-col gap-2 pt-2 border-t border-[var(--divider)]">
           <div className="flex items-center gap-1.5 px-0.5">
-            <History size={13} strokeWidth={2.2} className="text-[var(--t2)]" />
-            <span className="label max-[699px]:!text-[10px]">
+            <History size={13} strokeWidth={2.2} className="text-[var(--ct2)]" />
+            <span className="caption font-bold uppercase tracking-wide">
               Settlement History ({settlements.length})
             </span>
           </div>
 
-          <div className="flex flex-col divide-y divide-[var(--glass-b)]">
+          <div className="flex flex-col divide-y divide-[var(--divider)]">
             {settlements.map((stl) => {
               const fromName = getPersonFirstName(stl.fromUid);
               const toName = getPersonFirstName(stl.toUid);
@@ -428,15 +420,15 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
                       name={getPersonFullName(stl.fromUid)}
                       photoURL={fromProfile?.photoURL}
                       size={26}
-                      ringColor="var(--bg)"
+                      ringColor="var(--elevated)"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="text-[12.5px] font-semibold text-[var(--t)] truncate">
+                      <div className="text-[12.5px] font-semibold text-[var(--ct)] truncate">
                         {fromName} settled{' '}
                         <strong className="tabular-nums">{formattedAmount}</strong> with{' '}
                         {toName}
                       </div>
-                      <div className="text-[11px] font-medium text-[var(--t2)] tabular-nums truncate">
+                      <div className="text-[11px] font-medium text-[var(--ct2)] tabular-nums truncate">
                         {stl.date}
                         {stl.note ? ` · ${stl.note}` : ''}
                       </div>

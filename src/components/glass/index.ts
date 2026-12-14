@@ -45,7 +45,14 @@ export {
   type GlassIconRailProps,
   type GlassNavItem,
 } from './GlassSidebar';
-export { GlassListRow, EL13ListRow, type GlassListRowProps } from './GlassListRow';
+export {
+  GlassList,
+  GlassListRow,
+  EL13List,
+  EL13ListRow,
+  type GlassListProps,
+  type GlassListRowProps,
+} from './GlassListRow';
 export { GlassIconTile, EL14IconTile, type GlassIconTileProps } from './GlassIconTile';
 export { GlassDialog, EL15GlassDialog, type GlassDialogProps } from './GlassDialog';
 export { GlassToast, EL16Toast, type GlassToastProps } from './GlassToast';

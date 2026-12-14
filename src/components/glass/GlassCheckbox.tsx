@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 
 /**
  * EL-11 Checkbox
- * Uses tripmate-theme.css `.check` and `.check--on`.
+ * Uses tripmate-iris-theme.css `.checkbox` and `.checkbox.on`.
  */
 export interface GlassCheckboxProps {
   checked: boolean;
@@ -25,12 +25,12 @@ export const GlassCheckbox: React.FC<GlassCheckboxProps> = ({
   return (
     <label
       className={[
-        'inline-flex items-center gap-2 min-h-[44px] min-w-[44px] cursor-pointer select-none',
-        disabled ? 'opacity-60 pointer-events-none' : '',
+        'inline-flex items-center gap-2 min-h-[var(--h-btn)] min-w-[var(--h-btn)] cursor-pointer select-none',
+        disabled ? 'opacity-40 pointer-events-none' : '',
         className,
       ].join(' ')}
     >
-      <span className="relative inline-flex items-center justify-center w-[44px] h-[44px] -m-2.5 shrink-0">
+      <span className="relative inline-flex items-center justify-center w-[var(--h-btn)] h-[var(--h-btn)] -m-2.5 shrink-0">
         <input
           type="checkbox"
           checked={checked}
@@ -42,9 +42,9 @@ export const GlassCheckbox: React.FC<GlassCheckboxProps> = ({
         <span
           aria-hidden="true"
           className={[
-            'check inline-flex items-center justify-center transition-colors duration-150',
-            'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--a)]',
-            checked ? 'check--on' : '',
+            'checkbox inline-flex items-center justify-center transition-colors duration-150',
+            'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--accent)]',
+            checked ? 'on' : '',
           ]
             .filter(Boolean)
             .join(' ')}
@@ -52,7 +52,7 @@ export const GlassCheckbox: React.FC<GlassCheckboxProps> = ({
           {checked && <Check size={14} strokeWidth={2.5} />}
         </span>
       </span>
-      {label && <span className="text-[14px] text-[var(--t)]">{label}</span>}
+      {label && <span className="text-[14px] text-[var(--ct)]">{label}</span>}
     </label>
   );
 };

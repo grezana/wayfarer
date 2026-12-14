@@ -770,10 +770,10 @@ export const OnboardingAndRemindersProvider: React.FC<{
       >
         <div className="flex flex-col gap-3.5 py-2">
           <div className="flex items-center gap-3.5">
-            <EL14IconTile className="w-12 h-12 rounded-[16px]">
-              <Bell size={22} strokeWidth={2} />
+            <EL14IconTile>
+              <Bell size={18} strokeWidth={2} />
             </EL14IconTile>
-            <p className="text-[13px] font-medium text-[var(--t2)] leading-relaxed">
+            <p className="text-[13px] font-medium text-[var(--ct2)] leading-relaxed">
               Tripmate uses gentle local reminders only for upcoming check-ins, unpacked
               bags, 80% budget milestones, and JSON backups. Customize them anytime in
               Settings &gt; Reminders.
@@ -826,19 +826,19 @@ export const OnboardingAndRemindersProvider: React.FC<{
             onClick={() => navigateToReminderScreen(activeDialogReminder)}
             className="w-full text-left flex flex-col gap-3 py-2 cursor-pointer group"
           >
-            <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5 group-hover:bg-[var(--tint)] transition-colors">
-              <EL14IconTile className="w-11 h-11 rounded-[14px]">
-                <Hotel size={20} strokeWidth={2} />
+            <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4 flex items-center gap-3.5 group-hover:bg-[var(--surface)] transition-colors">
+              <EL14IconTile>
+                <Hotel size={18} strokeWidth={2} />
               </EL14IconTile>
               <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-bold text-[var(--t)] truncate">
+                <div className="text-[15px] font-bold text-[var(--ct)] truncate">
                   {activeDialogReminder.hotelName}
                 </div>
-                <div className="text-[13px] font-medium text-[var(--t2)] mt-0.5">
+                <div className="text-[13px] font-medium text-[var(--ct2)] mt-0.5">
                   Check-in starts at {activeDialogReminder.time12}
                 </div>
                 {activeDialogReminder.address && (
-                  <p className="text-[12px] text-[var(--t2)] mt-1.5 leading-snug">
+                  <p className="caption mt-1.5 leading-snug">
                     {activeDialogReminder.address}
                   </p>
                 )}
@@ -846,7 +846,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
               <ChevronRight
                 size={18}
                 strokeWidth={2}
-                className="text-[var(--t2)] group-hover:text-[var(--a)] shrink-0 transition-colors"
+                className="text-[var(--ct2)] group-hover:text-[var(--accent)] shrink-0 transition-colors"
               />
             </div>
           </button>
@@ -897,18 +897,18 @@ export const OnboardingAndRemindersProvider: React.FC<{
             onClick={() => navigateToReminderScreen(activeDialogReminder)}
             className="w-full text-left flex flex-col gap-3.5 py-2 cursor-pointer group"
           >
-            <div className="glass rounded-[var(--r-tile)] p-3.5 flex flex-col gap-3 group-hover:bg-[var(--tint)] transition-colors">
+            <div className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5 flex flex-col gap-3 group-hover:bg-[var(--surface)] transition-colors">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <EL14IconTile className="w-11 h-11 rounded-[14px]">
-                    <CheckSquare size={20} strokeWidth={2} />
+                  <EL14IconTile>
+                    <CheckSquare size={18} strokeWidth={2} />
                   </EL14IconTile>
                   <div className="min-w-0">
-                    <div className="text-[15px] font-bold text-[var(--t)] tabular-nums">
+                    <div className="text-[15px] font-bold text-[var(--ct)] tabular-nums">
                       {activeDialogReminder.unpackedCount}{' '}
                       {activeDialogReminder.unpackedCount === 1 ? 'item' : 'items'} unpacked
                     </div>
-                    <div className="text-[12px] font-medium text-[var(--t2)] tabular-nums">
+                    <div className="caption font-medium tabular-nums">
                       {activeDialogReminder.totalCount -
                         activeDialogReminder.unpackedCount}{' '}
                       of {activeDialogReminder.totalCount} packed
@@ -923,19 +923,19 @@ export const OnboardingAndRemindersProvider: React.FC<{
                   <ChevronRight
                     size={18}
                     strokeWidth={2}
-                    className="text-[var(--t2)] group-hover:text-[var(--a)] shrink-0 transition-colors"
+                    className="text-[var(--ct2)] group-hover:text-[var(--accent)] shrink-0 transition-colors"
                   />
                 </div>
               </div>
 
               {activeDialogReminder.sampleItems.length > 0 && (
-                <div className="flex flex-col gap-1.5 pt-1 border-t border-[var(--glass-b)]">
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--divider)]">
                   {activeDialogReminder.sampleItems.map((text, idx) => (
                     <div
                       key={`${text}-${idx}`}
-                      className="flex items-center gap-2 text-[13px] font-medium text-[var(--t)]"
+                      className="flex items-center gap-2 text-[13px] font-medium text-[var(--ct)]"
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--a)] shrink-0" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0" />
                       <span className="truncate">{text}</span>
                     </div>
                   ))}
@@ -986,15 +986,15 @@ export const OnboardingAndRemindersProvider: React.FC<{
             onClick={() => navigateToReminderScreen(activeDialogReminder)}
             className="w-full text-left flex flex-col gap-4 py-2 cursor-pointer group"
           >
-            <div className="glass rounded-[var(--r-tile)] p-4 flex flex-col gap-3 group-hover:bg-[var(--tint)] transition-colors">
+            <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4 flex flex-col gap-3 group-hover:bg-[var(--surface)] transition-colors">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <EL14IconTile
-                    style={{ background: 'var(--warn)', color: '#FFFFFF' }}
+                    style={{ background: '#F2A33A', color: '#FFFFFF' }}
                   >
                     <Wallet size={18} strokeWidth={2} />
                   </EL14IconTile>
-                  <span className="text-[14px] font-bold text-[var(--t)] tabular-nums truncate">
+                  <span className="text-[14px] font-bold text-[var(--ct)] tabular-nums truncate">
                     {formatCurrency(
                       activeDialogReminder.spent,
                       activeDialogReminder.displayCurrency
@@ -1013,7 +1013,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
                   <ChevronRight
                     size={16}
                     strokeWidth={2}
-                    className="text-[var(--t2)] group-hover:text-[var(--a)] shrink-0 transition-colors"
+                    className="text-[var(--ct2)] group-hover:text-[var(--accent)] shrink-0 transition-colors"
                   />
                 </div>
               </div>
@@ -1025,7 +1025,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
                 height="md"
               />
 
-              <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--t2)] tabular-nums">
+              <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--ct2)] tabular-nums">
                 <span>
                   {activeDialogReminder.isOverBudget
                     ? 'Over budget pace'
@@ -1036,7 +1036,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
                   style={{
                     color: activeDialogReminder.isOverBudget
                       ? 'var(--danger)'
-                      : 'var(--warn)',
+                      : '#F2A33A',
                   }}
                 >
                   {activeDialogReminder.perDayAmountFormatted} / day
@@ -1053,15 +1053,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
           role="status"
           aria-live="polite"
           onClick={() => navigateToReminderScreen(previewBudgetToast)}
-          style={{
-            background: 'var(--dlg)',
-            border: '1px solid var(--dlg-b)',
-            WebkitBackdropFilter: 'var(--blur-dlg)',
-            backdropFilter: 'var(--blur-dlg)',
-            boxShadow: 'var(--hi-dlg), var(--shadow-dlg)',
-            borderRadius: 'var(--r-card)',
-          }}
-          className="hidden min-[700px]:flex fixed top-5 right-5 z-[1250] w-[340px] max-w-[calc(100vw-28px)] p-4 flex-col gap-3 cursor-pointer"
+          className="hidden min-[700px]:flex fixed top-5 right-5 z-[1250] w-[340px] max-w-[calc(100vw-28px)] p-4 flex-col gap-3 cursor-pointer glass g-popup soft-shadow rounded-[var(--r-card)]"
         >
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -1069,17 +1061,17 @@ export const OnboardingAndRemindersProvider: React.FC<{
                 style={{
                   background: previewBudgetToast.isOverBudget
                     ? 'var(--danger)'
-                    : 'var(--warn)',
+                    : '#F2A33A',
                   color: '#FFFFFF',
                 }}
               >
                 <AlertTriangle size={18} strokeWidth={2} />
               </EL14IconTile>
               <div className="min-w-0">
-                <div className="text-[14px] font-extrabold text-[var(--t)] leading-snug">
+                <div className="text-[14px] font-extrabold text-[var(--ct)] leading-snug">
                   80% of budget used
                 </div>
-                <div className="text-[12px] font-medium text-[var(--t2)] truncate tabular-nums">
+                <div className="caption font-medium truncate tabular-nums">
                   {previewBudgetToast.trip.name} ·{' '}
                   {previewBudgetToast.perDayAmountFormatted}/day
                 </div>
@@ -1167,24 +1159,24 @@ export const OnboardingAndRemindersProvider: React.FC<{
             onClick={() => navigateToReminderScreen(activeDialogReminder)}
             className="w-full text-left flex flex-col gap-3 py-2 cursor-pointer group"
           >
-            <div className="glass rounded-[var(--r-tile)] p-4 flex items-center gap-3.5 group-hover:bg-[var(--tint)] transition-colors">
-              <EL14IconTile className="w-11 h-11 rounded-[14px]">
-                <Download size={20} strokeWidth={2} />
+            <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4 flex items-center gap-3.5 group-hover:bg-[var(--surface)] transition-colors">
+              <EL14IconTile>
+                <Download size={18} strokeWidth={2} />
               </EL14IconTile>
               <div className="min-w-0 flex-1">
-                <div className="text-[14px] font-bold text-[var(--t)] tabular-nums">
+                <div className="text-[14px] font-bold text-[var(--ct)] tabular-nums">
                   {activeDialogReminder.tripCount}{' '}
                   {activeDialogReminder.tripCount === 1 ? 'trip' : 'trips'} ready to
                   back up
                 </div>
-                <div className="text-[12px] font-medium text-[var(--t2)] mt-0.5">
+                <div className="caption font-medium mt-0.5">
                   {activeDialogReminder.lastBackupText}
                 </div>
               </div>
               <ChevronRight
                 size={18}
                 strokeWidth={2}
-                className="text-[var(--t2)] group-hover:text-[var(--a)] shrink-0 transition-colors"
+                className="text-[var(--ct2)] group-hover:text-[var(--accent)] shrink-0 transition-colors"
               />
             </div>
           </button>
@@ -1198,11 +1190,11 @@ export const OnboardingAndRemindersProvider: React.FC<{
         onClose={() => setCollabToastQueue((prev) => prev.slice(1))}
         icon={
           activeCollabToast?.kind === 'member' ? (
-            <UserPlus size={18} strokeWidth={2} style={{ color: 'var(--a)' }} />
+            <UserPlus size={18} strokeWidth={2} style={{ color: 'var(--accent)' }} />
           ) : activeCollabToast?.kind === 'comment' ? (
-            <MessageSquare size={18} strokeWidth={2} style={{ color: 'var(--a)' }} />
+            <MessageSquare size={18} strokeWidth={2} style={{ color: 'var(--accent)' }} />
           ) : (
-            <Pencil size={18} strokeWidth={2} style={{ color: 'var(--a)' }} />
+            <Pencil size={18} strokeWidth={2} style={{ color: 'var(--accent)' }} />
           )
         }
         message={

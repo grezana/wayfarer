@@ -2,7 +2,7 @@ import React from 'react';
 
 /**
  * EL-08 IconButton
- * Uses tripmate-theme.css `.icon-btn` and `.glass`.
+ * Uses tripmate-iris-theme.css `.icon-btn`, `.glass`, `.g-sec`, and `.red-dot`.
  */
 export type GlassIconButtonVariant = 'glass' | 'accent' | 'tinted' | 'ghost';
 
@@ -18,37 +18,42 @@ export const GlassIconButton = React.forwardRef<HTMLButtonElement, GlassIconButt
     { variant = 'glass', badge = false, className = '', style, children, type = 'button', ...rest },
     ref
   ) => {
+    const variantClass = variant === 'glass' ? 'glass g-sec' : '';
+
     const extraStyle: React.CSSProperties | undefined =
       variant === 'accent'
         ? {
-            background: 'var(--a)',
-            color: 'var(--on-a)',
-            borderColor: 'transparent',
+            background: 'var(--accent)',
+            color: 'var(--on-accent)',
           }
         : variant === 'tinted'
           ? {
-              background: 'var(--tint)',
-              color: 'var(--a)',
-              borderColor: 'transparent',
+              background: 'var(--surface)',
+              color: 'var(--accent)',
             }
           : variant === 'ghost'
             ? {
                 background: 'transparent',
-                borderColor: 'transparent',
-                backdropFilter: 'none',
-                WebkitBackdropFilter: 'none',
-                boxShadow: 'none',
+                color: 'var(--ct)',
               }
-            : undefined;
+            : {
+                color: 'var(--ct)',
+              };
 
     return (
       <button
         ref={ref}
         type={type}
-        style={{ ...extraStyle, ...style }}
+        style={{
+          transition: 'transform .2s var(--spring-press)',
+          ...extraStyle,
+          ...style,
+        }}
         className={[
-          'icon-btn glass relative inline-flex items-center justify-center shrink-0 cursor-pointer text-[var(--t)]',
-          'transition-transform duration-150 active:scale-[0.95] disabled:opacity-50 disabled:pointer-events-none',
+          'icon-btn relative shrink-0 border-0 cursor-pointer',
+          variantClass,
+          'active:scale-[0.95] disabled:opacity-40 disabled:pointer-events-none',
+          variant === 'ghost' ? 'hover:bg-[var(--surface)]' : '',
           className,
         ]
           .filter(Boolean)
@@ -59,7 +64,7 @@ export const GlassIconButton = React.forwardRef<HTMLButtonElement, GlassIconButt
         {badge && (
           <span
             aria-hidden="true"
-            className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-[var(--a)]"
+            className="red-dot absolute top-1.5 right-1.5 pointer-events-none"
           />
         )}
       </button>

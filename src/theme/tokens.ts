@@ -401,21 +401,15 @@ export function resolveMaterialDarkSurfaces(
 
 export function getBackgroundColorForMode(
   mode: 'light' | 'dark',
-  darkStyle: DarkThemeStyle = 'dusk',
-  materialYouEnabled: boolean = false,
-  systemAccentHex: string = DEFAULT_SYSTEM_ACCENT_HEX,
-  accentPaletteId: AccentPaletteId = 'ocean'
+  _darkStyle: DarkThemeStyle = 'dusk',
+  _materialYouEnabled: boolean = false,
+  _systemAccentHex: string = DEFAULT_SYSTEM_ACCENT_HEX,
+  _accentPaletteId: AccentPaletteId = 'ocean'
 ): string {
-  if (mode === 'light') return PALETTE_TOKENS.light.bg;
-  if (darkStyle === 'amoled') return PALETTE_TOKENS.dark.amoledBg;
-  return resolveMaterialDarkSurfaces(
-    materialYouEnabled,
-    systemAccentHex,
-    accentPaletteId
-  ).bg;
+  return mode === 'light' ? '#F0F1F2' : '#000000';
 }
 
-export type HtmlThemeAttr = 'light' | 'dark' | 'amoled' | null;
+export type HtmlThemeAttr = 'light' | 'dark' | null;
 
 export function applyThemeCssVariables(options: {
   themeMode?: ThemeModePreference;
@@ -430,20 +424,16 @@ export function applyThemeCssVariables(options: {
   const {
     themeMode = 'system',
     mode,
-    darkStyle,
     materialYouEnabled,
     systemAccentHex,
     accentPaletteId = 'ocean',
   } = options;
   const isLight = mode === 'light';
-  const isAmoled = !isLight && darkStyle === 'amoled';
 
   root.classList.toggle('dark', !isLight);
 
-  if (isAmoled) {
-    root.setAttribute('data-theme', 'amoled');
-  } else if (themeMode === 'system') {
-    // Auto mode: no data-theme attribute on <html> unless AMOLED dark is active
+  if (themeMode === 'system') {
+    // Auto mode: let Iris @media (prefers-color-scheme: light) and :root dark default decide
     root.removeAttribute('data-theme');
   } else if (themeMode === 'light') {
     root.setAttribute('data-theme', 'light');
@@ -451,22 +441,11 @@ export function applyThemeCssVariables(options: {
     root.setAttribute('data-theme', 'dark');
   }
 
-  if (isLight) {
-    root.style.removeProperty('--bg');
-    root.style.removeProperty('--dlg');
-  } else if (isAmoled) {
-    root.style.setProperty('--bg', PALETTE_TOKENS.dark.amoledBg);
-    root.style.setProperty('--dlg', PALETTE_TOKENS.dark.amoledDialogFill);
-  } else {
-    const surfaces = resolveMaterialDarkSurfaces(
-      materialYouEnabled,
-      systemAccentHex,
-      accentPaletteId
-    );
-    root.style.setProperty('--bg', surfaces.bg);
-    root.style.setProperty('--dlg', surfaces.dialogFill);
-  }
+  // Iris CSS owns --bg, surfaces, glass tints, and elevation tokens
+  root.style.removeProperty('--bg');
+  root.style.removeProperty('--dlg');
 
+  // Material You / custom palette: override only --accent / --on-accent per Iris spec
   if (materialYouEnabled || accentPaletteId !== 'ocean') {
     const accent = resolveAccentTokens(
       mode,
@@ -474,12 +453,10 @@ export function applyThemeCssVariables(options: {
       systemAccentHex,
       accentPaletteId
     );
-    root.style.setProperty('--a', accent.primaryMain);
-    root.style.setProperty('--on-a', accent.primaryContrastText);
-    root.style.setProperty('--tint', accent.primaryTint);
+    root.style.setProperty('--accent', accent.primaryMain);
+    root.style.setProperty('--on-accent', accent.primaryContrastText);
   } else {
-    root.style.removeProperty('--a');
-    root.style.removeProperty('--on-a');
-    root.style.removeProperty('--tint');
+    root.style.removeProperty('--accent');
+    root.style.removeProperty('--on-accent');
   }
 }

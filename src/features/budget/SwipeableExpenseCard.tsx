@@ -215,7 +215,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
   return (
     <div
       className={[
-        'relative overflow-hidden rounded-[20px] select-none transition-[opacity,max-height] duration-200',
+        'relative overflow-hidden rounded-[var(--r-card)] select-none transition-[opacity,max-height] duration-200',
         isDeleting ? 'opacity-0' : 'opacity-100',
       ].join(' ')}
     >
@@ -231,9 +231,8 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
         style={{
           width: `${revealWidth}px`,
           opacity: revealWidth > 4 ? Math.min(1, revealWidth / 28) : 0,
-          background: 'var(--danger)',
         }}
-        className="absolute right-0 top-0 bottom-0 rounded-[20px] flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer overflow-hidden shadow-[var(--hi)]"
+        className="absolute right-0 top-0 bottom-0 rounded-[var(--r-card)] bg-[var(--danger)] flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer overflow-hidden"
       >
         <Trash2 size={16} strokeWidth={2.2} className="shrink-0" />
         <span className="text-[10.5px] font-bold tracking-[0.02em] leading-none">
@@ -241,7 +240,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
         </span>
       </button>
 
-      {/* Foreground Glass Card */}
+      {/* Foreground Card */}
       <div
         role={readOnly ? undefined : 'button'}
         tabIndex={readOnly ? undefined : 0}
@@ -261,15 +260,14 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
         style={{
           touchAction: 'pan-y',
           transform: `translate3d(${offsetX}px, 0, 0)`,
-          transition: isDragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+          transition: isDragging ? 'none' : 'transform var(--t-fade) var(--spring-press)',
         }}
       >
         <EL05Card
           interactive={!readOnly && !isDragging}
-          className="flex items-center gap-2.5 max-[699px]:!p-3 max-[699px]:!rounded-[20px]"
+          className="flex items-center gap-2.5 max-[699px]:!p-3"
         >
           <EL14IconTile
-            className="max-[699px]:!w-9 max-[699px]:!h-9 max-[699px]:!rounded-[12px]"
             style={{
               backgroundColor: `color-mix(in srgb, ${categoryColor} 18%, transparent)`,
               color: categoryColor,
@@ -279,21 +277,21 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
           </EL14IconTile>
 
           <div className="flex-1 min-w-0">
-            <div className="text-[13.5px] font-bold text-[var(--t)] truncate leading-tight">
+            <div className="text-[13.5px] font-bold text-[var(--ct)] truncate leading-tight">
               {titleText}
             </div>
             <div className="flex items-center gap-1.5 mt-1 min-w-0 flex-wrap">
               <EL02Chip
                 tone="neutral"
                 label={categoryLabel}
-                className="max-[699px]:!px-2 max-[699px]:!py-[2px] max-[699px]:!text-[10.5px]"
+                className="max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
               />
-              <span className="text-[11px] font-medium text-[var(--t2)] tabular-nums truncate">
+              <span className="text-[11px] font-medium text-[var(--ct2)] tabular-nums truncate">
                 {expense.date}
               </span>
             </div>
             {lastEditedLabel && (
-              <div className="text-[10.5px] font-medium text-[var(--t2)] truncate mt-0.5">
+              <div className="text-[10.5px] font-medium text-[var(--ct2)] truncate mt-0.5">
                 {lastEditedLabel}
               </div>
             )}
@@ -310,11 +308,11 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
               />
             )}
             <div className="text-right">
-              <div className="text-[13.5px] font-bold text-[var(--t)] tabular-nums leading-tight">
+              <div className="text-[13.5px] font-bold text-[var(--ct)] tabular-nums leading-tight">
                 {formattedAmount}
               </div>
               {formattedConvertedAmount && (
-                <div className="text-[10.5px] font-medium text-[var(--t2)] tabular-nums mt-0.5 leading-tight">
+                <div className="text-[10.5px] font-medium text-[var(--ct2)] tabular-nums mt-0.5 leading-tight">
                   ≈ {formattedConvertedAmount}
                 </div>
               )}
