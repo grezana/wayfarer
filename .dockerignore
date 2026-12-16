@@ -9,4 +9,4 @@ dist
 *.tsbuildinfo
 firestore.rules.test.ts
 security_spec.md
-!.well-known/
+!.well-known
