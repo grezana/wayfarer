@@ -3,7 +3,6 @@ import { Check, Trash2, X } from 'lucide-react';
 import type { ChecklistItem } from '../../db';
 import {
   EL03Input,
-  EL05Card,
   EL08IconButton,
   EL11Checkbox,
 } from '../../components/glass';
@@ -212,7 +211,7 @@ export const SwipeableChecklistItem: React.FC<SwipeableChecklistItemProps> = ({
   return (
     <div
       className={[
-        'relative overflow-hidden rounded-[var(--r-card)] select-none transition-[opacity] duration-200',
+        'relative overflow-hidden select-none transition-[opacity] duration-200',
         isDeleting ? 'opacity-0' : 'opacity-100',
       ].join(' ')}
     >
@@ -231,7 +230,7 @@ export const SwipeableChecklistItem: React.FC<SwipeableChecklistItemProps> = ({
             opacity: revealWidth > 4 ? Math.min(1, revealWidth / 28) : 0,
             background: 'var(--danger)',
           }}
-          className="absolute right-0 top-0 bottom-0 rounded-[var(--r-card)] flex flex-col items-center justify-center gap-0.5 text-[#FFFFFF] cursor-pointer overflow-hidden"
+          className="absolute right-0 top-0 bottom-0 flex flex-col items-center justify-center gap-0.5 text-[#FFFFFF] cursor-pointer overflow-hidden border-0"
         >
           <Trash2 size={16} strokeWidth={2.2} className="shrink-0" />
           <span className="text-[11px] font-bold tracking-[0.02em] leading-none">
@@ -240,7 +239,7 @@ export const SwipeableChecklistItem: React.FC<SwipeableChecklistItemProps> = ({
         </button>
       )}
 
-      {/* Foreground Card Checklist Item */}
+      {/* Foreground Grouped Checklist Row */}
       <div
         role={readOnly || isEditing ? undefined : 'button'}
         tabIndex={readOnly || isEditing ? undefined : 0}
@@ -266,9 +265,13 @@ export const SwipeableChecklistItem: React.FC<SwipeableChecklistItemProps> = ({
           transition: isDragging ? 'none' : 'transform 220ms var(--ease-decel)',
         }}
       >
-        <EL05Card
-          interactive={!readOnly && !isDragging && !isEditing}
-          className="flex items-center gap-3.5 !px-4 !py-2.5 !min-h-[var(--h-row)]"
+        <div
+          className={[
+            'list-item !py-2.5 bg-[var(--elevated)] transition-colors',
+            !readOnly && !isDragging && !isEditing ? 'cursor-pointer hover:bg-[var(--surface)]/50' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -341,7 +344,7 @@ export const SwipeableChecklistItem: React.FC<SwipeableChecklistItemProps> = ({
               {item.text}
             </span>
           )}
-        </EL05Card>
+        </div>
       </div>
     </div>
   );

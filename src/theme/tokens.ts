@@ -12,18 +12,18 @@ export interface DarkThemeStyleOption {
 
 export const DARK_THEME_STYLES: DarkThemeStyleOption[] = [
   {
-    id: 'dusk',
-    name: 'Material Dark',
-    subtitle: 'Accent-tinted dark',
-    bgHex: '#0E141F',
-    surfaceHex: '#192130',
+    id: 'amoled',
+    name: 'AMOLED Pure Black',
+    subtitle: 'Pure #000000 background',
+    bgHex: '#000000',
+    surfaceHex: '#2B2B2B',
   },
   {
-    id: 'amoled',
-    name: 'AMOLED Pure Dark',
-    subtitle: 'Pure #000000',
-    bgHex: '#000000',
-    surfaceHex: '#0A0B0E',
+    id: 'dusk',
+    name: 'Charcoal Dark',
+    subtitle: 'Soft dark slate',
+    bgHex: '#111318',
+    surfaceHex: '#2B2B2B',
   },
 ];
 
@@ -401,15 +401,33 @@ export function resolveMaterialDarkSurfaces(
 
 export function getBackgroundColorForMode(
   mode: 'light' | 'dark',
-  _darkStyle: DarkThemeStyle = 'dusk',
+  darkStyle: DarkThemeStyle = 'amoled',
   _materialYouEnabled: boolean = false,
   _systemAccentHex: string = DEFAULT_SYSTEM_ACCENT_HEX,
   _accentPaletteId: AccentPaletteId = 'ocean'
 ): string {
-  return mode === 'light' ? '#F0F1F2' : '#000000';
+  if (mode === 'light') return '#F0F1F2';
+  return darkStyle === 'amoled' ? '#000000' : '#111318';
 }
 
 export type HtmlThemeAttr = 'light' | 'dark' | null;
+
+export type TextSizePreference = 'sm' | 'md' | 'lg' | 'xl';
+
+export const TEXT_SIZE_SCALES: Record<TextSizePreference, number> = {
+  sm: 0.92,
+  md: 1,
+  lg: 1.08,
+  xl: 1.16,
+};
+
+export const DEFAULT_GLASS_INTENSITY = 100;
+
+export function clampGlassIntensity(value: unknown): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) return DEFAULT_GLASS_INTENSITY;
+  return Math.max(0, Math.min(150, Math.round(num)));
+}
 
 export function applyThemeCssVariables(options: {
   themeMode?: ThemeModePreference;
@@ -418,15 +436,22 @@ export function applyThemeCssVariables(options: {
   materialYouEnabled: boolean;
   systemAccentHex: string;
   accentPaletteId?: AccentPaletteId;
+  glassIntensity?: number;
+  textSize?: TextSizePreference;
+  reduceMotion?: boolean;
 }): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
   const {
     themeMode = 'system',
     mode,
+    darkStyle,
     materialYouEnabled,
     systemAccentHex,
     accentPaletteId = 'ocean',
+    glassIntensity = DEFAULT_GLASS_INTENSITY,
+    textSize = 'md',
+    reduceMotion = false,
   } = options;
   const isLight = mode === 'light';
 
@@ -441,8 +466,12 @@ export function applyThemeCssVariables(options: {
     root.setAttribute('data-theme', 'dark');
   }
 
-  // Iris CSS owns --bg, surfaces, glass tints, and elevation tokens
-  root.style.removeProperty('--bg');
+  // Dark AMOLED uses pure #000000 from Iris CSS; turning AMOLED off uses soft charcoal #111318
+  if (!isLight && darkStyle === 'dusk') {
+    root.style.setProperty('--bg', '#111318');
+  } else {
+    root.style.removeProperty('--bg');
+  }
   root.style.removeProperty('--dlg');
 
   // Material You / custom palette: override only --accent / --on-accent per Iris spec
@@ -458,5 +487,39 @@ export function applyThemeCssVariables(options: {
   } else {
     root.style.removeProperty('--accent');
     root.style.removeProperty('--on-accent');
+  }
+
+  // Glass blur intensity (100% = Iris catalog default 25px / 40px / 22px)
+  const clampedGlass = clampGlassIntensity(glassIntensity);
+  if (clampedGlass === 100) {
+    root.style.removeProperty('--blur-bar');
+    root.style.removeProperty('--blur-sheet');
+    root.style.removeProperty('--blur-surface');
+    root.style.removeProperty('--glass-saturate');
+  } else {
+    const factor = clampedGlass / 100;
+    const barPx = Math.round(25 * factor);
+    const sheetPx = Math.round(40 * factor);
+    const surfacePx = Math.round(22 * factor);
+    const saturate = clampedGlass === 0 ? 1 : Number((1 + 0.7 * Math.min(1.25, factor)).toFixed(2));
+    root.style.setProperty('--blur-bar', `${barPx}px`);
+    root.style.setProperty('--blur-sheet', `${sheetPx}px`);
+    root.style.setProperty('--blur-surface', `${surfacePx}px`);
+    root.style.setProperty('--glass-saturate', String(saturate));
+  }
+
+  // Text size scaling
+  const textScale = TEXT_SIZE_SCALES[textSize] ?? 1;
+  if (textScale === 1) {
+    root.style.removeProperty('--text-scale');
+  } else {
+    root.style.setProperty('--text-scale', String(textScale));
+  }
+
+  // Reduce motion preference
+  if (reduceMotion) {
+    root.setAttribute('data-reduce-motion', 'true');
+  } else {
+    root.removeAttribute('data-reduce-motion');
   }
 }

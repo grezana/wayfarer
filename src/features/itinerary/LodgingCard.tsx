@@ -73,7 +73,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
     <EL05Card className="relative max-[699px]:!p-3.5">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2.5 min-[700px]:gap-3 min-w-0">
-          <EL14IconTile>
+          <EL14IconTile bgColor="var(--cat-lodging)" fgColor="#FFFFFF">
             <Hotel size={18} strokeWidth={2} />
           </EL14IconTile>
 
@@ -86,7 +86,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
                 {nights !== null && (
                   <EL02Chip
                     tone="neutral"
-                    className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
+                    className="!bg-[var(--field)] max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
                     label={
                       <span className="tabular-nums">
                         {nights} {nights === 1 ? 'night' : 'nights'}

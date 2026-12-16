@@ -65,7 +65,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
     <EL05Card className="relative max-[699px]:!p-3.5">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-[700px]:gap-3 min-w-0 flex-1">
-          <EL14IconTile>
+          <EL14IconTile bgColor="var(--cat-transit)" fgColor="#FFFFFF">
             <TrainFront size={18} strokeWidth={2} />
           </EL14IconTile>
 
@@ -75,7 +75,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
                 <EL02Chip
                   tone="accent"
                   label={mode}
-                  className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
+                  className="!bg-[var(--tint)] max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
                 />
               )}
               {place.time && (
@@ -83,7 +83,7 @@ export const TransitCard: React.FC<TransitCardProps> = ({
                   tone="neutral"
                   icon={<Clock size={12} strokeWidth={2} />}
                   label={<span className="tabular-nums">{formatTime12h(place.time)}</span>}
-                  className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
+                  className="!bg-[var(--field)] max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
                 />
               )}
               <ExpenseBadge

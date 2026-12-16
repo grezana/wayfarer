@@ -15,7 +15,7 @@ import DirectionsTransitIcon from '@mui/icons-material/DirectionsTransit';
 import LocalActivityIcon from '@mui/icons-material/LocalActivity';
 import ShoppingBagIcon from '@mui/icons-material/ShoppingBag';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
-import type { ExpenseCategory, Trip } from '../../db';
+import type { Expense, ExpenseCategory, Trip } from '../../db';
 
 export interface ExpenseCategoryMeta {
   value: ExpenseCategory;
@@ -51,37 +51,37 @@ export const EXPENSE_CATEGORIES: ExpenseCategoryMeta[] = [
   {
     value: 'food',
     label: 'Food & Drink',
-    color: '#E07A16',
+    color: '#F08A24',
     icon: <RestaurantIcon fontSize="small" />,
   },
   {
     value: 'lodging',
     label: 'Lodging',
-    color: '#8B5CF6',
+    color: '#8E6BD0',
     icon: <HotelIcon fontSize="small" />,
   },
   {
     value: 'flights',
     label: 'Flights',
-    color: '#1A8CFF',
+    color: '#2E86C1',
     icon: <FlightIcon fontSize="small" />,
   },
   {
     value: 'transit',
     label: 'Transit',
-    color: '#10A396',
+    color: '#14A39A',
     icon: <DirectionsTransitIcon fontSize="small" />,
   },
   {
     value: 'activities',
     label: 'Activities',
-    color: '#28A75B',
+    color: '#2E7D32',
     icon: <LocalActivityIcon fontSize="small" />,
   },
   {
     value: 'shopping',
     label: 'Shopping',
-    color: '#E04876',
+    color: '#6A1B9A',
     icon: <ShoppingBagIcon fontSize="small" />,
   },
   {
@@ -280,6 +280,37 @@ export function convertExpenseToDisplayCurrency(
   const target = normalizeCurrencyCode(displayCurrency);
   const effectiveRates = getEffectiveExchangeRatesForTarget(trip, target);
   return convertToTargetCurrency(amount, expenseCurrency, target, effectiveRates);
+}
+
+export function convertExpenseWithLockedFxToDisplayCurrency(
+  expense: Pick<Expense, 'amount' | 'currency' | 'lockedFxRate' | 'lockedHomeCurrency'>,
+  trip: Pick<Trip, 'currency' | 'exchangeRates'>,
+  displayCurrency: string
+): number {
+  const target = normalizeCurrencyCode(displayCurrency);
+  const expCurr = normalizeCurrencyCode(expense.currency, target);
+  if (expCurr === target) {
+    return expense.amount;
+  }
+
+  if (
+    expense.lockedFxRate !== undefined &&
+    Number.isFinite(expense.lockedFxRate) &&
+    expense.lockedFxRate > 0
+  ) {
+    const tripBase = normalizeCurrencyCode(trip.currency, target);
+    const lockedHome = expense.lockedHomeCurrency
+      ? normalizeCurrencyCode(expense.lockedHomeCurrency, tripBase)
+      : tripBase;
+    const inLockedHome =
+      expCurr === lockedHome ? expense.amount : expense.amount / expense.lockedFxRate;
+    if (lockedHome === target) {
+      return inLockedHome;
+    }
+    return convertExpenseToDisplayCurrency(inLockedHome, lockedHome, trip, target);
+  }
+
+  return convertExpenseToDisplayCurrency(expense.amount, expCurr, trip, target);
 }
 
 export function convertTripBudgetToCurrency(

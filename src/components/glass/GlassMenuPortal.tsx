@@ -55,20 +55,24 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
     const vh = window.innerHeight;
     const margin = 12;
 
+    const maxViewportWidth = Math.max(160, vw - margin * 2);
     const resolvedWidth =
       align === 'stretch'
         ? maxWidth
-          ? Math.min(Math.max(rect.width, 160), maxWidth)
-          : rect.width
+          ? Math.min(Math.max(rect.width, 160), maxWidth, maxViewportWidth)
+          : Math.min(rect.width, maxViewportWidth)
         : maxWidth && width
-          ? Math.min(width, maxWidth)
-          : width;
-    const targetWidth = resolvedWidth ?? Math.max(200, rect.width);
-    const menuHeight = menuRef.current?.offsetHeight ?? Math.min(maxHeight, 220);
+          ? Math.min(width, maxWidth, maxViewportWidth)
+          : width
+            ? Math.min(width, maxViewportWidth)
+            : undefined;
+    const targetWidth = resolvedWidth ?? Math.min(maxViewportWidth, Math.max(200, rect.width));
+    const effectiveMaxHeight = Math.min(maxHeight, Math.max(140, vh - margin * 2));
+    const menuHeight = menuRef.current?.offsetHeight ?? Math.min(effectiveMaxHeight, 220);
 
     const spaceBelow = vh - rect.bottom - margin;
     const spaceAbove = rect.top - margin;
-    const openUpward = spaceBelow < Math.min(menuHeight, maxHeight) && spaceAbove > spaceBelow;
+    const openUpward = spaceBelow < Math.min(menuHeight, effectiveMaxHeight) && spaceAbove > spaceBelow;
 
     const top = openUpward
       ? Math.max(margin, rect.top - offsetY - menuHeight)
@@ -154,10 +158,11 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
         top: coords ? `${coords.top}px` : '-9999px',
         left: coords ? `${coords.left}px` : '-9999px',
         width: coords?.resolvedWidth ? `${coords.resolvedWidth}px` : width ? `${width}px` : undefined,
-        maxHeight: `${maxHeight}px`,
+        maxHeight: `min(${maxHeight}px, calc(100dvh - 24px))`,
+        maxWidth: 'calc(100vw - 24px)',
         zIndex,
         transformOrigin: `${align === 'right' ? '100%' : '0%'} ${coords?.originY === 'bottom' ? '100%' : '0%'}`,
-        transform: visible ? 'scale(1)' : 'scale(0.95)',
+        transform: visible ? 'scale(1)' : 'scale(0.92)',
         opacity: visible && coords ? 1 : 0,
         transition:
           'transform var(--t-fade) var(--spring-press), opacity var(--t-fade) ease-out',
@@ -174,3 +179,6 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
     document.body
   );
 };
+
+export const GlassMenu = GlassMenuPortal;
+export type GlassMenuProps = GlassMenuPortalProps;

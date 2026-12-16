@@ -1,6 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Compass, Eye, List, LocateFixed, Plus } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Compass,
+  Eye,
+  Footprints,
+  List,
+  LocateFixed,
+  MapPin,
+  Minus,
+  Plane,
+  Plus,
+  TrainFront,
+} from 'lucide-react';
 import {
   APILoadingStatus,
   AdvancedMarker,
@@ -33,10 +48,27 @@ import {
   EL14IconTile,
   GlassSelect,
 } from '../../components/glass';
-import { getTripDurationDays } from '../trips/tripCovers';
-import { getCategoryMeta, getDateForTripDay } from './placeCategories';
-import { hasValidCoordinates } from './mapMarkers';
+import { getLocalISODate } from '../../utils/localDate';
+import {
+  formatDateRange,
+  getTripDaysChipInfo,
+  getTripDurationDays,
+  isCustomCoverImage,
+  resolveCoverThemeColor,
+} from '../trips/tripCovers';
+import {
+  getCategoryMeta,
+  getDateForTripDay,
+  getISODateForTripDay,
+} from './placeCategories';
+import {
+  estimateTravelLeg,
+  hasValidCoordinates,
+  type TravelLegMode,
+} from './mapMarkers';
 import { PlaceDetailSheet } from './PlaceDetailSheet';
+import { useTripDestinationMeta } from './destinationMeta';
+import { WeatherChip, renderWeatherIcon } from './WeatherChip';
 
 const DEFAULT_CENTER: google.maps.LatLngLiteral = { lat: 1.3521, lng: 103.8198 };
 
@@ -62,6 +94,16 @@ function getPlaceSubtitle(place: Place): string {
     if (firstLine) return firstLine;
   }
   return getCategoryMeta(place.category).label;
+}
+
+function getTravelLegIcon(mode: TravelLegMode): React.ReactElement {
+  if (mode === 'flight') {
+    return <Plane size={12} strokeWidth={2} className="shrink-0" />;
+  }
+  if (mode === 'walk') {
+    return <Footprints size={12} strokeWidth={2} className="shrink-0" />;
+  }
+  return <TrainFront size={12} strokeWidth={2} className="shrink-0" />;
 }
 
 interface MapCameraControllerProps {
@@ -159,6 +201,13 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
     if (!map) return;
     const currentZoom = map.getZoom() ?? 12;
     map.setZoom(Math.min(20, currentZoom + 1));
+  };
+
+  const handleZoomOut = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const currentZoom = map.getZoom() ?? 12;
+    map.setZoom(Math.max(2, currentZoom - 1));
   };
 
   const handleRecenter = () => {
@@ -314,15 +363,24 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
         })}
       </GoogleMap>
 
-      {/* Bottom-right floating liquid-glass Zoom In & Locate controls (EL-08) */}
-      <div className="absolute bottom-3.5 right-3.5 z-10 flex flex-col gap-2">
+      {/* Top-right floating liquid-glass Zoom In / Out & Locate controls (EL-08) */}
+      <div className="absolute top-3.5 right-3.5 z-10 flex flex-col gap-2">
         <EL08IconButton
           variant="glass"
           aria-label="Zoom in"
           title="Zoom in"
           onClick={handleZoomIn}
         >
-          <Plus size={20} strokeWidth={2} />
+          <Plus size={19} strokeWidth={2} />
+        </EL08IconButton>
+
+        <EL08IconButton
+          variant="glass"
+          aria-label="Zoom out"
+          title="Zoom out"
+          onClick={handleZoomOut}
+        >
+          <Minus size={19} strokeWidth={2} />
         </EL08IconButton>
 
         <EL08IconButton
@@ -340,7 +398,9 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
 
 /**
  * SCR-03 Map
- * Uses tripmate-theme.css classes/tokens and EL-01, EL-02, EL-05, EL-08, EL-13, EL-14, EL-15.
+ * Iris Part 6: rounded map card (Google Maps light/dark), floating top-left day tabs,
+ * top-right glass zoom & locate controls, Active Trip card + route list with travel-time connectors,
+ * and collapsible glass route sheet on phone.
  */
 export const MapPage: React.FC = () => {
   const navigate = useNavigate();
@@ -372,11 +432,20 @@ export const MapPage: React.FC = () => {
 
   const [selectedDay, setSelectedDay] = useState<number | 'all'>(1);
   const [selectedPlaceId, setSelectedPlaceId] = useState<number | null>(null);
+  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(true);
 
   const totalDays = useMemo(() => {
     if (!activeTrip) return 1;
     return getTripDurationDays(activeTrip.startDate, activeTrip.endDate);
   }, [activeTrip]);
+
+  const {
+    weatherByIsoDate,
+    timeZoneInfo,
+    isRefreshing: isWeatherRefreshing,
+    isOffline: isWeatherOffline,
+    refreshWeather,
+  } = useTripDestinationMeta(activeTrip, places);
 
   useEffect(() => {
     setSelectedPlaceId(null);
@@ -422,6 +491,8 @@ export const MapPage: React.FC = () => {
     return `DAY ${selectedDay} ROUTE`;
   }, [selectedDay]);
 
+  const todayISO = useMemo(() => getLocalISODate(0), []);
+
   if (tripsLoading) {
     return (
       <div className="flex flex-1 items-center justify-center py-16">
@@ -451,34 +522,18 @@ export const MapPage: React.FC = () => {
     );
   }
 
-  const tripSelectorAndStops = (
-    <div className="flex items-center gap-2.5 min-w-0">
-      <GlassSelect
-        variant="pill"
-        ariaLabel="Active Trip"
-        label="Active Trip"
-        value={String(activeTripId ?? '')}
-        onChange={(nextVal) => {
-          setSearchParams({ tripId: nextVal });
-          setSelectedPlaceId(null);
-        }}
-        options={trips.map((trip) => ({
-          value: String(trip.id ?? ''),
-          label: trip.name,
-        }))}
-        className="flex-1 min-w-0"
-        menuMaxWidth={240}
-      />
+  const tripThemeColor = resolveCoverThemeColor(activeTrip.cover);
+  const hasImageCover = isCustomCoverImage(activeTrip.cover);
+  const daysChip = getTripDaysChipInfo(activeTrip.startDate, activeTrip.endDate, todayISO);
+  const tripDateRangeText = formatDateRange(activeTrip.startDate, activeTrip.endDate);
 
-      <EL01Button
-        variant="glass"
-        startIcon={<List size={17} strokeWidth={2} />}
-        onClick={() => navigate(`/trips/${activeTrip.id}`)}
-      >
-        Stops
-      </EL01Button>
-    </div>
-  );
+  const selectedDayIsoDate =
+    typeof selectedDay === 'number' && selectedDay > 0
+      ? getISODateForTripDay(activeTrip.startDate, selectedDay)
+      : '';
+  const selectedDayWeather = selectedDayIsoDate
+    ? weatherByIsoDate[selectedDayIsoDate]
+    : undefined;
 
   const dayTabsContent = (
     <div className="glass g-bar soft-shadow rounded-[var(--r-card)] p-1.5 max-w-full">
@@ -490,6 +545,8 @@ export const MapPage: React.FC = () => {
         {Array.from({ length: totalDays }, (_, idx) => idx + 1).map((dayNum) => {
           const isSelected = selectedDay === dayNum;
           const dateLabel = getDateForTripDay(activeTrip.startDate, dayNum);
+          const dayIso = getISODateForTripDay(activeTrip.startDate, dayNum);
+          const dayWeather = dayIso ? weatherByIsoDate[dayIso] : undefined;
           return (
             <button
               key={dayNum}
@@ -501,7 +558,7 @@ export const MapPage: React.FC = () => {
                 setSelectedPlaceId(null);
               }}
               className={[
-                'flex flex-col items-center justify-center min-w-[74px] min-h-[44px] px-3 py-1.5 rounded-[var(--r-field)] shrink-0 cursor-pointer transition-colors',
+                'flex flex-col items-center justify-center min-w-[66px] min-[700px]:min-w-[74px] min-h-[44px] px-2.5 min-[700px]:px-3 py-1.5 rounded-[var(--r-field)] shrink-0 cursor-pointer transition-colors',
                 isSelected
                   ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                   : 'text-[var(--ct)] hover:bg-[var(--surface)]',
@@ -512,11 +569,17 @@ export const MapPage: React.FC = () => {
               </span>
               <span
                 className={[
-                  'text-[11px] font-medium tabular-nums whitespace-nowrap mt-0.5',
+                  'text-[11px] font-medium tabular-nums whitespace-nowrap mt-0.5 inline-flex items-center gap-1',
                   isSelected ? 'text-[var(--on-accent)] opacity-85' : 'text-[var(--ct2)]',
                 ].join(' ')}
               >
-                {dateLabel}
+                <span>{dateLabel}</span>
+                {dayWeather && (
+                  <span className="inline-flex items-center gap-0.5 font-semibold">
+                    {renderWeatherIcon(dayWeather.icon, 10)}
+                    <span>{dayWeather.tempMaxC}°</span>
+                  </span>
+                )}
               </span>
             </button>
           );
@@ -531,7 +594,7 @@ export const MapPage: React.FC = () => {
             setSelectedPlaceId(null);
           }}
           className={[
-            'flex flex-col items-center justify-center min-w-[68px] min-h-[44px] px-3 py-1.5 rounded-[var(--r-field)] shrink-0 cursor-pointer transition-colors',
+            'flex flex-col items-center justify-center min-w-[62px] min-[700px]:min-w-[68px] min-h-[44px] px-2.5 min-[700px]:px-3 py-1.5 rounded-[var(--r-field)] shrink-0 cursor-pointer transition-colors',
             selectedDay === 'all'
               ? 'bg-[var(--accent)] text-[var(--on-accent)]'
               : 'text-[var(--ct)] hover:bg-[var(--surface)]',
@@ -557,7 +620,7 @@ export const MapPage: React.FC = () => {
             setSelectedPlaceId(null);
           }}
           className={[
-            'flex flex-col items-center justify-center min-w-[66px] min-h-[44px] px-3 py-1.5 rounded-[var(--r-field)] shrink-0 cursor-pointer transition-colors',
+            'flex flex-col items-center justify-center min-w-[60px] min-[700px]:min-w-[66px] min-h-[44px] px-2.5 min-[700px]:px-3 py-1.5 rounded-[var(--r-field)] shrink-0 cursor-pointer transition-colors',
             selectedDay === 0
               ? 'bg-[var(--accent)] text-[var(--on-accent)]'
               : 'text-[var(--ct)] hover:bg-[var(--surface)]',
@@ -577,23 +640,173 @@ export const MapPage: React.FC = () => {
     </div>
   );
 
+  const routeListHeader = (
+    <div className="px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-2 shrink-0 flex-wrap">
+      <span className="caption font-bold uppercase tracking-wide">{routeHeaderTitle}</span>
+      <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+        {typeof selectedDay === 'number' && selectedDay > 0 && (
+          <WeatherChip
+            weather={selectedDayWeather}
+            dateISO={selectedDayIsoDate}
+            isOffline={isWeatherOffline}
+            isRefreshing={isWeatherRefreshing}
+            compact
+            onRefresh={() => void refreshWeather()}
+          />
+        )}
+        {!canEdit && (
+          <EL02Chip
+            tone="neutral"
+            className="!bg-[var(--field)]"
+            icon={<Eye size={11} strokeWidth={2.2} />}
+            label="View only"
+          />
+        )}
+        <EL02Chip
+          tone="accent"
+          className="!bg-[var(--tint)]"
+          label={
+            <span className="tabular-nums">
+              {filteredPlaces.length} {filteredPlaces.length === 1 ? 'stop' : 'stops'}
+            </span>
+          }
+        />
+      </div>
+    </div>
+  );
+
+  const routeListBody =
+    filteredPlaces.length === 0 ? (
+      <div className="px-4 pb-5 pt-2 text-center">
+        <p className="text-[13px] text-[var(--ct2)]">
+          {selectedDay === 'all'
+            ? 'No mapped stops in this trip yet.'
+            : selectedDay === 0
+              ? 'No mapped places in Saved Ideas yet.'
+              : `No mapped stops on Day ${selectedDay} yet.`}
+        </p>
+      </div>
+    ) : (
+      <div className="flex flex-col px-2.5 pb-3.5 overflow-y-auto flex-1">
+        {filteredPlaces.map((place, index) => {
+          const isSelected = place.id !== undefined && place.id === selectedPlaceId;
+          const subtitle = getPlaceSubtitle(place);
+          const categoryMeta = getCategoryMeta(place.category);
+          const rightMeta = place.time || categoryMeta.label;
+          const nextPlace =
+            selectedDay !== 0 && index < filteredPlaces.length - 1
+              ? filteredPlaces[index + 1]
+              : null;
+          const leg = nextPlace ? estimateTravelLeg(place, nextPlace) : null;
+
+          return (
+            <React.Fragment key={place.id ?? `${place.name}-${index}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (place.id !== undefined) {
+                    setSelectedPlaceId(place.id);
+                  }
+                }}
+                style={
+                  isSelected
+                    ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' }
+                    : undefined
+                }
+                className={[
+                  'w-full text-left px-3 py-2.5 min-h-[var(--h-row)] rounded-[var(--r-field)] flex items-center gap-3 cursor-pointer transition-colors',
+                  isSelected ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]',
+                ].join(' ')}
+              >
+                <span
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[13px] font-bold tabular-nums shrink-0"
+                  style={{
+                    backgroundColor: isSelected ? 'var(--accent)' : categoryMeta.color,
+                    color: isSelected ? 'var(--on-accent)' : '#FFFFFF',
+                  }}
+                >
+                  {index + 1}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-bold text-[var(--ct)] truncate leading-snug">
+                    {place.name}
+                  </div>
+                  <div className="caption truncate">{subtitle}</div>
+                </div>
+
+                <span className="caption font-semibold tabular-nums shrink-0">
+                  {rightMeta}
+                </span>
+              </button>
+
+              {leg && (
+                <div
+                  aria-hidden="true"
+                  className="flex items-center gap-3 px-3 py-1 select-none"
+                >
+                  <div className="w-8 flex justify-center shrink-0">
+                    <span className="w-[2px] h-5 rounded-full bg-[var(--divider)]" />
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--ct2)] tabular-nums">
+                    <span className="text-[var(--accent)]">
+                      {getTravelLegIcon(leg.mode)}
+                    </span>
+                    <span>
+                      {leg.durationLabel} · {leg.distanceLabel}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </React.Fragment>
+          );
+        })}
+      </div>
+    );
+
   return (
-    <div className="flex flex-1 flex-col gap-3.5 min-w-0 w-full">
-      {/* Phone (< 700px): Top trip selector + Stops button + Day tabs */}
-      <div className="flex flex-col gap-3 min-[700px]:hidden">
-        {tripSelectorAndStops}
-        {dayTabsContent}
+    <div className="flex flex-1 flex-col gap-3 min-w-0 w-full">
+      {/* Phone (< 700px): Active trip selector pill + Stops button */}
+      <div className="flex items-center gap-2.5 min-w-0 min-[700px]:hidden">
+        <GlassSelect
+          variant="pill"
+          ariaLabel="Active Trip"
+          label="Active Trip"
+          value={String(activeTripId ?? '')}
+          onChange={(nextVal) => {
+            setSearchParams({ tripId: nextVal });
+            setSelectedPlaceId(null);
+          }}
+          options={trips.map((trip) => ({
+            value: String(trip.id ?? ''),
+            label: trip.name,
+          }))}
+          className="flex-1 min-w-0"
+          menuMaxWidth={240}
+        />
+
+        <EL01Button
+          variant="glass"
+          startIcon={<List size={17} strokeWidth={2} />}
+          onClick={() => navigate(`/trips/${activeTrip.id}`)}
+        >
+          Stops
+        </EL01Button>
       </div>
 
-      {/* Responsive Main Map Pane + Side Route Pane (Stacked in Tablet Portrait / 310px side rail in Tablet Landscape / 380px Desktop) */}
-      <div className="flex flex-col gap-4 min-[700px]:grid min-[700px]:grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[700px]:gap-5 min-[1101px]:gap-7 min-[900px]:h-[calc(100dvh-124px)] min-[900px]:min-h-[540px] flex-1 min-w-0">
-        {/* Main Pane: Rounded Google Map Card (EL-05) */}
+      {/* Responsive Main Map Pane + Side Route Pane (Stacked <900px / 300px side pane 900-1100px / 380px side pane >1100px) */}
+      <div className="flex flex-col min-[700px]:grid min-[700px]:grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_300px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[700px]:gap-5 min-[1101px]:gap-7 min-[900px]:h-[calc(100dvh-124px)] min-[900px]:min-h-[540px] flex-1 min-w-0">
+        {/* Main Pane: Rounded Google Map Card (EL-05) with top-left Day Tabs & top-right Zoom/Locate */}
         <EL05Card
           padding="none"
-          className="relative overflow-hidden h-[360px] sm:h-[410px] min-[700px]:h-[420px] min-[900px]:h-full min-h-[340px]"
+          className={[
+            'relative overflow-hidden min-h-[340px] transition-[height] duration-300',
+            mobileSheetExpanded ? 'h-[360px]' : 'h-[450px]',
+            'min-[700px]:h-[430px] min-[900px]:h-full',
+          ].join(' ')}
         >
-          {/* Tablet & Desktop Floating Day Tabs inside Map */}
-          <div className="hidden min-[700px]:flex pointer-events-none absolute top-3.5 inset-x-3.5 z-10 justify-center">
+          {/* Floating Day Tabs at Top-Left across Phone, Tablet, and Desktop */}
+          <div className="pointer-events-none absolute top-3.5 left-3.5 right-[64px] z-10 flex justify-start">
             <div className="pointer-events-auto max-w-full">{dayTabsContent}</div>
           </div>
 
@@ -639,23 +852,53 @@ export const MapPage: React.FC = () => {
           )}
         </EL05Card>
 
-        {/* Side Pane (Tablet 310px / Desktop 380px) & Phone Bottom Route List */}
-        <div className="flex flex-col gap-3.5 min-h-0">
-          <div className="hidden min-[700px]:block shrink-0">{tripSelectorAndStops}</div>
+        {/* Phone (< 700px): Glass Route Sheet pulled over the bottom edge of the map */}
+        <section
+          aria-label="Route stops sheet"
+          className="min-[700px]:hidden relative z-20 -mt-5 glass g-sheet soft-shadow rounded-[var(--r-sheet)] overflow-hidden flex flex-col"
+        >
+          <button
+            type="button"
+            onClick={() => setMobileSheetExpanded((prev) => !prev)}
+            aria-expanded={mobileSheetExpanded}
+            aria-label={mobileSheetExpanded ? 'Collapse route sheet' : 'Expand route sheet'}
+            className="w-full px-4 pt-2.5 pb-3 flex flex-col gap-2 cursor-pointer bg-transparent border-0 text-left"
+          >
+            <span className="w-9 h-1 rounded-full bg-[var(--ct3)] self-center" aria-hidden="true" />
 
-          <EL05Card padding="none" className="flex flex-col overflow-hidden flex-1 min-h-0">
-            <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2 shrink-0">
-              <span className="caption font-bold uppercase tracking-wide">{routeHeaderTitle}</span>
+            <div className="w-full flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="caption font-bold uppercase tracking-wide truncate">
+                  {routeHeaderTitle}
+                </span>
+                {mobileSheetExpanded ? (
+                  <ChevronDown size={15} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
+                ) : (
+                  <ChevronUp size={15} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
+                )}
+              </div>
+
               <div className="flex items-center gap-1.5 shrink-0">
+                {typeof selectedDay === 'number' && selectedDay > 0 && selectedDayWeather && (
+                  <WeatherChip
+                    weather={selectedDayWeather}
+                    dateISO={selectedDayIsoDate}
+                    isOffline={isWeatherOffline}
+                    isRefreshing={isWeatherRefreshing}
+                    compact
+                  />
+                )}
                 {!canEdit && (
                   <EL02Chip
                     tone="neutral"
+                    className="!bg-[var(--field)]"
                     icon={<Eye size={11} strokeWidth={2.2} />}
                     label="View only"
                   />
                 )}
                 <EL02Chip
                   tone="accent"
+                  className="!bg-[var(--tint)]"
                   label={
                     <span className="tabular-nums">
                       {filteredPlaces.length} {filteredPlaces.length === 1 ? 'stop' : 'stops'}
@@ -664,62 +907,117 @@ export const MapPage: React.FC = () => {
                 />
               </div>
             </div>
-
-            {filteredPlaces.length === 0 ? (
-              <div className="px-4 pb-5 pt-2 text-center">
-                <p className="text-[13px] text-[var(--ct2)]">
-                  {selectedDay === 'all'
-                    ? 'No mapped stops in this trip yet.'
-                    : selectedDay === 0
-                      ? 'No mapped places in Saved Ideas yet.'
-                      : `No mapped stops on Day ${selectedDay} yet.`}
-                </p>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-1 px-2.5 pb-3.5 overflow-y-auto flex-1">
-                {filteredPlaces.map((place, index) => {
-                  const isSelected = place.id !== undefined && place.id === selectedPlaceId;
-                  const subtitle = getPlaceSubtitle(place);
-                  const rightMeta = place.time || getCategoryMeta(place.category).label;
-
-                  return (
-                    <button
-                      key={place.id ?? `${place.name}-${index}`}
-                      type="button"
-                      onClick={() => {
-                        if (place.id !== undefined) {
-                          setSelectedPlaceId(place.id);
-                        }
-                      }}
-                      style={
-                        isSelected
-                          ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' }
-                          : undefined
-                      }
-                      className={[
-                        'w-full text-left px-3 py-2.5 min-h-[var(--h-row)] rounded-[var(--r-field)] flex items-center gap-3 cursor-pointer transition-colors',
-                        isSelected ? 'bg-[var(--surface)]' : 'hover:bg-[var(--surface)]',
-                      ].join(' ')}
-                    >
-                      <span className="inline-flex items-center justify-center w-8 h-8 rounded-full text-[13px] font-bold bg-[var(--accent)] text-[var(--on-accent)] tabular-nums shrink-0">
-                        {index + 1}
-                      </span>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-bold text-[var(--ct)] truncate leading-snug">
-                          {place.name}
-                        </div>
-                        <div className="caption truncate">{subtitle}</div>
-                      </div>
-
-                      <span className="caption font-semibold tabular-nums shrink-0">
-                        {rightMeta}
-                      </span>
-                    </button>
-                  );
-                })}
+            {timeZoneInfo && (
+              <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--ct2)] tabular-nums truncate">
+                <Clock size={12} strokeWidth={2} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                <span className="truncate">{timeZoneInfo.fullLabel}</span>
               </div>
             )}
+          </button>
+
+          {mobileSheetExpanded && (
+            <div className="max-h-[340px] flex flex-col min-h-0">{routeListBody}</div>
+          )}
+        </section>
+
+        {/* Tablet & Desktop Side Pane: Active Trip Card + Numbered Route List with Travel-Time Connectors */}
+        <div className="hidden min-[700px]:flex flex-col gap-4 min-h-0">
+          {/* Active Trip Card */}
+          <EL05Card className="shrink-0 relative overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[84px]"
+              style={{
+                background: hasImageCover
+                  ? `linear-gradient(180deg, color-mix(in srgb, var(--accent) 18%, transparent) 0%, transparent 100%)`
+                  : `linear-gradient(180deg, color-mix(in srgb, ${tripThemeColor} 22%, transparent) 0%, transparent 100%)`,
+              }}
+            />
+
+            <div className="relative z-10 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: hasImageCover ? 'var(--accent)' : tripThemeColor,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span className="caption font-bold uppercase tracking-wide truncate">
+                    Active trip
+                  </span>
+                  <EL02Chip
+                    tone={daysChip.tone}
+                    className={
+                      daysChip.tone === 'neutral' ? '!bg-[var(--field)]' : '!bg-[var(--tint)]'
+                    }
+                    label={daysChip.label}
+                  />
+                </div>
+
+                <EL01Button
+                  variant="tinted"
+                  size="sm"
+                  startIcon={<List size={14} strokeWidth={2} />}
+                  onClick={() => navigate(`/trips/${activeTrip.id}`)}
+                >
+                  Stops
+                </EL01Button>
+              </div>
+
+              <GlassSelect
+                variant="pill"
+                ariaLabel="Active Trip"
+                label="Active Trip"
+                value={String(activeTripId ?? '')}
+                onChange={(nextVal) => {
+                  setSearchParams({ tripId: nextVal });
+                  setSelectedPlaceId(null);
+                }}
+                options={trips.map((trip) => ({
+                  value: String(trip.id ?? ''),
+                  label: trip.name,
+                }))}
+                className="w-full"
+                menuMaxWidth={320}
+              />
+
+              {(activeTrip.destination || tripDateRangeText) && (
+                <div className="flex items-center gap-1.5 min-w-0 text-[12px] font-medium text-[var(--ct2)]">
+                  <MapPin
+                    size={13}
+                    strokeWidth={2}
+                    className="shrink-0 text-[var(--accent)]"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    {[activeTrip.destination, tripDateRangeText].filter(Boolean).join(' · ')}
+                  </span>
+                </div>
+              )}
+
+              {timeZoneInfo && (
+                <div
+                  className="flex items-center gap-1.5 min-w-0 text-[12px] font-medium text-[var(--ct2)] tabular-nums"
+                  title={timeZoneInfo.ianaZone ?? undefined}
+                >
+                  <Clock
+                    size={13}
+                    strokeWidth={2}
+                    className="shrink-0 text-[var(--accent)]"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{timeZoneInfo.fullLabel}</span>
+                </div>
+              )}
+            </div>
+          </EL05Card>
+
+          {/* Numbered Route List Card */}
+          <EL05Card padding="none" className="flex flex-col overflow-hidden flex-1 min-h-0">
+            {routeListHeader}
+            {routeListBody}
           </EL05Card>
         </div>
       </div>
@@ -748,3 +1046,4 @@ export const MapPage: React.FC = () => {
     </div>
   );
 };
+

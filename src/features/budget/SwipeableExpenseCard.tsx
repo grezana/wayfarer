@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Lock, Pencil, Trash2 } from 'lucide-react';
 import type { Expense } from '../../db';
+import {
+  formatDatePreference,
+  useDisplayPreferences,
+} from '../../db/settingsStorage';
 import { EL02Chip, EL05Card, EL14IconTile } from '../../components/glass';
 import { CommentTriggerButton } from '../../components/collab/CommentTriggerButton';
+import type { ExpenseReceiptThumbnail, PaymentMethod } from '../expenses/expenseExtras';
 
 interface SwipeableExpenseCardProps {
   expense: Expense;
@@ -11,6 +16,9 @@ interface SwipeableExpenseCardProps {
   categoryIcon: React.ReactNode;
   formattedAmount: string;
   formattedConvertedAmount?: string;
+  paymentMethod?: PaymentMethod;
+  receipt?: ExpenseReceiptThumbnail;
+  onViewReceipt?: (receipt: ExpenseReceiptThumbnail, expense: Expense) => void;
   isSwipeOpen: boolean;
   onSwipeOpenChange: (open: boolean) => void;
   onEdit: (expense: Expense) => void;
@@ -20,11 +28,12 @@ interface SwipeableExpenseCardProps {
   commentCount?: number;
   hasUnreadComments?: boolean;
   onOpenComments?: (expense: Expense) => void;
+  isRateLocked?: boolean;
 }
 
-const ACTION_WIDTH = 76;
-const FULL_SWIPE_THRESHOLD = 148;
-const MAX_DRAG = 196;
+const ACTION_WIDTH = 144;
+const FULL_SWIPE_THRESHOLD = 206;
+const MAX_DRAG = 240;
 
 export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
   expense,
@@ -33,6 +42,9 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
   categoryIcon,
   formattedAmount,
   formattedConvertedAmount,
+  paymentMethod,
+  receipt,
+  onViewReceipt,
   isSwipeOpen,
   onSwipeOpenChange,
   onEdit,
@@ -42,10 +54,12 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
   commentCount = 0,
   hasUnreadComments = false,
   onOpenComments,
+  isRateLocked = false,
 }) => {
   const [offsetX, setOffsetX] = useState(isSwipeOpen ? -ACTION_WIDTH : 0);
   const [isDragging, setIsDragging] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  useDisplayPreferences();
   const currentOffsetRef = useRef(isSwipeOpen ? -ACTION_WIDTH : 0);
 
   const applyOffset = (next: number) => {
@@ -94,7 +108,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
     if (isDeleting) return;
     setIsDeleting(true);
     setIsDragging(false);
-    applyOffset(-320);
+    applyOffset(-340);
     deleteTimerRef.current = window.setTimeout(() => {
       onDelete(expense);
     }, 180);
@@ -180,13 +194,13 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
 
     if (
       currentOffset <= -FULL_SWIPE_THRESHOLD ||
-      (velocityX < -0.55 && currentOffset < -64)
+      (velocityX < -0.65 && currentOffset < -120)
     ) {
       triggerDelete();
       return;
     }
 
-    if (currentOffset <= -ACTION_WIDTH * 0.45) {
+    if (currentOffset <= -ACTION_WIDTH * 0.35) {
       applyOffset(-ACTION_WIDTH);
       onSwipeOpenChange(true);
     } else {
@@ -211,6 +225,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
 
   const revealWidth = Math.max(0, -offsetX - 6);
   const titleText = expense.note || categoryLabel;
+  const paymentLabel = paymentMethod === 'cash' ? 'Cash' : paymentMethod === 'card' ? 'Card' : null;
 
   return (
     <div
@@ -219,26 +234,48 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
         isDeleting ? 'opacity-0' : 'opacity-100',
       ].join(' ')}
     >
-      {/* Revealed Swipe-to-Delete Action (kept 0px & 0 opacity at rest so glass stays pure) */}
-      <button
-        type="button"
-        aria-label={`Delete ${titleText}`}
-        tabIndex={isSwipeOpen ? 0 : -1}
-        onClick={(e) => {
-          e.stopPropagation();
-          triggerDelete();
-        }}
+      {/* Revealed Swipe-to-Edit & Delete Actions */}
+      <div
         style={{
           width: `${revealWidth}px`,
-          opacity: revealWidth > 4 ? Math.min(1, revealWidth / 28) : 0,
+          opacity: revealWidth > 6 ? Math.min(1, revealWidth / 36) : 0,
         }}
-        className="absolute right-0 top-0 bottom-0 rounded-[var(--r-card)] bg-[var(--danger)] flex flex-col items-center justify-center gap-0.5 text-white cursor-pointer overflow-hidden"
+        className="absolute right-0 top-0 bottom-0 flex items-stretch gap-1 overflow-hidden"
       >
-        <Trash2 size={16} strokeWidth={2.2} className="shrink-0" />
-        <span className="text-[10.5px] font-bold tracking-[0.02em] leading-none">
-          Delete
-        </span>
-      </button>
+        <button
+          type="button"
+          aria-label={`Edit ${titleText}`}
+          tabIndex={isSwipeOpen ? 0 : -1}
+          onClick={(e) => {
+            e.stopPropagation();
+            applyOffset(0);
+            onSwipeOpenChange(false);
+            onEdit(expense);
+          }}
+          className="flex-1 min-w-0 rounded-[var(--r-card)] bg-[var(--accent)] text-[var(--on-accent)] flex flex-col items-center justify-center gap-0.5 cursor-pointer overflow-hidden"
+        >
+          <Pencil size={15} strokeWidth={2.2} className="shrink-0" />
+          <span className="text-[10.5px] font-bold tracking-[0.02em] leading-none">
+            Edit
+          </span>
+        </button>
+
+        <button
+          type="button"
+          aria-label={`Delete ${titleText}`}
+          tabIndex={isSwipeOpen ? 0 : -1}
+          onClick={(e) => {
+            e.stopPropagation();
+            triggerDelete();
+          }}
+          className="flex-1 min-w-0 rounded-[var(--r-card)] bg-[var(--danger)] text-white flex flex-col items-center justify-center gap-0.5 cursor-pointer overflow-hidden"
+        >
+          <Trash2 size={15} strokeWidth={2.2} className="shrink-0" />
+          <span className="text-[10.5px] font-bold tracking-[0.02em] leading-none">
+            Delete
+          </span>
+        </button>
+      </div>
 
       {/* Foreground Card */}
       <div
@@ -284,10 +321,11 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
               <EL02Chip
                 tone="neutral"
                 label={categoryLabel}
-                className="max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
+                className="!bg-[var(--field)] max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
               />
               <span className="text-[11px] font-medium text-[var(--ct2)] tabular-nums truncate">
-                {expense.date}
+                {formatDatePreference(expense.date, { includeYear: false })}
+                {paymentLabel ? ` · ${paymentLabel}` : ''}
               </span>
             </div>
             {lastEditedLabel && (
@@ -298,6 +336,23 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 pl-1">
+            {receipt && (
+              <button
+                type="button"
+                aria-label={`View receipt for ${titleText}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onViewReceipt?.(receipt, expense);
+                }}
+                className="w-8 h-8 rounded-[8px] overflow-hidden shrink-0 bg-[var(--field)] ring-1 ring-[var(--divider)] cursor-pointer active:scale-95 transition-transform"
+              >
+                <img
+                  src={receipt.dataUrl}
+                  alt="Receipt thumbnail"
+                  className="w-full h-full object-cover"
+                />
+              </button>
+            )}
             {onOpenComments && (
               <CommentTriggerButton
                 compact
@@ -312,8 +367,16 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
                 {formattedAmount}
               </div>
               {formattedConvertedAmount && (
-                <div className="text-[10.5px] font-medium text-[var(--ct2)] tabular-nums mt-0.5 leading-tight">
-                  ≈ {formattedConvertedAmount}
+                <div className="inline-flex items-center justify-end gap-1 text-[10.5px] font-medium text-[var(--ct2)] tabular-nums mt-0.5 leading-tight">
+                  {isRateLocked && (
+                    <Lock
+                      size={10}
+                      strokeWidth={2.2}
+                      className="text-[var(--accent)] shrink-0"
+                      aria-label="Locked FX rate"
+                    />
+                  )}
+                  <span>≈ {formattedConvertedAmount}</span>
                 </div>
               )}
             </div>

@@ -17,6 +17,7 @@ export interface GlassDialogProps {
   footer?: React.ReactNode;
   maxWidth?: number;
   phoneCentered?: boolean;
+  alwaysSheet?: boolean;
   compact?: boolean;
   headerIcon?: React.ReactNode;
   showCloseButton?: boolean;
@@ -59,6 +60,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
   footer,
   maxWidth,
   phoneCentered = false,
+  alwaysSheet = false,
   compact = false,
   headerIcon,
   showCloseButton = true,
@@ -138,7 +140,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     return null;
   }
 
-  const useSheetLayout = !isWideViewport && !phoneCentered;
+  const useSheetLayout = alwaysSheet || (!isWideViewport && !phoneCentered);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!useSheetLayout) return;
@@ -198,9 +200,21 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     }
   };
 
-  const centeredWidthStyle =
-    !useSheetLayout && maxWidth
-      ? { maxWidth: `min(${Math.max(420, maxWidth)}px, calc(100vw - 28px))`, width: '100%' }
+  const centeredWidthStyle = !useSheetLayout
+    ? isWideViewport
+      ? {
+          width: '100%',
+          maxWidth: `min(${maxWidth ?? 480}px, calc(100vw - 32px))`,
+        }
+      : {
+          maxWidth: `min(${Math.min(maxWidth ?? 420, 420)}px, calc(100vw - 24px))`,
+        }
+    : isWideViewport
+      ? {
+          maxWidth: `min(${maxWidth ?? 520}px, calc(100vw - 32px))`,
+          marginLeft: 'auto',
+          marginRight: 'auto',
+        }
       : undefined;
 
   const maxHeightValue = useSheetLayout
@@ -212,12 +226,14 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
       ? `translate3d(0, ${dragY}px, 0)`
       : visible
         ? 'translate3d(0, 0, 0)'
-        : 'translate3d(0, 24px, 0)'
-    : 'translate3d(-50%, -50%, 0)';
+        : 'translate3d(0, 32px, 0)'
+    : visible
+      ? 'translate3d(-50%, -50%, 0) scale(1)'
+      : 'translate3d(-50%, -50%, 0) scale(0.92)';
 
   return createPortal(
     <>
-      {/* Iris Scrim Backdrop (.scrim) */}
+      {/* Iris Scrim Backdrop (.scrim + 14px blur) */}
       <div
         aria-hidden="true"
         onClick={() => {
@@ -226,7 +242,10 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
         style={{
           zIndex: 1300,
           opacity: visible ? 1 : 0,
-          transition: 'opacity var(--t-fade) ease-out',
+          backdropFilter: visible ? 'blur(14px)' : 'blur(0px)',
+          WebkitBackdropFilter: visible ? 'blur(14px)' : 'blur(0px)',
+          transition:
+            'opacity var(--t-fade) ease-out, backdrop-filter var(--t-fade) ease-out, -webkit-backdrop-filter var(--t-fade) ease-out',
         }}
         className="scrim"
       />
@@ -260,7 +279,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
           opacity: visible ? Math.max(0.25, 1 - dragY / 260) : 0,
           transition: isDragging
             ? 'none'
-            : 'opacity var(--t-fade) ease-out, transform var(--t-page) var(--ease-decel)',
+            : 'opacity var(--t-fade) ease-out, transform var(--t-page) var(--spring-press)',
         }}
         className={[
           useSheetLayout ? 'bottom-sheet glass g-sheet soft-shadow' : 'dialog glass g-dialog soft-shadow',
@@ -323,7 +342,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
         {/* Scrollable body bounded to viewport */}
         <div
           className={[
-            'flex-1 min-h-0 overflow-y-auto text-[var(--ct)]',
+            'flex-1 min-h-0 overflow-y-auto px-0.5 text-[var(--ct)]',
             compact ? 'py-0.5' : 'py-1',
           ].join(' ')}
         >

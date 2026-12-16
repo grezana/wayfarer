@@ -17,6 +17,10 @@ import {
   EL05Card,
   EL14IconTile,
 } from '../../components/glass';
+import {
+  formatClockDatePreference,
+  useDisplayPreferences,
+} from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
 import { useOnboardingAndReminders } from '../onboarding/OnboardingAndRemindersProvider';
 import { SettingsSplitLayout } from './SettingsMasterColumn';
@@ -25,6 +29,7 @@ const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '
 
 export const SettingsAboutContent: React.FC = () => {
   const { user } = useAuth();
+  useDisplayPreferences();
   const { reopenOnboarding } = useOnboardingAndReminders();
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
   const {
@@ -67,7 +72,7 @@ export const SettingsAboutContent: React.FC = () => {
         </p>
 
         {updateAvailable && (
-          <div className="rounded-[var(--r-field)] bg-[var(--surface)] p-3.5 flex items-center gap-3">
+          <div className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5 flex items-center gap-3">
             <EL14IconTile>
               <Download size={16} strokeWidth={2} />
             </EL14IconTile>
@@ -89,7 +94,7 @@ export const SettingsAboutContent: React.FC = () => {
         {updateStatus === 'error' && (
           <div
             role="alert"
-            className="rounded-[var(--r-field)] bg-[var(--surface)] p-3.5 flex items-center gap-3"
+            className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5 flex items-center gap-3"
           >
             <EL14IconTile style={{ background: '#F2A33A', color: '#FFFFFF' }}>
               <AlertTriangle size={16} strokeWidth={2} />
@@ -124,11 +129,7 @@ export const SettingsAboutContent: React.FC = () => {
 
           {lastCheckedAt && (
             <span className="caption font-medium text-center tabular-nums">
-              Last checked:{' '}
-              {lastCheckedAt.toLocaleTimeString([], {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
+              Last checked: {formatClockDatePreference(lastCheckedAt)}
             </span>
           )}
         </div>
@@ -161,24 +162,22 @@ export const SettingsAboutContent: React.FC = () => {
           <span>Google Maps Platform</span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
           <EL01Button
-            variant="ghost"
+            variant="glass"
             size="sm"
-            startIcon={<Sparkles size={15} strokeWidth={2} />}
+            startIcon={<Sparkles size={15} strokeWidth={2} className="text-[var(--accent)]" />}
             onClick={reopenOnboarding}
-            className="!text-[var(--accent)] !px-3.5"
           >
             View Welcome Tour
           </EL01Button>
 
           {canInstall && (
             <EL01Button
-              variant="ghost"
+              variant="glass"
               size="sm"
-              startIcon={<Download size={15} strokeWidth={2} />}
+              startIcon={<Download size={15} strokeWidth={2} className="text-[var(--accent)]" />}
               onClick={handleInstallApp}
-              className="!text-[var(--accent)] !px-3.5"
             >
               Install on Device
             </EL01Button>

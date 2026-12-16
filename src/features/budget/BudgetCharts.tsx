@@ -12,6 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import { EL05Card } from '../../components/glass';
+import { usePrivacyMode } from '../../db/settingsStorage';
 import { formatCurrency, splitFormattedCurrency } from '../trips/tripCovers';
 
 export interface CategoryChartDatum {
@@ -40,6 +41,7 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
   categoryData,
   dailyData,
 }) => {
+  const { effectiveHidden, maskMoney } = usePrivacyMode();
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 699px)').matches : false
   );
@@ -112,7 +114,7 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                     ))}
                   </Pie>
                   <Tooltip
-                    formatter={(val: number) => formatCurrency(val, currency)}
+                    formatter={(val: number) => maskMoney(formatCurrency(val, currency))}
                     contentStyle={tooltipStyle}
                     itemStyle={{ color: 'var(--ct)' }}
                     labelStyle={{ color: 'var(--ct2)' }}
@@ -130,18 +132,18 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                 <span
                   style={{
                     fontSize: isMobile
-                      ? totalParts.numberText.length >= 9
+                      ? (effectiveHidden ? 4 : totalParts.numberText.length) >= 9
                         ? '11.5px'
                         : '13px'
-                      : totalParts.numberText.length >= 10
+                      : (effectiveHidden ? 4 : totalParts.numberText.length) >= 10
                         ? '14px'
-                        : totalParts.numberText.length >= 8
+                        : (effectiveHidden ? 4 : totalParts.numberText.length) >= 8
                           ? '16px'
                           : '18px',
                   }}
                   className="font-extrabold tabular-nums text-[var(--ct)] max-w-[74px] min-[700px]:max-w-[116px] truncate mt-0.5 leading-tight"
                 >
-                  {totalParts.numberText}
+                  {effectiveHidden ? '••••' : totalParts.numberText}
                 </span>
               </div>
             </div>
@@ -164,14 +166,14 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                       </div>
                       <span className="text-[11.5px] min-[700px]:text-[13px] font-bold text-[var(--ct)] tabular-nums shrink-0 whitespace-nowrap">
                         <span className="hidden min-[700px]:inline">
-                          {formatCurrency(item.value, currency)}{' '}
+                          {maskMoney(formatCurrency(item.value, currency))}{' '}
                           <span className="caption font-medium">({pct}%)</span>
                         </span>
                         <span className="min-[700px]:hidden">{pct}%</span>
                       </span>
                     </div>
                     <div className="min-[700px]:hidden pl-3.5 text-[10.5px] font-medium text-[var(--ct2)] tabular-nums leading-tight truncate">
-                      {formatCurrency(item.value, currency)}
+                      {maskMoney(formatCurrency(item.value, currency))}
                     </div>
                   </div>
                 );
@@ -210,13 +212,17 @@ export const BudgetCharts: React.FC<BudgetChartsProps> = ({
                 />
                 <YAxis
                   width={isMobile ? 38 : 46}
-                  tick={{ fill: 'var(--ct2)', fontSize: isMobile ? 10 : 11, fontWeight: 600 }}
+                  tick={
+                    effectiveHidden
+                      ? false
+                      : { fill: 'var(--ct2)', fontSize: isMobile ? 10 : 11, fontWeight: 600 }
+                  }
                   axisLine={false}
                   tickLine={false}
                 />
                 <Tooltip
                   cursor={{ fill: 'var(--surface)' }}
-                  formatter={(val: number) => [formatCurrency(val, currency), 'Spent']}
+                  formatter={(val: number) => [maskMoney(formatCurrency(val, currency)), 'Spent']}
                   contentStyle={tooltipStyle}
                   itemStyle={{ color: 'var(--ct)' }}
                   labelStyle={{ color: 'var(--ct2)' }}

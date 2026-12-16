@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ImagePlus, Loader2, RefreshCw } from 'lucide-react';
+import { Check, Compass, ImagePlus, Loader2, RefreshCw } from 'lucide-react';
 import type { NewTrip, Trip } from '../../db';
 import {
   COVER_PRESETS,
@@ -9,7 +9,12 @@ import {
 } from './tripCovers';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { GlassCurrencyField } from '../../components/GlassCurrencyField';
-import { EL01Button, EL03Input, EL15GlassDialog } from '../../components/glass';
+import {
+  EL01Button,
+  EL03Input,
+  EL14IconTile,
+  EL15GlassDialog,
+} from '../../components/glass';
 import { getLocalISODate } from '../../utils/localDate';
 
 interface TripFormDialogProps {
@@ -176,24 +181,44 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   };
 
   const formId = 'trip-form-dialog';
+  const selectedPreset = COVER_PRESETS.find((preset) => preset.id === cover);
 
   return (
     <EL15GlassDialog
       open={open}
       onClose={onClose}
       compact
-      title={initialTrip ? 'Edit Trip' : 'Plan a New Trip'}
-      footer={
-        <EL01Button
-          variant="primary"
-          type="submit"
-          form={formId}
-          fullWidth
-          disabled={!isFormValid}
-          loading={submitting}
+      maxWidth={460}
+      headerIcon={
+        <EL14IconTile
+          bgColor={selectedPreset?.themeColor ?? 'var(--accent)'}
+          fgColor="#FFFFFF"
         >
-          {initialTrip ? 'Save Changes' : 'Create Trip'}
-        </EL01Button>
+          <Compass size={17} strokeWidth={2} />
+        </EL14IconTile>
+      }
+      title={initialTrip ? 'Edit Trip' : 'Plan a New Trip'}
+      subtitle={
+        initialTrip
+          ? 'Update trip details & cover'
+          : 'Set destination, dates, and budget'
+      }
+      footer={
+        <div className="grid grid-cols-2 gap-2.5 w-full">
+          <EL01Button variant="glass" fullWidth onClick={onClose}>
+            Cancel
+          </EL01Button>
+          <EL01Button
+            variant="primary"
+            type="submit"
+            form={formId}
+            fullWidth
+            disabled={!isFormValid}
+            loading={submitting}
+          >
+            {initialTrip ? 'Save Changes' : 'Create Trip'}
+          </EL01Button>
+        </div>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-2.5 py-0.5">
@@ -342,6 +367,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
         <div className="grid grid-cols-2 gap-2.5">
           <EL03Input
             compact
+            label="Start Date"
             aria-label="Start Date"
             type="date"
             value={startDate}
@@ -356,6 +382,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
           />
           <EL03Input
             compact
+            label="End Date"
             aria-label="End Date"
             type="date"
             value={endDate}
@@ -367,10 +394,10 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-[100px_minmax(0,1fr)] gap-2.5 items-start">
+        <div className="grid grid-cols-[100px_minmax(0,1fr)] gap-2.5 items-end">
           <GlassCurrencyField
             compact
-            label=""
+            label="Currency"
             value={currency}
             onChange={setCurrency}
             extraCodes={initialTrip ? Object.keys(initialTrip.exchangeRates ?? {}) : []}
@@ -378,8 +405,9 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
 
           <EL03Input
             compact
+            label="Budget"
             aria-label="Amount"
-            placeholder="Amount"
+            placeholder="0"
             type="number"
             min={0}
             max={1000000000}

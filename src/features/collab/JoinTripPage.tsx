@@ -14,6 +14,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useTrips } from '../../db';
+import { formatDateRangePreference } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
 import {
   fetchInvitePreviewByToken,
@@ -53,27 +54,7 @@ function resolvePreviewTheme(cover?: string): {
 }
 
 function formatInviteDates(startDate: string, endDate: string): string {
-  const cleanStart = startDate.trim();
-  const cleanEnd = endDate.trim();
-  if (!cleanStart || !cleanEnd) return '';
-
-  const start = new Date(`${cleanStart}T00:00:00`);
-  const end = new Date(`${cleanEnd}T00:00:00`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return `${cleanStart} – ${cleanEnd}`;
-  }
-  const sameYear = start.getFullYear() === end.getFullYear();
-  const startStr = start.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
-  const endStr = end.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  return `${startStr} – ${endStr}`;
+  return formatDateRangePreference(startDate, endDate);
 }
 
 function extractReadableJoinError(err: unknown): string {
@@ -247,7 +228,7 @@ export const JoinTripPage: React.FC = () => {
     <div className="flex flex-1 items-center justify-center py-6">
       <EL05Card
         themeColor={hero.imageUrl ? undefined : hero.themeVar}
-        className="relative w-full max-w-[480px] overflow-hidden"
+        className="relative w-full max-w-[460px] overflow-hidden"
       >
         {!hero.imageUrl && (
           <div

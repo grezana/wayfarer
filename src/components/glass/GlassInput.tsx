@@ -100,3 +100,4 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
 
 GlassInput.displayName = 'EL03Input';
 export const EL03Input = GlassInput;
+export const GlassField = GlassInput;

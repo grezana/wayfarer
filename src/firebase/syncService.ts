@@ -48,6 +48,7 @@ import {
   buildCollabExpenseUpdatePayload,
   buildCollabInviteCreatePayload,
   buildCollabNoteCreatePayload,
+  buildCollabNoteUpdatePayload,
   buildCollabPackingCreatePayload,
   buildCollabPackingUpdatePayload,
   buildCollabPresencePayload,
@@ -629,6 +630,87 @@ function mergeFieldsWithPendingOps<T extends Record<string, unknown>>(
   return merged;
 }
 
+interface ConflictUndoTarget {
+  kind: 'trip' | 'stop' | 'expense' | 'packing';
+  cloudTripId: string;
+  entityCloudId: string;
+  localId: number;
+  ownerId?: string;
+}
+
+function cloneConflictFieldValue(value: unknown): unknown {
+  if (value === null || value === undefined || typeof value !== 'object') {
+    return value;
+  }
+  try {
+    return typeof structuredClone === 'function'
+      ? structuredClone(value)
+      : JSON.parse(JSON.stringify(value));
+  } catch {
+    return value;
+  }
+}
+
+async function restoreConflictFieldsCloud(
+  target: ConflictUndoTarget,
+  previousFields: Record<string, unknown>
+): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const now = Date.now();
+
+  if (target.kind === 'trip') {
+    const patch = previousFields as Partial<Omit<Trip, 'id' | 'createdAt'>>;
+    await db.trips.update(target.localId, {
+      ...patch,
+      updatedAt: now,
+      updatedBy: uid,
+    });
+    await updateSharedTripCloud(target.cloudTripId, uid, patch, {
+      isOwner: target.ownerId === uid,
+      ownerId: target.ownerId,
+    });
+    return;
+  }
+
+  if (target.kind === 'stop') {
+    const patch = previousFields as Partial<Omit<Place, 'id' | 'tripId'>>;
+    await db.places.update(target.localId, {
+      ...patch,
+      updatedAt: now,
+      updatedBy: uid,
+    });
+    await updateSharedStopCloud(target.cloudTripId, target.entityCloudId, uid, patch);
+    return;
+  }
+
+  if (target.kind === 'expense') {
+    const patch = previousFields as Partial<Omit<Expense, 'id' | 'tripId'>>;
+    await db.expenses.update(target.localId, {
+      ...patch,
+      updatedAt: now,
+      updatedBy: uid,
+    });
+    await updateSharedExpenseCloud(
+      target.cloudTripId,
+      target.entityCloudId,
+      uid,
+      patch
+    );
+    return;
+  }
+
+  if (target.kind === 'packing') {
+    const patch = previousFields as Partial<Omit<ChecklistItem, 'id' | 'tripId'>>;
+    await db.checklistItems.update(target.localId, {
+      ...patch,
+      updatedAt: now,
+      updatedBy: uid,
+    });
+    await updateSharedPackingCloud(target.cloudTripId, target.entityCloudId, uid, patch);
+  }
+}
+
 function checkSameFieldConcurrentConflict<T extends Record<string, unknown>>(params: {
   entityKey: string;
   existing: T | undefined;
@@ -639,6 +721,7 @@ function checkSameFieldConcurrentConflict<T extends Record<string, unknown>>(par
   remoteUpdatedAt: number;
   fromCache: boolean;
   docHasPendingWrites: boolean;
+  undoTarget?: ConflictUndoTarget;
 }) {
   const {
     entityKey,
@@ -650,6 +733,7 @@ function checkSameFieldConcurrentConflict<T extends Record<string, unknown>>(par
     remoteUpdatedAt,
     fromCache,
     docHasPendingWrites,
+    undoTarget,
   } = params;
 
   if (
@@ -685,6 +769,14 @@ function checkSameFieldConcurrentConflict<T extends Record<string, unknown>>(par
 
   if (!overlappingSameField) return;
 
+  const previousFields: Record<string, unknown> = {};
+  for (const field of changedFields) {
+    previousFields[field] = cloneConflictFieldValue(existing[field]);
+  }
+  const onUndo = undoTarget
+    ? () => restoreConflictFieldsCloud(undoTarget, previousFields)
+    : undefined;
+
   const dedupeKey = `${entityKey}:${remoteUpdatedBy}:${remoteUpdatedAt}`;
   const cachedProfile = getCachedPublicMemberProfile(remoteUpdatedBy);
 
@@ -695,6 +787,7 @@ function checkSameFieldConcurrentConflict<T extends Record<string, unknown>>(par
       actorName: shortName,
       message: `${shortName} also edited this`,
       entityKey,
+      onUndo,
     });
     return;
   }
@@ -708,6 +801,7 @@ function checkSameFieldConcurrentConflict<T extends Record<string, unknown>>(par
       actorName: shortName,
       message: `${shortName} also edited this`,
       entityKey,
+      onUndo,
     });
   });
 }
@@ -794,6 +888,13 @@ export function syncSharedTripsCollectionToCache(
                   remoteUpdatedAt: mapped.updatedAt,
                   fromCache: snapshot.metadata.fromCache,
                   docHasPendingWrites: hasPendingWrites,
+                  undoTarget: {
+                    kind: 'trip',
+                    cloudTripId: cloudId,
+                    entityCloudId: cloudId,
+                    localId: existing.id,
+                    ownerId: existing.ownerId,
+                  },
                 });
 
                 const merged = mergeFieldsWithPendingOps(
@@ -984,7 +1085,7 @@ export function acquireSharedTripChildrenSync(
   let stopsChain = Promise.resolve();
   unsubs.push(
     onSnapshot(
-      collection(firestoreDb, 'trips', cloudTripId, 'stops'),
+      query(collection(firestoreDb, 'trips', cloudTripId, 'stops'), limit(500)),
       { includeMetadataChanges: true },
       (snapshot) => {
         if (removingCloudTripIds.has(cloudTripId)) return;
@@ -1057,6 +1158,12 @@ export function acquireSharedTripChildrenSync(
                     remoteUpdatedAt: mapped.updatedAt ?? Date.now(),
                     fromCache: snapshot.metadata.fromCache,
                     docHasPendingWrites: docHasPending,
+                    undoTarget: {
+                      kind: 'stop',
+                      cloudTripId,
+                      entityCloudId: d.id,
+                      localId: match.id,
+                    },
                   });
 
                   const merged = mergeFieldsWithPendingOps(
@@ -1095,7 +1202,7 @@ export function acquireSharedTripChildrenSync(
     let expensesChain = Promise.resolve();
     unsubs.push(
       onSnapshot(
-        collection(firestoreDb, 'trips', cloudTripId, 'expenses'),
+        query(collection(firestoreDb, 'trips', cloudTripId, 'expenses'), limit(500)),
         { includeMetadataChanges: true },
         (snapshot) => {
           if (removingCloudTripIds.has(cloudTripId)) return;
@@ -1195,6 +1302,12 @@ export function acquireSharedTripChildrenSync(
                       remoteUpdatedAt: mapped.updatedAt ?? Date.now(),
                       fromCache: snapshot.metadata.fromCache,
                       docHasPendingWrites: docHasPending,
+                      undoTarget: {
+                        kind: 'expense',
+                        cloudTripId,
+                        entityCloudId: d.id,
+                        localId: match.id,
+                      },
                     });
 
                     const merged = mergeFieldsWithPendingOps(
@@ -1235,7 +1348,7 @@ export function acquireSharedTripChildrenSync(
     let settlementsChain = Promise.resolve();
     unsubs.push(
       onSnapshot(
-        collection(firestoreDb, 'trips', cloudTripId, 'settlements'),
+        query(collection(firestoreDb, 'trips', cloudTripId, 'settlements'), limit(500)),
         { includeMetadataChanges: true },
         (snapshot) => {
           if (removingCloudTripIds.has(cloudTripId)) return;
@@ -1321,7 +1434,7 @@ export function acquireSharedTripChildrenSync(
   let packingChain = Promise.resolve();
   unsubs.push(
     onSnapshot(
-      collection(firestoreDb, 'trips', cloudTripId, 'packing'),
+      query(collection(firestoreDb, 'trips', cloudTripId, 'packing'), limit(500)),
       { includeMetadataChanges: true },
       (snapshot) => {
         if (removingCloudTripIds.has(cloudTripId)) return;
@@ -1375,6 +1488,12 @@ export function acquireSharedTripChildrenSync(
                     remoteUpdatedAt: mapped.updatedAt ?? Date.now(),
                     fromCache: snapshot.metadata.fromCache,
                     docHasPendingWrites: docHasPending,
+                    undoTarget: {
+                      kind: 'packing',
+                      cloudTripId,
+                      entityCloudId: d.id,
+                      localId: match.id,
+                    },
                   });
 
                   const merged = mergeFieldsWithPendingOps(
@@ -1411,7 +1530,7 @@ export function acquireSharedTripChildrenSync(
   let notesChain = Promise.resolve();
   unsubs.push(
     onSnapshot(
-      collection(firestoreDb, 'trips', cloudTripId, 'notes'),
+      query(collection(firestoreDb, 'trips', cloudTripId, 'notes'), limit(500)),
       { includeMetadataChanges: true },
       (snapshot) => {
         if (removingCloudTripIds.has(cloudTripId)) return;
@@ -2434,6 +2553,177 @@ export async function restoreSharedPackingCloud(
   }
 }
 
+export async function createSharedNoteCloud(
+  cloudTripId: string,
+  uid: string,
+  data: {
+    title: string;
+    content: string;
+    category?: string;
+    reference?: string;
+  },
+  noteCloudId = generateCollabId('nt')
+): Promise<string> {
+  const path = `trips/${cloudTripId}/notes/${noteCloudId}`;
+  const actorName = getActorDisplayName();
+  const activityId = generateCollabId('act');
+
+  try {
+    await dispatchQueuedCloudWrite(
+      `note:${noteCloudId}`,
+      ['title', 'content', 'category', 'reference'],
+      async () => {
+        const batch = writeBatch(firestoreDb);
+        batch.set(
+          doc(firestoreDb, 'trips', cloudTripId, 'notes', noteCloudId),
+          buildCollabNoteCreatePayload(uid, data)
+        );
+        batch.update(doc(firestoreDb, 'trips', cloudTripId), {
+          updatedAt: serverTimestamp(),
+          updatedBy: uid,
+        });
+        batch.set(
+          doc(firestoreDb, 'trips', cloudTripId, 'activity', activityId),
+          buildCollabActivityCreatePayload(uid, actorName, {
+            action: 'note_added',
+            targetType: 'note',
+            targetId: noteCloudId,
+            summary: `${actorName} added note "${data.title.trim() || 'Note'}"`.slice(0, 280),
+          })
+        );
+        await batch.commit();
+      }
+    );
+    return noteCloudId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateSharedNoteCloud(
+  cloudTripId: string,
+  noteCloudId: string,
+  uid: string,
+  changes: Partial<{
+    title: string;
+    content: string;
+    category?: string;
+    reference?: string;
+    deleted?: boolean;
+  }>,
+  titleHint?: string
+): Promise<void> {
+  const path = `trips/${cloudTripId}/notes/${noteCloudId}`;
+  const actorName = getActorDisplayName();
+  const activityId = generateCollabId('act');
+  const label = (changes.title ?? titleHint ?? 'note').trim();
+  const fields = Object.keys(changes);
+
+  try {
+    await dispatchQueuedCloudWrite(`note:${noteCloudId}`, fields, async () => {
+      const batch = writeBatch(firestoreDb);
+      batch.update(
+        doc(firestoreDb, 'trips', cloudTripId, 'notes', noteCloudId),
+        buildCollabNoteUpdatePayload(uid, changes)
+      );
+      batch.update(doc(firestoreDb, 'trips', cloudTripId), {
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      });
+      batch.set(
+        doc(firestoreDb, 'trips', cloudTripId, 'activity', activityId),
+        buildCollabActivityCreatePayload(uid, actorName, {
+          action: 'note_updated',
+          targetType: 'note',
+          targetId: noteCloudId,
+          summary: `${actorName} updated note "${label}"`.slice(0, 280),
+        })
+      );
+      await batch.commit();
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function softDeleteSharedNoteCloud(
+  cloudTripId: string,
+  noteCloudId: string,
+  uid: string,
+  titleHint?: string
+): Promise<void> {
+  const path = `trips/${cloudTripId}/notes/${noteCloudId}`;
+  const actorName = getActorDisplayName();
+  const activityId = generateCollabId('act');
+  const label = titleHint?.trim() || 'note';
+
+  try {
+    await dispatchQueuedCloudWrite(`note:${noteCloudId}`, ['deleted'], async () => {
+      const batch = writeBatch(firestoreDb);
+      batch.update(doc(firestoreDb, 'trips', cloudTripId, 'notes', noteCloudId), {
+        deleted: true,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      });
+      batch.update(doc(firestoreDb, 'trips', cloudTripId), {
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      });
+      batch.set(
+        doc(firestoreDb, 'trips', cloudTripId, 'activity', activityId),
+        buildCollabActivityCreatePayload(uid, actorName, {
+          action: 'note_removed',
+          targetType: 'note',
+          targetId: noteCloudId,
+          summary: `${actorName} removed note "${label}"`.slice(0, 280),
+        })
+      );
+      await batch.commit();
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function restoreSharedNoteCloud(
+  cloudTripId: string,
+  noteCloudId: string,
+  uid: string,
+  titleHint?: string
+): Promise<void> {
+  const path = `trips/${cloudTripId}/notes/${noteCloudId}`;
+  const actorName = getActorDisplayName();
+  const activityId = generateCollabId('act');
+  const label = titleHint?.trim() || 'note';
+
+  try {
+    await dispatchQueuedCloudWrite(`note:${noteCloudId}`, ['deleted'], async () => {
+      const batch = writeBatch(firestoreDb);
+      batch.update(doc(firestoreDb, 'trips', cloudTripId, 'notes', noteCloudId), {
+        deleted: false,
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      });
+      batch.update(doc(firestoreDb, 'trips', cloudTripId), {
+        updatedAt: serverTimestamp(),
+        updatedBy: uid,
+      });
+      batch.set(
+        doc(firestoreDb, 'trips', cloudTripId, 'activity', activityId),
+        buildCollabActivityCreatePayload(uid, actorName, {
+          action: 'note_restored',
+          targetType: 'note',
+          targetId: noteCloudId,
+          summary: `${actorName} restored note "${label}"`.slice(0, 280),
+        })
+      );
+      await batch.commit();
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
 export async function postTripCommentCloud(
   cloudTripId: string,
   uid: string,
@@ -2707,10 +2997,10 @@ export async function fetchAllCloudData(uid: string): Promise<{
       trips.push({ ...mappedTrip, id: numericTripId });
 
       const [stopsSnap, packingSnap, expensesSnap] = await Promise.all([
-        getDocs(collection(firestoreDb, 'trips', d.id, 'stops')),
-        getDocs(collection(firestoreDb, 'trips', d.id, 'packing')),
+        getDocs(query(collection(firestoreDb, 'trips', d.id, 'stops'), limit(500))),
+        getDocs(query(collection(firestoreDb, 'trips', d.id, 'packing'), limit(500))),
         canReadExpenses
-          ? getDocs(collection(firestoreDb, 'trips', d.id, 'expenses'))
+          ? getDocs(query(collection(firestoreDb, 'trips', d.id, 'expenses'), limit(500)))
           : Promise.resolve(null),
       ]);
 
@@ -2922,7 +3212,9 @@ export async function fetchTripInvitesCloud(
 ): Promise<TripInvite[]> {
   const path = `trips/${cloudTripId}/invites`;
   try {
-    const snap = await getDocs(collection(firestoreDb, 'trips', cloudTripId, 'invites'));
+    const snap = await getDocs(
+      query(collection(firestoreDb, 'trips', cloudTripId, 'invites'), limit(50))
+    );
     const now = Date.now();
     const list: TripInvite[] = [];
     for (const d of snap.docs) {

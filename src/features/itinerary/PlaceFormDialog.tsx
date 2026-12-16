@@ -16,6 +16,7 @@ import {
   EL01Button,
   EL03Input,
   EL04Segmented,
+  EL14IconTile,
   EL15GlassDialog,
   GlassSelect,
 } from '../../components/glass';
@@ -27,6 +28,7 @@ import {
   PLACE_CATEGORIES,
   PLACE_STATUS_OPTIONS,
   getCategoryLucideIcon,
+  getCategoryMeta,
   getDateForTripDay,
   getISODateForTripDay,
   getPlaceStatusLucideIcon,
@@ -430,6 +432,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
   };
 
   const formId = 'place-form-dialog';
+  const activeCatMeta = getCategoryMeta(category);
 
   const renderDaySelect = (ariaLabelText = 'Day') => (
     <GlassSelect
@@ -455,25 +458,40 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
       open={open}
       onClose={onClose}
       compact
-      maxWidth={510}
+      maxWidth={500}
+      headerIcon={
+        <EL14IconTile bgColor={activeCatMeta.color} fgColor="#FFFFFF">
+          {getCategoryLucideIcon(category, 17)}
+        </EL14IconTile>
+      }
       title={initialPlace ? 'Edit Stop' : 'Add Place to Itinerary'}
+      subtitle={
+        initialPlace
+          ? `${activeCatMeta.label} · Day ${initialPlace.day === 0 ? 'Ideas' : initialPlace.day}`
+          : `${activeCatMeta.label} · ${tripCurrency}`
+      }
       footer={
-        <EL01Button
-          variant="primary"
-          type="submit"
-          form={formId}
-          fullWidth
-          disabled={!isFormValid || resolvingPlace}
-          loading={submitting}
-        >
-          {initialPlace ? 'Save Stop' : 'Add Stop'}
-        </EL01Button>
+        <div className="grid grid-cols-2 gap-2.5 w-full">
+          <EL01Button variant="glass" fullWidth onClick={onClose}>
+            Cancel
+          </EL01Button>
+          <EL01Button
+            variant="primary"
+            type="submit"
+            form={formId}
+            fullWidth
+            disabled={!isFormValid || resolvingPlace}
+            loading={submitting}
+          >
+            {initialPlace ? 'Save Stop' : 'Add Stop'}
+          </EL01Button>
+        </div>
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-2.5 py-0.5">
         {/* Category Selector */}
         <div className="flex flex-col gap-1.5">
-          <span className="caption font-bold px-1">Category</span>
+          <span className="caption font-bold uppercase tracking-wide px-1">Category</span>
           <div className="flex flex-wrap gap-1.5">
             {PLACE_CATEGORIES.map((cat) => {
               const selected = category === cat.value;
@@ -483,15 +501,26 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                   type="button"
                   onClick={() => handleSelectCategory(cat.value)}
                   aria-pressed={selected}
-                  style={{
-                    background: selected ? 'var(--accent)' : 'var(--surface)',
-                    color: selected ? 'var(--on-accent)' : 'var(--ct)',
-                  }}
-                  className="chip gap-1.5 border-0 transition-transform duration-150 cursor-pointer active:scale-[0.97]"
+                  style={
+                    selected
+                      ? {
+                          backgroundColor: cat.color,
+                          color: '#FFFFFF',
+                        }
+                      : undefined
+                  }
+                  className={[
+                    'chip gap-1.5 border-0 transition-transform duration-150 cursor-pointer active:scale-[0.97]',
+                    selected
+                      ? ''
+                      : 'bg-[var(--field)] text-[var(--ct)] hover:bg-[var(--variant)]',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                 >
                   <span
                     className="inline-flex items-center shrink-0"
-                    style={{ color: selected ? 'var(--on-accent)' : 'var(--accent)' }}
+                    style={{ color: selected ? '#FFFFFF' : cat.color }}
                   >
                     {getCategoryLucideIcon(cat.value, 13)}
                   </span>
@@ -555,6 +584,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
             <div className="grid grid-cols-2 gap-2.5">
               <EL03Input
                 compact
+                label="Departure *"
                 aria-label="Departure Time"
                 type="time"
                 value={departureTime}
@@ -563,6 +593,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               />
               <EL03Input
                 compact
+                label="Arrival *"
                 aria-label="Arrival Time"
                 type="time"
                 value={arrivalTime}
@@ -573,35 +604,40 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
             {renderDaySelect('Itinerary Day')}
 
-            <div className="grid grid-cols-2 gap-2">
-              <EL03Input
-                compact
-                aria-label="PNR Number"
-                placeholder="PNR (e.g., 6XYZ9A)"
-                value={pnr}
-                onChange={(e) => setPnr(e.target.value)}
-              />
-              <EL03Input
-                compact
-                aria-label="Booking Code"
-                placeholder="Booking / Cabin"
-                value={bookingCode}
-                onChange={(e) => setBookingCode(e.target.value)}
-              />
-              <EL03Input
-                compact
-                aria-label="Terminal"
-                placeholder="Terminal (e.g., T3)"
-                value={terminal}
-                onChange={(e) => setTerminal(e.target.value)}
-              />
-              <EL03Input
-                compact
-                aria-label="Gate"
-                placeholder="Gate (e.g., B12)"
-                value={gate}
-                onChange={(e) => setGate(e.target.value)}
-              />
+            <div className="flex flex-col gap-1.5">
+              <span className="caption font-bold uppercase tracking-wide px-1">
+                Boarding &amp; Booking (Optional)
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                <EL03Input
+                  compact
+                  aria-label="PNR Number"
+                  placeholder="PNR (e.g., 6XYZ9A)"
+                  value={pnr}
+                  onChange={(e) => setPnr(e.target.value)}
+                />
+                <EL03Input
+                  compact
+                  aria-label="Booking Code"
+                  placeholder="Booking / Cabin"
+                  value={bookingCode}
+                  onChange={(e) => setBookingCode(e.target.value)}
+                />
+                <EL03Input
+                  compact
+                  aria-label="Terminal"
+                  placeholder="Terminal (e.g., T3)"
+                  value={terminal}
+                  onChange={(e) => setTerminal(e.target.value)}
+                />
+                <EL03Input
+                  compact
+                  aria-label="Gate"
+                  placeholder="Gate (e.g., B12)"
+                  value={gate}
+                  onChange={(e) => setGate(e.target.value)}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -626,9 +662,10 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
 
             {renderDaySelect('Itinerary Day')}
 
-            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
+            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5 items-end">
               <EL03Input
                 compact
+                label="Check-in *"
                 aria-label="Check-in Date"
                 type="date"
                 value={checkInDate}
@@ -643,6 +680,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               />
               <EL03Input
                 compact
+                label="Time"
                 aria-label="Check-in Time"
                 type="time"
                 value={checkInTime}
@@ -650,9 +688,10 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5">
+            <div className="grid grid-cols-[minmax(0,1fr)_118px] gap-2.5 items-end">
               <EL03Input
                 compact
+                label="Check-out *"
                 aria-label="Check-out Date"
                 type="date"
                 min={checkInDate || undefined}
@@ -668,6 +707,7 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
               />
               <EL03Input
                 compact
+                label="Time"
                 aria-label="Check-out Time"
                 type="time"
                 value={checkOutTime}

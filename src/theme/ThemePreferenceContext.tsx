@@ -3,12 +3,16 @@ import { useMediaQuery } from '@mui/material';
 import {
   ACCENT_PALETTES,
   DARK_THEME_STYLES,
+  DEFAULT_GLASS_INTENSITY,
   DEFAULT_SYSTEM_ACCENT_HEX,
+  TEXT_SIZE_SCALES,
   applyThemeCssVariables,
+  clampGlassIntensity,
   detectSystemAccentColor,
   getBackgroundColorForMode,
   type AccentPaletteId,
   type DarkThemeStyle,
+  type TextSizePreference,
   type ThemeModePreference,
 } from './tokens';
 
@@ -17,6 +21,9 @@ const LEGACY_MODE_STORAGE_KEY = 'wayfarer_theme_mode';
 const DARK_STYLE_STORAGE_KEY = 'tripmate_dark_style';
 const ACCENT_PALETTE_STORAGE_KEY = 'tripmate_accent_palette';
 const MATERIAL_YOU_STORAGE_KEY = 'tripmate_material_you_accent';
+const GLASS_INTENSITY_STORAGE_KEY = 'tripmate_glass_intensity';
+const TEXT_SIZE_STORAGE_KEY = 'tripmate_text_size';
+const REDUCE_MOTION_STORAGE_KEY = 'tripmate_reduce_motion';
 
 interface ThemePreferenceContextValue {
   themeMode: ThemeModePreference;
@@ -27,6 +34,13 @@ interface ThemePreferenceContextValue {
   setAccentPaletteId: (id: AccentPaletteId) => void;
   materialYouEnabled: boolean;
   setMaterialYouEnabled: (enabled: boolean) => void;
+  glassIntensity: number;
+  setGlassIntensity: (intensity: number) => void;
+  textSize: TextSizePreference;
+  setTextSize: (size: TextSizePreference) => void;
+  reduceMotion: boolean;
+  setReduceMotion: (enabled: boolean) => void;
+  effectiveReduceMotion: boolean;
   systemAccentHex: string;
   resolvedMode: 'light' | 'dark';
   systemPrefersDark: boolean;
@@ -57,7 +71,7 @@ function readStoredDarkStyle(): DarkThemeStyle {
   } catch {
     // ignore storage errors
   }
-  return 'dusk';
+  return 'amoled';
 }
 
 function readStoredAccentPalette(): AccentPaletteId {
@@ -82,10 +96,44 @@ function readStoredMaterialYou(): boolean {
   return false;
 }
 
+function readStoredGlassIntensity(): number {
+  try {
+    const val = localStorage.getItem(GLASS_INTENSITY_STORAGE_KEY);
+    if (val !== null) {
+      return clampGlassIntensity(Number(val));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_GLASS_INTENSITY;
+}
+
+function readStoredTextSize(): TextSizePreference {
+  try {
+    const val = localStorage.getItem(TEXT_SIZE_STORAGE_KEY);
+    if (val && val in TEXT_SIZE_SCALES) {
+      return val as TextSizePreference;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'md';
+}
+
+function readStoredReduceMotion(): boolean {
+  try {
+    return localStorage.getItem(REDUCE_MOTION_STORAGE_KEY) === 'true';
+  } catch {
+    // ignore storage errors
+  }
+  return false;
+}
+
 export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const systemPrefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const systemPrefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [themeMode, setThemeModeState] = useState<ThemeModePreference>(readStoredMode);
   const [darkThemeStyle, setDarkThemeStyleState] =
     useState<DarkThemeStyle>(readStoredDarkStyle);
@@ -93,6 +141,12 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     useState<AccentPaletteId>(readStoredAccentPalette);
   const [materialYouEnabled, setMaterialYouEnabledState] =
     useState<boolean>(readStoredMaterialYou);
+  const [glassIntensity, setGlassIntensityState] =
+    useState<number>(readStoredGlassIntensity);
+  const [textSize, setTextSizeState] =
+    useState<TextSizePreference>(readStoredTextSize);
+  const [reduceMotion, setReduceMotionState] =
+    useState<boolean>(readStoredReduceMotion);
   const [systemAccentHex, setSystemAccentHex] = useState<string>(DEFAULT_SYSTEM_ACCENT_HEX);
 
   const setThemeMode = (mode: ThemeModePreference) => {
@@ -131,8 +185,37 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     }
   };
 
+  const setGlassIntensity = (intensity: number) => {
+    const clamped = clampGlassIntensity(intensity);
+    setGlassIntensityState(clamped);
+    try {
+      localStorage.setItem(GLASS_INTENSITY_STORAGE_KEY, String(clamped));
+    } catch {
+      // ignore
+    }
+  };
+
+  const setTextSize = (size: TextSizePreference) => {
+    setTextSizeState(size);
+    try {
+      localStorage.setItem(TEXT_SIZE_STORAGE_KEY, size);
+    } catch {
+      // ignore
+    }
+  };
+
+  const setReduceMotion = (enabled: boolean) => {
+    setReduceMotionState(enabled);
+    try {
+      localStorage.setItem(REDUCE_MOTION_STORAGE_KEY, String(enabled));
+    } catch {
+      // ignore
+    }
+  };
+
   const resolvedMode: 'light' | 'dark' =
     themeMode === 'system' ? (systemPrefersDark ? 'dark' : 'light') : themeMode;
+  const effectiveReduceMotion = reduceMotion || systemPrefersReducedMotion;
 
   useEffect(() => {
     if (!materialYouEnabled) {
@@ -165,6 +248,9 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       materialYouEnabled,
       systemAccentHex,
       accentPaletteId,
+      glassIntensity,
+      textSize,
+      reduceMotion,
     });
 
     const bgHex = getBackgroundColorForMode(
@@ -185,6 +271,9 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     materialYouEnabled,
     systemAccentHex,
     accentPaletteId,
+    glassIntensity,
+    textSize,
+    reduceMotion,
   ]);
 
   const value = useMemo<ThemePreferenceContextValue>(
@@ -197,6 +286,13 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       setAccentPaletteId,
       materialYouEnabled,
       setMaterialYouEnabled,
+      glassIntensity,
+      setGlassIntensity,
+      textSize,
+      setTextSize,
+      reduceMotion,
+      setReduceMotion,
+      effectiveReduceMotion,
       systemAccentHex,
       resolvedMode,
       systemPrefersDark,
@@ -206,6 +302,10 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       darkThemeStyle,
       accentPaletteId,
       materialYouEnabled,
+      glassIntensity,
+      textSize,
+      reduceMotion,
+      effectiveReduceMotion,
       systemAccentHex,
       resolvedMode,
       systemPrefersDark,

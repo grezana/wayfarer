@@ -14,6 +14,10 @@ import {
   Users,
 } from 'lucide-react';
 import { isTripOwner, type Trip, type TripInvite, type TripRole } from '../../db';
+import {
+  formatDatePreference,
+  readInviteDefaultsSync,
+} from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
 import {
   createTripInviteCloud,
@@ -38,16 +42,13 @@ interface ShareTripDialogProps {
   hideManageMembersLink?: boolean;
   onClose: () => void;
   onNotify?: (message: string) => void;
+  onInvitesChanged?: () => void;
 }
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
 function formatExpiryLabel(expiresAtMillis: number): string {
-  return new Date(expiresAtMillis).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return formatDatePreference(expiresAtMillis, { includeYear: true });
 }
 
 function formatRoleLabel(role: TripRole): string {
@@ -62,14 +63,27 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
   hideManageMembersLink = false,
   onClose,
   onNotify,
+  onInvitesChanged,
 }) => {
   const navigate = useNavigate();
   const { user, isOnline } = useAuth();
-  const [inviteRole, setInviteRole] = useState<Exclude<TripRole, 'owner'>>('editor');
-  const [expiresIn7Days, setExpiresIn7Days] = useState(true);
+  const [inviteRole, setInviteRole] = useState<Exclude<TripRole, 'owner'>>(
+    () => readInviteDefaultsSync().defaultRole
+  );
+  const [expiresIn7Days, setExpiresIn7Days] = useState<boolean>(
+    () => readInviteDefaultsSync().expiresIn7Days
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const defaults = readInviteDefaultsSync();
+    setInviteRole(defaults.defaultRole);
+    setExpiresIn7Days(defaults.expiresIn7Days);
+  }, [open, trip?.id]);
   const [invites, setInvites] = useState<TripInvite[]>([]);
   const [loadingInvites, setLoadingInvites] = useState(false);
   const [creatingInvite, setCreatingInvite] = useState(false);
+  const [revokingInvite, setRevokingInvite] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
@@ -78,6 +92,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
 
   const inFlightKeyRef = useRef<string | null>(null);
   const loadedCloudIdRef = useRef<string | null>(null);
+  const pausedAutoCreateKeysRef = useRef<Set<string>>(new Set());
 
   const cloudTripId = trip?.cloudId;
   const owner = Boolean(trip && isTripOwner(trip, user?.uid));
@@ -125,6 +140,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
       if (!open) {
         loadedCloudIdRef.current = null;
         inFlightKeyRef.current = null;
+        pausedAutoCreateKeysRef.current.clear();
         setInviteError(null);
         setConfirmRemoveOpen(false);
         setRemoveError(null);
@@ -172,6 +188,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
     }
 
     const reqKey = `${cloudTripId}::${inviteRole}::${expiresIn7Days ? '7d' : 'perm'}`;
+    if (pausedAutoCreateKeysRef.current.has(reqKey)) return;
     if (inFlightKeyRef.current === reqKey) return;
     inFlightKeyRef.current = reqKey;
 
@@ -195,6 +212,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
       .then((created) => {
         if (cancelled) return;
         setInvites((prev) => [created, ...prev.filter((i) => i.token !== created.token)]);
+        onInvitesChanged?.();
       })
       .catch(() => {
         if (cancelled) return;
@@ -223,6 +241,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
     inviteRole,
     expiresIn7Days,
     isOnline,
+    onInvitesChanged,
   ]);
 
   const copyShareUrl = useCallback(async (): Promise<boolean> => {
@@ -258,10 +277,12 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
   };
 
   const handleRegenerateInvite = async () => {
-    if (!trip || !cloudTripId || !user || !owner || creatingInvite) return;
-    const reqKey = `${cloudTripId}::${inviteRole}::${expiresIn7Days ? '7d' : 'perm'}::regen`;
+    if (!trip || !cloudTripId || !user || !owner || creatingInvite || revokingInvite) return;
+    const baseKey = `${cloudTripId}::${inviteRole}::${expiresIn7Days ? '7d' : 'perm'}`;
+    const reqKey = `${baseKey}::regen`;
     if (inFlightKeyRef.current === reqKey) return;
     inFlightKeyRef.current = reqKey;
+    pausedAutoCreateKeysRef.current.delete(baseKey);
 
     setCreatingInvite(true);
     setInviteError(null);
@@ -291,9 +312,80 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
         created,
         ...prev.filter((i) => i.cloudId !== matchingInvite?.cloudId),
       ]);
+      onInvitesChanged?.();
       onNotify?.('Generated new invite link');
     } catch {
       setInviteError('Could not refresh invite link. Please try again.');
+    } finally {
+      inFlightKeyRef.current = null;
+      setCreatingInvite(false);
+    }
+  };
+
+  const handleRevokeInvite = async () => {
+    if (!trip || !cloudTripId || !user || !owner || !matchingInvite?.cloudId || revokingInvite) {
+      return;
+    }
+    const baseKey = `${cloudTripId}::${inviteRole}::${expiresIn7Days ? '7d' : 'perm'}`;
+    pausedAutoCreateKeysRef.current.add(baseKey);
+    setRevokingInvite(true);
+    setInviteError(null);
+    try {
+      await revokeTripInviteCloud(
+        cloudTripId,
+        matchingInvite.cloudId,
+        matchingInvite.token,
+        user.uid
+      );
+      setInvites((prev) =>
+        prev.filter(
+          (i) => i.cloudId !== matchingInvite.cloudId && i.token !== matchingInvite.token
+        )
+      );
+      onInvitesChanged?.();
+      onNotify?.('Invite link revoked');
+    } catch {
+      pausedAutoCreateKeysRef.current.delete(baseKey);
+      setInviteError(
+        isOnline
+          ? 'Could not revoke invite link. Please try again.'
+          : 'Go online to revoke this invite link.'
+      );
+    } finally {
+      setRevokingInvite(false);
+    }
+  };
+
+  const handleCreateManualInvite = async () => {
+    if (!trip || !cloudTripId || !user || !owner || creatingInvite || revokingInvite) return;
+    const baseKey = `${cloudTripId}::${inviteRole}::${expiresIn7Days ? '7d' : 'perm'}`;
+    pausedAutoCreateKeysRef.current.delete(baseKey);
+    inFlightKeyRef.current = baseKey;
+    setCreatingInvite(true);
+    setInviteError(null);
+    try {
+      const created = await createTripInviteCloud(
+        cloudTripId,
+        {
+          id: trip.id,
+          name: trip.name,
+          destination: trip.destination,
+          startDate: trip.startDate,
+          endDate: trip.endDate,
+          cover: trip.cover,
+        },
+        user,
+        { role: inviteRole, expiresIn7Days }
+      );
+      setInvites((prev) => [created, ...prev.filter((i) => i.token !== created.token)]);
+      onInvitesChanged?.();
+      onNotify?.(`Created ${formatRoleLabel(inviteRole).toLowerCase()} invite link`);
+    } catch {
+      setInviteError(
+        isOnline
+          ? 'Unable to generate an invite link. Please try again.'
+          : 'Go online to generate a shareable invite link.'
+      );
     } finally {
       inFlightKeyRef.current = null;
       setCreatingInvite(false);
@@ -428,25 +520,36 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
 
             {/* Invite link + QR + Copy + Native Share */}
             <div className="rounded-[var(--r-field)] bg-[var(--surface)] p-3.5 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="caption font-bold uppercase tracking-wide flex items-center gap-1.5">
                   <Link2 size={13} strokeWidth={2.2} className="text-[var(--accent)]" />
                   INVITE LINK ({formatRoleLabel(inviteRole).toUpperCase()})
                 </span>
                 {matchingInvite && (
-                  <button
-                    type="button"
-                    disabled={creatingInvite}
-                    onClick={() => void handleRegenerateInvite()}
-                    className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--accent)] hover:underline disabled:opacity-50 cursor-pointer min-h-[28px] px-1"
-                  >
-                    <RefreshCw
-                      size={12}
-                      strokeWidth={2.2}
-                      className={creatingInvite ? 'animate-spin' : ''}
-                    />
-                    <span>Reset link</span>
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={creatingInvite || revokingInvite}
+                      onClick={() => void handleRegenerateInvite()}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--accent)] hover:underline disabled:opacity-50 cursor-pointer min-h-[32px] px-2 rounded-[var(--r-small)] whitespace-nowrap"
+                    >
+                      <RefreshCw
+                        size={12}
+                        strokeWidth={2.2}
+                        className={creatingInvite ? 'animate-spin' : ''}
+                      />
+                      <span>Reset</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={creatingInvite || revokingInvite}
+                      onClick={() => void handleRevokeInvite()}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--danger)] hover:underline disabled:opacity-50 cursor-pointer min-h-[32px] px-2 rounded-[var(--r-small)] whitespace-nowrap"
+                    >
+                      <Link2Off size={12} strokeWidth={2.2} />
+                      <span>{revokingInvite ? 'Revoking...' : 'Revoke'}</span>
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -461,10 +564,28 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
                 >
                   {inviteError}
                 </div>
-              ) : loadingInvites || creatingInvite || !shareUrl ? (
+              ) : loadingInvites || creatingInvite ? (
                 <div className="flex items-center justify-center gap-2.5 py-8 text-[13px] font-medium text-[var(--ct2)]">
                   <RefreshCw size={16} strokeWidth={2} className="animate-spin text-[var(--accent)]" />
                   <span>Preparing {formatRoleLabel(inviteRole).toLowerCase()} invite link...</span>
+                </div>
+              ) : !shareUrl ? (
+                <div className="rounded-[var(--r-field)] bg-[var(--field)] px-4 py-5 text-center flex flex-col items-center gap-2.5">
+                  <Link2Off size={18} strokeWidth={2} className="text-[var(--danger)]" />
+                  <div className="text-[13.5px] font-bold text-[var(--ct)]">
+                    Invite link revoked
+                  </div>
+                  <p className="caption max-w-[280px] leading-relaxed">
+                    Previous links for this role can no longer be used. Create a fresh link whenever you&apos;re ready to invite someone.
+                  </p>
+                  <EL01Button
+                    variant="tinted"
+                    size="sm"
+                    startIcon={<Link2 size={14} strokeWidth={2} />}
+                    onClick={() => void handleCreateManualInvite()}
+                  >
+                    Create invite link
+                  </EL01Button>
                 </div>
               ) : (
                 <>

@@ -1,16 +1,22 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
+  Award,
   Calendar,
+  Clock,
   Cloud,
   Compass,
   Eye,
+  Footprints,
   History,
   Map as MapIcon,
   MapPin,
+  Plane,
   Plus,
   Share2,
+  TrainFront,
   Trash2,
+  WalletCards,
 } from 'lucide-react';
 import {
   useChecklist,
@@ -41,13 +47,12 @@ import {
   EL14IconTile,
   EL15GlassDialog,
   EL16Toast,
+  GroupedList,
 } from '../../components/glass';
 import { MemberAvatarStack } from '../../components/collab/MemberAvatarStack';
 import { ShareTripDialog } from '../../components/collab/ShareTripDialog';
-import {
-  TripActivityCard,
-  TripActivitySheet,
-} from '../../components/collab/TripActivityFeed';
+import { TripActivitySheet } from '../../components/collab/TripActivityFeed';
+import { TripCollabSidePane } from '../../components/collab/TripCollabSidePane';
 import {
   CommentThreadSheet,
   getThreadCommentStats,
@@ -71,6 +76,25 @@ import { PlaceFormDialog, type PlaceExpenseInput } from './PlaceFormDialog';
 import { TripSummaryCard } from './TripSummaryCard';
 import { TripChecklistSection } from './TripChecklistSection';
 import { TripNotesDocsSection } from './TripNotesDocsSection';
+import { useTripDestinationMeta } from './destinationMeta';
+import {
+  estimateTravelLeg,
+  hasValidCoordinates,
+  type TravelLegMode,
+} from './mapMarkers';
+import { WeatherChip, renderWeatherIcon } from './WeatherChip';
+import { TripWalletDialog } from './TripWalletDialog';
+import { TripRecapDialog } from './TripRecapDialog';
+
+function getTravelLegIcon(mode: TravelLegMode): React.ReactElement {
+  if (mode === 'flight') {
+    return <Plane size={12} strokeWidth={2} className="shrink-0" />;
+  }
+  if (mode === 'walk') {
+    return <Footprints size={12} strokeWidth={2} className="shrink-0" />;
+  }
+  return <TrainFront size={12} strokeWidth={2} className="shrink-0" />;
+}
 
 function formatHeroMeta(
   destination: string,
@@ -182,14 +206,8 @@ export const TripDetailPage: React.FC = () => {
     const rawDayParam = searchParams.get('day');
     if (tabParam === 'packing' || tabParam === 'checklist') {
       setSection('checklist');
-      if (window.innerWidth >= 700 && sideChecklistRef.current) {
-        sideChecklistRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
     } else if (tabParam === 'notes') {
       setSection('notes');
-      if (window.innerWidth >= 700 && sideNotesRef.current) {
-        sideNotesRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
     } else if (tabParam === 'itinerary' || rawDayParam) {
       setSection('itinerary');
     }
@@ -216,6 +234,8 @@ export const TripDetailPage: React.FC = () => {
   const [activitySheetOpen, setActivitySheetOpen] = useState(false);
   const [activeCommentTarget, setActiveCommentTarget] =
     useState<CommentTargetContext | null>(null);
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [recapOpen, setRecapOpen] = useState(false);
 
   const memberUids = useMemo(() => {
     const uids = new Set<string>();
@@ -240,15 +260,20 @@ export const TripDetailPage: React.FC = () => {
     };
   }, [dialogOpen, editingPlace?.cloudId]);
 
-  const sideChecklistRef = useRef<HTMLDivElement | null>(null);
-  const sideNotesRef = useRef<HTMLDivElement | null>(null);
-
   const totalDays = useMemo(() => {
     if (!trip) return 1;
     return getTripDurationDays(trip.startDate, trip.endDate);
   }, [trip]);
 
   const activeDay = selectedDay > totalDays ? 1 : selectedDay;
+
+  const {
+    weatherByIsoDate,
+    timeZoneInfo,
+    isRefreshing: isWeatherRefreshing,
+    isOffline: isWeatherOffline,
+    refreshWeather,
+  } = useTripDestinationMeta(trip, places);
 
   const dayPlaces = useMemo(
     () =>
@@ -514,12 +539,16 @@ export const TripDetailPage: React.FC = () => {
 
   const handleStatSwitchSection = (target: TripSection) => {
     setSection(target);
-    if (typeof window !== 'undefined' && window.innerWidth >= 700) {
-      if (target === 'checklist') {
-        sideChecklistRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      } else if (target === 'notes') {
-        sideNotesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }
+  };
+
+  const handleRefreshWeather = async () => {
+    const ok = await refreshWeather();
+    if (!ok) {
+      setToastMessage(
+        isWeatherOffline
+          ? 'Connect to network to refresh weather'
+          : 'Weather data currently unavailable'
+      );
     }
   };
 
@@ -552,6 +581,12 @@ export const TripDetailPage: React.FC = () => {
   const heroMeta = formatHeroMeta(trip.destination, trip.startDate, trip.endDate);
   const ideasCount = places.filter((p) => p.day === 0).length;
 
+  const activeDayIsoDate =
+    activeDay > 0 ? getISODateForTripDay(trip.startDate, activeDay) : '';
+  const activeDayWeather = activeDayIsoDate
+    ? weatherByIsoDate[activeDayIsoDate]
+    : undefined;
+
   const dayChipsStrip = (
     <div
       role="tablist"
@@ -562,6 +597,8 @@ export const TripDetailPage: React.FC = () => {
         const count = places.filter((p) => p.day === dayNum).length;
         const isTabDropTarget = dropTargetTabDay === dayNum;
         const isSelected = activeDay === dayNum;
+        const dayIso = getISODateForTripDay(trip.startDate, dayNum);
+        const dayWeather = dayIso ? weatherByIsoDate[dayIso] : undefined;
         return (
           <button
             key={dayNum}
@@ -581,7 +618,7 @@ export const TripDetailPage: React.FC = () => {
               void handleDropOnDayTab(dayNum);
             }}
             className={[
-              'flex flex-col items-center justify-center min-h-[54px] min-w-[90px] px-4 py-2 rounded-[var(--r-field)] shrink-0 cursor-pointer transition-transform duration-150 active:scale-[0.97]',
+              'flex flex-col items-center justify-center min-h-[54px] min-w-[94px] px-4 py-2 rounded-[var(--r-field)] shrink-0 cursor-pointer transition-transform duration-150 active:scale-[0.97]',
               isSelected
                 ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                 : 'glass g-sec text-[var(--ct)]',
@@ -609,11 +646,18 @@ export const TripDetailPage: React.FC = () => {
             </span>
             <span
               className={[
-                'caption font-medium tabular-nums mt-0.5 whitespace-nowrap',
+                'caption font-medium tabular-nums mt-0.5 whitespace-nowrap inline-flex items-center gap-1',
                 isSelected ? '!text-[var(--on-accent)] opacity-85' : '',
               ].join(' ')}
             >
-              {getDateForTripDay(trip.startDate, dayNum)}
+              <span>{getDateForTripDay(trip.startDate, dayNum)}</span>
+              {dayWeather && (
+                <span className="inline-flex items-center gap-0.5 font-semibold">
+                  <span>·</span>
+                  {renderWeatherIcon(dayWeather.icon, 11)}
+                  <span>{dayWeather.tempMaxC}°</span>
+                </span>
+              )}
             </span>
           </button>
         );
@@ -678,12 +722,23 @@ export const TripDetailPage: React.FC = () => {
     <div className="flex flex-col gap-4">
       {dayChipsStrip}
 
-      <div className="flex items-center justify-between px-1">
-        <span className="caption font-bold uppercase tracking-wide">
-          {activeDay === 0
-            ? 'SAVED IDEAS'
-            : `DAY ${activeDay} · ${getDateForTripDay(trip.startDate, activeDay).toUpperCase()}`}
-        </span>
+      <div className="flex items-center justify-between gap-2 flex-wrap px-1">
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <span className="caption font-bold uppercase tracking-wide">
+            {activeDay === 0
+              ? 'SAVED IDEAS'
+              : `DAY ${activeDay} · ${getDateForTripDay(trip.startDate, activeDay).toUpperCase()}`}
+          </span>
+          {activeDay > 0 && (
+            <WeatherChip
+              weather={activeDayWeather}
+              dateISO={activeDayIsoDate}
+              isOffline={isWeatherOffline}
+              isRefreshing={isWeatherRefreshing}
+              onRefresh={() => void handleRefreshWeather()}
+            />
+          )}
+        </div>
         {!canEdit ? (
           <span className="caption font-medium">View only</span>
         ) : (
@@ -798,47 +853,90 @@ export const TripDetailPage: React.FC = () => {
                   PLACES &amp; ACTIVITIES
                 </span>
               )}
-              <div className="grid grid-cols-1 gap-2.5 min-[700px]:gap-3.5">
-                {dayStops.map((place, index) => (
-                  <ItineraryStopCard
-                    key={place.id}
-                    place={place}
-                    linkedExpense={
-                      place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
-                    }
-                    index={index}
-                    totalDays={totalDays}
-                    tripStartDate={trip.startDate}
-                    readOnly={!canEdit}
-                    isDragging={draggedPlaceId === place.id}
-                    isDropTarget={dropTargetPlaceId === place.id}
-                    onDragStart={() => {
-                      if (canEdit && place.id !== undefined) setDraggedPlaceId(place.id);
-                    }}
-                    onDragOver={(e) => {
-                      if (!canEdit) return;
-                      e.preventDefault();
-                      if (place.id !== undefined && place.id !== draggedPlaceId) {
-                        setDropTargetPlaceId(place.id);
-                      }
-                    }}
-                    onDrop={(e) => {
-                      if (!canEdit) return;
-                      e.preventDefault();
-                      void handleDropOnCard(place);
-                    }}
-                    onDragEnd={() => {
-                      setDraggedPlaceId(null);
-                      setDropTargetPlaceId(null);
-                    }}
-                    onEdit={handleOpenEdit}
-                    onChangeStatus={handleChangeStatus}
-                    onMoveToDay={handleMoveToDay}
-                    onDelete={(p) => void handleDeletePlace(p)}
-                    {...getStopCollabProps(place)}
-                  />
-                ))}
-              </div>
+              <GroupedList>
+                {dayStops.map((place, index) => {
+                  const nextPlace =
+                    activeDay > 0 && index < dayStops.length - 1
+                      ? dayStops[index + 1]
+                      : null;
+                  const travelLeg =
+                    nextPlace &&
+                    hasValidCoordinates(place) &&
+                    hasValidCoordinates(nextPlace)
+                      ? estimateTravelLeg(place, nextPlace)
+                      : null;
+
+                  return (
+                    <React.Fragment key={place.id ?? `${place.name}-${index}`}>
+                      <ItineraryStopCard
+                        place={place}
+                        linkedExpense={
+                          place.id !== undefined ? expenseByPlaceId.get(place.id) : undefined
+                        }
+                        index={index}
+                        totalDays={totalDays}
+                        tripStartDate={trip.startDate}
+                        readOnly={!canEdit}
+                        isDragging={draggedPlaceId === place.id}
+                        isDropTarget={dropTargetPlaceId === place.id}
+                        onDragStart={() => {
+                          if (canEdit && place.id !== undefined) setDraggedPlaceId(place.id);
+                        }}
+                        onDragOver={(e) => {
+                          if (!canEdit) return;
+                          e.preventDefault();
+                          if (place.id !== undefined && place.id !== draggedPlaceId) {
+                            setDropTargetPlaceId(place.id);
+                          }
+                        }}
+                        onDrop={(e) => {
+                          if (!canEdit) return;
+                          e.preventDefault();
+                          void handleDropOnCard(place);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedPlaceId(null);
+                          setDropTargetPlaceId(null);
+                        }}
+                        onEdit={handleOpenEdit}
+                        onChangeStatus={handleChangeStatus}
+                        onMoveToDay={handleMoveToDay}
+                        onDelete={(p) => void handleDeletePlace(p)}
+                        {...getStopCollabProps(place)}
+                      />
+
+                      {travelLeg && (
+                        <div
+                          aria-label={`Travel leg to next stop: ${travelLeg.durationLabel}, ${travelLeg.distanceLabel}`}
+                          className="flex items-center gap-[14px] px-4 py-1.5 bg-[var(--surface)]/45 shadow-[inset_0_1px_0_var(--divider),inset_0_-1px_0_var(--divider)] select-none"
+                        >
+                          <div
+                            aria-hidden="true"
+                            className={[
+                              'flex items-center justify-center shrink-0',
+                              canEdit ? 'pl-[17px]' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                          >
+                            <span className="w-[36px] flex justify-center">
+                              <span className="w-[2px] h-4 rounded-full bg-[var(--accent)]/55" />
+                            </span>
+                          </div>
+                          <div className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--ct2)] tabular-nums">
+                            <span className="text-[var(--accent)]">
+                              {getTravelLegIcon(travelLeg.mode)}
+                            </span>
+                            <span>
+                              {travelLeg.durationLabel} · {travelLeg.distanceLabel}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </GroupedList>
             </section>
           )}
         </div>
@@ -910,12 +1008,14 @@ export const TripDetailPage: React.FC = () => {
                 <>
                   <EL02Chip
                     tone="accent"
+                    className="!bg-[var(--tint)]"
                     icon={<Cloud size={11} strokeWidth={2} />}
                     label="Shared"
                   />
                   {(role === 'viewer' || role === 'editor') && (
                     <EL02Chip
                       tone={role === 'editor' ? 'accent' : 'neutral'}
+                      className={role === 'editor' ? '!bg-[var(--tint)]' : '!bg-[var(--field)]'}
                       icon={
                         role === 'viewer' ? (
                           <Eye size={11} strokeWidth={2.2} />
@@ -938,7 +1038,7 @@ export const TripDetailPage: React.FC = () => {
                 </>
               )}
             </div>
-            {(heroMeta.destinationText || heroMeta.dateText) && (
+            {(heroMeta.destinationText || heroMeta.dateText || timeZoneInfo) && (
               <div className="mt-1.5 flex flex-col gap-1 text-[13px] font-medium text-[var(--ct2)]">
                 {heroMeta.destinationText && (
                   <p className="flex items-center gap-1.5 min-w-0 leading-snug">
@@ -962,6 +1062,20 @@ export const TripDetailPage: React.FC = () => {
                     <span className="truncate">{heroMeta.dateText}</span>
                   </p>
                 )}
+                {timeZoneInfo && (
+                  <p
+                    className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums"
+                    title={timeZoneInfo.ianaZone ?? undefined}
+                  >
+                    <Clock
+                      size={13.5}
+                      strokeWidth={2.1}
+                      className="shrink-0 text-[var(--accent)]"
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{timeZoneInfo.fullLabel}</span>
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -971,11 +1085,25 @@ export const TripDetailPage: React.FC = () => {
               <EL01Button
                 variant="glass"
                 size="sm"
-                aria-label="Activity feed"
+                aria-label="Activity and comments"
                 startIcon={<History size={14} strokeWidth={2} />}
                 onClick={() => setActivitySheetOpen(true)}
               >
-                Activity
+                <span className="inline-flex items-center gap-1.5">
+                  <span>Activity</span>
+                  {getThreadCommentStats(
+                    tripComments,
+                    trip.cloudId,
+                    'trip',
+                    trip.cloudId,
+                    user?.uid
+                  ).hasUnread && (
+                    <span
+                      aria-label="Unread comments"
+                      className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shrink-0"
+                    />
+                  )}
+                </span>
               </EL01Button>
             )}
 
@@ -1004,6 +1132,27 @@ export const TripDetailPage: React.FC = () => {
               Map
             </EL01Button>
           </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <EL01Button
+            variant="glass"
+            size="sm"
+            fullWidth
+            startIcon={<WalletCards size={15} strokeWidth={2} />}
+            onClick={() => setWalletOpen(true)}
+          >
+            Trip Wallet
+          </EL01Button>
+          <EL01Button
+            variant="glass"
+            size="sm"
+            fullWidth
+            startIcon={<Award size={15} strokeWidth={2} />}
+            onClick={() => setRecapOpen(true)}
+          >
+            Trip Recap
+          </EL01Button>
         </div>
 
         <TripSummaryCard
@@ -1038,14 +1187,15 @@ export const TripDetailPage: React.FC = () => {
             trip={trip}
             readOnly={!canEdit}
             onUpdateTrip={updateTrip}
+            onOpenWallet={() => setWalletOpen(true)}
             onNotify={(msg) => setToastMessage(msg)}
           />
         )}
       </div>
 
-      {/* Tablet Portrait (700-899px): Full-width main + 2-col side pane below; Tablet Landscape (900-1100px) & Desktop (> 1100px): Two-pane workspace */}
-      <div className="hidden min-[700px]:grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_310px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] gap-5 min-[1101px]:gap-7 items-start">
-        {/* Main Pane: Hero Card with 4-up stat tiles + Day Chips + Timeline Cards */}
+      {/* Tablet Portrait (700-899px): Full-width main + 2-col side pane below; Tablet Landscape (900-1100px: 300px pane) & Desktop (> 1100px: 380px pane) */}
+      <div className="hidden min-[700px]:grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_300px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] gap-5 min-[1101px]:gap-7 items-start">
+        {/* Main Pane: Hero Card with 4-up stat tiles + Segmented Tabs + Active Section */}
         <div className="min-w-0 flex flex-col gap-5">
           <EL05Card className="relative overflow-hidden">
             {/* Upper trip cover gradient / image wash */}
@@ -1101,12 +1251,14 @@ export const TripDetailPage: React.FC = () => {
                       <>
                         <EL02Chip
                           tone="accent"
+                          className="!bg-[var(--tint)]"
                           icon={<Cloud size={12} strokeWidth={2} />}
                           label="Shared"
                         />
                         {(role === 'viewer' || role === 'editor') && (
                           <EL02Chip
                             tone={role === 'editor' ? 'accent' : 'neutral'}
+                            className={role === 'editor' ? '!bg-[var(--tint)]' : '!bg-[var(--field)]'}
                             icon={
                               role === 'viewer' ? (
                                 <Eye size={12} strokeWidth={2.2} />
@@ -1129,7 +1281,7 @@ export const TripDetailPage: React.FC = () => {
                       </>
                     )}
                   </div>
-                  {(heroMeta.destinationText || heroMeta.dateText) && (
+                  {(heroMeta.destinationText || heroMeta.dateText || timeZoneInfo) && (
                     <div className="mt-1.5 flex flex-col gap-1 text-[14px] font-medium text-[var(--ct2)]">
                       {heroMeta.destinationText && (
                         <p className="flex items-center gap-1.5 min-w-0 leading-snug">
@@ -1153,13 +1305,27 @@ export const TripDetailPage: React.FC = () => {
                           <span className="truncate">{heroMeta.dateText}</span>
                         </p>
                       )}
+                      {timeZoneInfo && (
+                        <p
+                          className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums"
+                          title={timeZoneInfo.ianaZone ?? undefined}
+                        >
+                          <Clock
+                            size={14}
+                            strokeWidth={2.1}
+                            className="shrink-0 text-[var(--accent)]"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{timeZoneInfo.fullLabel}</span>
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   <EL01Button
-                    variant={trip.cloudId ? 'tinted' : 'glass'}
+                    variant="primary"
                     size="sm"
                     loading={syncing}
                     startIcon={
@@ -1181,9 +1347,25 @@ export const TripDetailPage: React.FC = () => {
                   >
                     View Map
                   </EL01Button>
+                  <EL01Button
+                    variant="glass"
+                    size="sm"
+                    startIcon={<WalletCards size={16} strokeWidth={2} />}
+                    onClick={() => setWalletOpen(true)}
+                  >
+                    Wallet
+                  </EL01Button>
+                  <EL01Button
+                    variant="glass"
+                    size="sm"
+                    startIcon={<Award size={16} strokeWidth={2} />}
+                    onClick={() => setRecapOpen(true)}
+                  >
+                    Recap
+                  </EL01Button>
                   {canEdit && (
                     <EL01Button
-                      variant="primary"
+                      variant="tinted"
                       size="sm"
                       startIcon={<Plus size={16} strokeWidth={2} />}
                       onClick={handleOpenAdd}
@@ -1206,32 +1388,72 @@ export const TripDetailPage: React.FC = () => {
             </div>
           </EL05Card>
 
-          {itineraryContent}
-        </div>
+          <EL04Segmented
+            ariaLabel="Trip sections"
+            value={section}
+            onChange={setSection}
+            options={[
+              { value: 'itinerary', label: 'Itinerary' },
+              { value: 'checklist', label: 'Packing' },
+              { value: 'notes', label: 'Notes & Docs' },
+            ]}
+          />
 
-        {/* Side Pane (2-col stacked below in tablet portrait / 310px side rail in tablet landscape / 380px desktop) */}
-        <aside className="min-w-0 grid grid-cols-1 min-[700px]:grid-cols-2 min-[900px]:flex min-[900px]:flex-col gap-5 min-[900px]:sticky min-[900px]:top-7">
-          {trip.cloudId && (
-            <div className="min-[700px]:col-span-2 min-[900px]:col-span-1">
-              <TripActivityCard trip={trip} role={role} />
-            </div>
+          {section === 'itinerary' && itineraryContent}
+
+          {section === 'checklist' && (
+            <TripChecklistSection tripId={numericTripId} readOnly={!canEdit} />
           )}
-          <div ref={sideChecklistRef}>
-            <TripChecklistSection
-              tripId={numericTripId}
-              compact
-              readOnly={!canEdit}
-            />
-          </div>
-          <div ref={sideNotesRef}>
+
+          {section === 'notes' && (
             <TripNotesDocsSection
               trip={trip}
-              compact
               readOnly={!canEdit}
               onUpdateTrip={updateTrip}
+              onOpenWallet={() => setWalletOpen(true)}
+              onNotify={(msg) => setToastMessage(msg)}
+            />
+          )}
+        </div>
+
+        {/* Side Pane (300px tablet landscape / 380px desktop) */}
+        <aside className="min-w-0 grid grid-cols-1 min-[700px]:grid-cols-2 min-[900px]:flex min-[900px]:flex-col gap-5 min-[900px]:sticky min-[900px]:top-7">
+          <div className="min-[700px]:col-span-2 min-[900px]:col-span-1">
+            <TripCollabSidePane
+              trip={trip}
+              role={role}
+              canEdit={canEdit}
+              profiles={memberProfiles}
+              activeUids={activeUids}
+              syncing={syncing}
+              onShare={() => void handleShareClick()}
+              onManageMembers={() => navigate(`/trips/${trip.id}/members`)}
               onNotify={(msg) => setToastMessage(msg)}
             />
           </div>
+
+          {section !== 'checklist' && (
+            <div>
+              <TripChecklistSection
+                tripId={numericTripId}
+                compact
+                readOnly={!canEdit}
+              />
+            </div>
+          )}
+
+          {section !== 'notes' && (
+            <div>
+              <TripNotesDocsSection
+                trip={trip}
+                compact
+                readOnly={!canEdit}
+                onUpdateTrip={updateTrip}
+                onOpenWallet={() => setWalletOpen(true)}
+                onNotify={(msg) => setToastMessage(msg)}
+              />
+            </div>
+          )}
         </aside>
       </div>
 
@@ -1314,13 +1536,15 @@ export const TripDetailPage: React.FC = () => {
         onNotify={(msg) => setToastMessage(msg)}
       />
 
-      {/* COL-04 Activity Feed Sheet (Phone) */}
+      {/* COL-04 Activity & Comments Sheet (Phone) */}
       {trip.cloudId && (
         <TripActivitySheet
           open={activitySheetOpen}
           trip={trip}
           role={role}
+          canEdit={canEdit}
           onClose={() => setActivitySheetOpen(false)}
+          onNotify={(msg) => setToastMessage(msg)}
         />
       )}
 
@@ -1335,6 +1559,29 @@ export const TripDetailPage: React.FC = () => {
           onNotify={(msg) => setToastMessage(msg)}
         />
       )}
+
+      {/* PART 15 Offline Trip Wallet + Trip Recap */}
+      <TripWalletDialog
+        open={walletOpen}
+        trip={trip}
+        places={places}
+        canEdit={canEdit}
+        onClose={() => setWalletOpen(false)}
+        onOpenNotesDocs={() => setSection('notes')}
+        onNotify={(msg) => setToastMessage(msg)}
+      />
+
+      <TripRecapDialog
+        open={recapOpen}
+        trip={trip}
+        places={places}
+        expenses={expenses}
+        checklistItems={checklistItems}
+        hideBudget={!canViewBudget}
+        timeZoneLabel={timeZoneInfo?.compactLabel}
+        onClose={() => setRecapOpen(false)}
+        onNotify={(msg) => setToastMessage(msg)}
+      />
 
       <EL16Toast
         open={Boolean(toastMessage)}

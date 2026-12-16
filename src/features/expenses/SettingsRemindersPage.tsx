@@ -27,6 +27,7 @@ import {
   EL05Card,
   EL10Switch,
   EL14IconTile,
+  GroupedList,
 } from '../../components/glass';
 import { SettingsSplitLayout } from './SettingsMasterColumn';
 
@@ -85,15 +86,15 @@ export const SettingsRemindersContent: React.FC = () => {
     ) : permissionState === 'denied' ? (
       <EL02Chip tone="warning" label="Blocked in browser" />
     ) : permissionState === 'unsupported' ? (
-      <EL02Chip tone="neutral" label="In-app glass alerts" />
+      <EL02Chip tone="neutral" className="!bg-[var(--field)]" label="In-app glass alerts" />
     ) : (
-      <EL02Chip tone="accent" label="Permission not requested" />
+      <EL02Chip tone="accent" className="!bg-[var(--tint)]" label="Permission not requested" />
     );
 
   return (
-    <div className="grid grid-cols-1 min-[900px]:grid-cols-2 gap-5 min-[1101px]:gap-[28px] items-start min-w-0">
-      {/* Reminder Categories & Permission Card (EL-05) */}
-      <EL05Card padding="lg" className="flex flex-col gap-5 min-w-0">
+    <div className="flex flex-col gap-5 min-w-0 max-w-[760px]">
+      {/* Master Switch & Browser Permission Card (EL-05) */}
+      <EL05Card padding="lg" className="flex flex-col gap-4 min-w-0">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <EL14IconTile>
@@ -102,7 +103,7 @@ export const SettingsRemindersContent: React.FC = () => {
             <div>
               <h2 className="label text-[var(--ct)]">Reminders</h2>
               <p className="caption">
-                Gentle local notifications &amp; glass prompts
+                Local notifications &amp; glass alert prompts
               </p>
             </div>
           </div>
@@ -127,20 +128,18 @@ export const SettingsRemindersContent: React.FC = () => {
             Allow Browser Notifications
           </EL01Button>
         )}
+      </EL05Card>
 
-        <div className="divider" />
-
-        <div className="flex flex-col gap-4">
-          <span className="caption font-bold uppercase tracking-wide">
-            Reminder Types
-          </span>
-
-          <div className="flex items-center gap-3">
-            <EL14IconTile>
+      {/* Reminder Types GroupedList (EL-13) */}
+      <div className="flex flex-col gap-1 min-w-0">
+        <span className="section-header !pt-1">Reminder Types</span>
+        <GroupedList className="soft-shadow">
+          <div className="list-item !h-auto !min-h-[64px] !py-3 flex items-center gap-3.5">
+            <EL14IconTile bgColor="var(--cat-lodging, #8E6BD0)" fgColor="#FFFFFF">
               <Hotel size={17} strokeWidth={2} />
             </EL14IconTile>
             <EL10Switch
-              className="flex-1"
+              className="flex-1 min-w-0"
               checked={prefs.checkin}
               disabled={!prefs.masterEnabled}
               onChange={(checked) => void handleCategoryToggle('checkin', checked)}
@@ -149,12 +148,12 @@ export const SettingsRemindersContent: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center gap-3">
-            <EL14IconTile>
+          <div className="list-item !h-auto !min-h-[64px] !py-3 flex items-center gap-3.5">
+            <EL14IconTile bgColor="var(--thm-4, #2E7D32)" fgColor="#FFFFFF">
               <CheckSquare size={17} strokeWidth={2} />
             </EL14IconTile>
             <EL10Switch
-              className="flex-1"
+              className="flex-1 min-w-0"
               checked={prefs.packing}
               disabled={!prefs.masterEnabled}
               onChange={(checked) => void handleCategoryToggle('packing', checked)}
@@ -163,26 +162,89 @@ export const SettingsRemindersContent: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center gap-3">
-            <EL14IconTile>
-              <Wallet size={17} strokeWidth={2} />
-            </EL14IconTile>
-            <EL10Switch
-              className="flex-1"
-              checked={prefs.budget}
-              disabled={!prefs.masterEnabled}
-              onChange={(checked) => void handleCategoryToggle('budget', checked)}
-              label="Budget alerts (80%+)"
-              description="Alert when spending reaches 80% of a trip budget with daily allowance"
-            />
+          <div className="list-item !h-auto !min-h-[64px] !py-3 flex flex-col items-stretch gap-3">
+            <div className="flex items-center gap-3.5">
+              <EL14IconTile bgColor="#F2A33A" fgColor="#FFFFFF">
+                <Wallet size={17} strokeWidth={2} />
+              </EL14IconTile>
+              <EL10Switch
+                className="flex-1 min-w-0"
+                checked={prefs.budget}
+                disabled={!prefs.masterEnabled}
+                onChange={(checked) => void handleCategoryToggle('budget', checked)}
+                label={`Budget alerts (${prefs.budgetAlertThreshold}%+)`}
+                description={`Alert when spending reaches ${prefs.budgetAlertThreshold}% of a trip budget with daily allowance`}
+              />
+            </div>
+
+            <div className="rounded-[var(--r-field)] bg-[var(--field)] px-3.5 py-3 flex flex-col gap-2.5 sm:ml-[54px]">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="budget-alert-threshold-slider"
+                  className="caption font-bold uppercase tracking-wide"
+                >
+                  Alert Threshold
+                </label>
+                <span className="text-[13px] font-extrabold text-[var(--ct)] tabular-nums">
+                  {prefs.budgetAlertThreshold}% of budget
+                </span>
+              </div>
+
+              <input
+                id="budget-alert-threshold-slider"
+                type="range"
+                min={50}
+                max={100}
+                step={5}
+                disabled={!prefs.masterEnabled || !prefs.budget}
+                value={prefs.budgetAlertThreshold}
+                onChange={(e) =>
+                  void updateReminderPreferences({
+                    budgetAlertThreshold: Number(e.target.value),
+                  })
+                }
+                aria-label="Budget alert threshold percentage"
+                className="w-full h-7 cursor-pointer accent-[var(--accent)] disabled:opacity-40 disabled:cursor-not-allowed"
+              />
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {[70, 75, 80, 85, 90].map((pct) => {
+                  const selected = prefs.budgetAlertThreshold === pct;
+                  return (
+                    <button
+                      key={pct}
+                      type="button"
+                      disabled={!prefs.masterEnabled || !prefs.budget}
+                      onClick={() =>
+                        void updateReminderPreferences({ budgetAlertThreshold: pct })
+                      }
+                      aria-pressed={selected}
+                      style={
+                        selected
+                          ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' }
+                          : undefined
+                      }
+                      className={[
+                        'rounded-[var(--r-small)] bg-[var(--elevated)] py-1.5 min-h-[36px] text-[12px] font-bold tabular-nums transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
+                        selected
+                          ? 'text-[var(--accent)]'
+                          : 'text-[var(--ct2)] hover:text-[var(--ct)]',
+                      ].join(' ')}
+                    >
+                      {pct}%
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <EL14IconTile>
+          <div className="list-item !h-auto !min-h-[64px] !py-3 flex items-center gap-3.5">
+            <EL14IconTile bgColor="var(--cat-transit, #14A39A)" fgColor="#FFFFFF">
               <Download size={17} strokeWidth={2} />
             </EL14IconTile>
             <EL10Switch
-              className="flex-1"
+              className="flex-1 min-w-0"
               checked={prefs.backup}
               disabled={!prefs.masterEnabled}
               onChange={(checked) => void handleCategoryToggle('backup', checked)}
@@ -190,24 +252,26 @@ export const SettingsRemindersContent: React.FC = () => {
               description={`Prompt when no JSON backup exists or after 7 days · ${formatLastBackupLabel(runtimeState.lastBackupAt)}`}
             />
           </div>
+        </GroupedList>
+      </div>
 
-          <div className="divider my-1" />
-
-          <div className="flex items-center justify-between gap-2">
-            <span className="caption font-bold uppercase tracking-wide">
-              Shared Trip Alerts (Opt-in)
-            </span>
-            {!user && (
-              <span className="caption">Sign in to sync alerts</span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3">
-            <EL14IconTile>
+      {/* Shared Trip Alerts GroupedList */}
+      <div className="flex flex-col gap-1 min-w-0">
+        <div className="flex items-center justify-between gap-2 px-4 pt-1 pb-1.5">
+          <span className="text-[12px] font-bold text-[var(--ct2)]">
+            Shared Trip Alerts (Opt-in)
+          </span>
+          {!user && (
+            <span className="caption">Sign in to sync alerts</span>
+          )}
+        </div>
+        <GroupedList className="soft-shadow">
+          <div className="list-item !h-auto !min-h-[64px] !py-3 flex items-center gap-3.5">
+            <EL14IconTile bgColor="var(--cat-flights, #2E86C1)" fgColor="#FFFFFF">
               <UserPlus size={17} strokeWidth={2} />
             </EL14IconTile>
             <EL10Switch
-              className="flex-1"
+              className="flex-1 min-w-0"
               checked={prefs.collabNewMember}
               disabled={!prefs.masterEnabled}
               onChange={(checked) => void handleCollabToggle('collabNewMember', checked)}
@@ -216,12 +280,12 @@ export const SettingsRemindersContent: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center gap-3">
-            <EL14IconTile>
+          <div className="list-item !h-auto !min-h-[64px] !py-3 flex items-center gap-3.5">
+            <EL14IconTile bgColor="var(--thm-6, #6A1B9A)" fgColor="#FFFFFF">
               <MessageSquare size={17} strokeWidth={2} />
             </EL14IconTile>
             <EL10Switch
-              className="flex-1"
+              className="flex-1 min-w-0"
               checked={prefs.collabCommentOnMyStop}
               disabled={!prefs.masterEnabled}
               onChange={(checked) =>
@@ -232,12 +296,12 @@ export const SettingsRemindersContent: React.FC = () => {
             />
           </div>
 
-          <div className="flex items-center gap-3">
-            <EL14IconTile>
+          <div className="list-item !h-auto !min-h-[64px] !py-3 flex items-center gap-3.5">
+            <EL14IconTile bgColor="var(--cat-food, #F08A24)" fgColor="#FFFFFF">
               <Pencil size={17} strokeWidth={2} />
             </EL14IconTile>
             <EL10Switch
-              className="flex-1"
+              className="flex-1 min-w-0"
               checked={prefs.collabChangesToMyItems}
               disabled={!prefs.masterEnabled}
               onChange={(checked) =>
@@ -247,10 +311,10 @@ export const SettingsRemindersContent: React.FC = () => {
               description="Notify when someone edits or removes your stops, expenses, or packing items"
             />
           </div>
-        </div>
-      </EL05Card>
+        </GroupedList>
+      </div>
 
-      {/* Preview Card (EL-05) */}
+      {/* Preview Alerts Card (EL-05) */}
       <EL05Card padding="lg" className="flex flex-col gap-4 min-w-0">
         <div className="flex items-center gap-3">
           <EL14IconTile>
@@ -259,33 +323,38 @@ export const SettingsRemindersContent: React.FC = () => {
           <div>
             <h2 className="label text-[var(--ct)]">Preview Alerts</h2>
             <p className="caption">
-              Test any reminder dialog or budget toast layout right away
+              Test any reminder glass dialog or 340px budget toast
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <EL02Chip
+            className="!bg-[var(--field)]"
             label="Permission prompt"
             icon={<Bell size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('permission')}
           />
           <EL02Chip
+            className="!bg-[var(--field)]"
             label="Check-in today"
             icon={<Hotel size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('checkin')}
           />
           <EL02Chip
+            className="!bg-[var(--field)]"
             label="Pack tonight"
             icon={<CheckSquare size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('packing')}
           />
           <EL02Chip
-            label="80% budget"
+            className="!bg-[var(--field)]"
+            label={`${prefs.budgetAlertThreshold}% budget`}
             icon={<Wallet size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('budget')}
           />
           <EL02Chip
+            className="!bg-[var(--field)]"
             label="Back up trips"
             icon={<Download size={14} strokeWidth={2} />}
             onClick={() => openReminderPreview('backup')}

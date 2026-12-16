@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   Check,
+  ChevronRight,
   Clock,
   FolderInput,
   GripVertical,
@@ -11,8 +12,8 @@ import {
 import type { Expense, Place, PlaceStatus } from '../../db';
 import {
   EL02Chip,
-  EL05Card,
   EL08IconButton,
+  EL14IconTile,
   GlassMenuPortal,
   type GlassChipTone,
 } from '../../components/glass';
@@ -92,101 +93,138 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
   );
 
   return (
-    <EL05Card
+    <div
       draggable={!readOnly}
       onDragStart={!readOnly ? onDragStart : undefined}
       onDragOver={!readOnly ? onDragOver : undefined}
       onDrop={!readOnly ? onDrop : undefined}
       onDragEnd={!readOnly ? onDragEnd : undefined}
       className={[
-        'relative transition-all duration-150 max-[699px]:!p-3.5',
-        !readOnly ? 'cursor-grab active:cursor-grabbing' : '',
+        'list-item relative !py-3 !items-start transition-colors duration-150',
+        !readOnly ? 'hover:bg-[var(--surface)]/50' : '',
         isDragging ? 'opacity-45' : 'opacity-100',
-        isDropTarget ? 'ring-2 ring-[var(--accent)]' : '',
+        isDropTarget ? 'ring-2 ring-inset ring-[var(--accent)] bg-[var(--tint)]/30' : '',
       ].join(' ')}
     >
-      <div className="flex items-start gap-2.5 min-[700px]:gap-3">
-        {/* Drag handle & numbered badge */}
-        <div className="flex flex-col items-center gap-1 min-[700px]:gap-1.5 pt-0.5 text-[var(--ct2)] shrink-0">
-          {!readOnly && (
-            <GripVertical
-              size={15}
-              strokeWidth={2}
-              className="opacity-60 min-[700px]:w-[17px] min-[700px]:h-[17px]"
-            />
-          )}
-          <span className="inline-flex items-center justify-center w-[22px] h-[22px] min-[700px]:w-6 min-[700px]:h-6 rounded-full text-[11px] min-[700px]:text-[12px] font-bold bg-[var(--accent)] text-[var(--on-accent)] tabular-nums">
+      {/* Drag grip + 36px Iris colored IconTile with numbered sequence badge */}
+      <div className="flex items-center gap-1.5 pt-0.5 shrink-0">
+        {!readOnly && (
+          <span
+            aria-hidden="true"
+            className="text-[var(--ct3)] cursor-grab active:cursor-grabbing py-1.5 -ml-1"
+          >
+            <GripVertical size={15} strokeWidth={2} />
+          </span>
+        )}
+        <div className="relative shrink-0">
+          <EL14IconTile bgColor={meta.color} fgColor="#FFFFFF">
+            {getCategoryLucideIcon(place.category, 17)}
+          </EL14IconTile>
+          <span
+            aria-hidden="true"
+            className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold bg-[var(--elevated)] text-[var(--ct)] border border-[var(--divider)] tabular-nums shadow-sm"
+          >
             {index + 1}
           </span>
         </div>
+      </div>
 
-        {/* Center content */}
-        <div className="flex-1 min-w-0">
-          <h3
-            className={[
-              'text-[15px] min-[700px]:text-[16px] font-bold text-[var(--ct)] leading-snug break-words',
-              showStatus && activeStatus === 'cancelled' ? 'line-through opacity-60' : '',
-            ].join(' ')}
-          >
-            {place.name}
-          </h3>
+      {/* Center clickable stop summary */}
+      <div
+        role={!readOnly ? 'button' : undefined}
+        tabIndex={!readOnly ? 0 : undefined}
+        onClick={() => {
+          if (!readOnly && !menuOpen) onEdit(place);
+        }}
+        onKeyDown={(e) => {
+          if (readOnly) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onEdit(place);
+          }
+        }}
+        className={[
+          'flex-1 min-w-0 py-0.5 text-left',
+          !readOnly ? 'cursor-pointer' : '',
+        ].join(' ')}
+      >
+        <h3
+          className={[
+            'text-[15px] min-[700px]:text-[15.5px] font-bold text-[var(--ct)] leading-snug break-words',
+            showStatus && activeStatus === 'cancelled' ? 'line-through opacity-60' : '',
+          ].join(' ')}
+        >
+          {place.name}
+        </h3>
 
-          <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+        <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+          <EL02Chip
+            tone="neutral"
+            label={meta.label}
+            className="!bg-[var(--field)] max-[699px]:!h-[26px] max-[699px]:!px-2.5 max-[699px]:!text-[11.5px]"
+          />
+          {showStatus && (
+            <EL02Chip
+              tone={getStatusChipTone(activeStatus)}
+              icon={getPlaceStatusLucideIcon(activeStatus, 12)}
+              label={statusMeta.label}
+              className={[
+                activeStatus === 'completed'
+                  ? '!bg-[var(--tint)]'
+                  : activeStatus === 'plan'
+                    ? '!bg-[var(--field)]'
+                    : '',
+                'max-[699px]:!h-[26px] max-[699px]:!px-2.5 max-[699px]:!text-[11.5px]',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            />
+          )}
+          {place.time && (
             <EL02Chip
               tone="neutral"
-              icon={getCategoryLucideIcon(place.category, 12)}
-              label={meta.label}
-              className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
+              icon={<Clock size={11} strokeWidth={2} />}
+              label={<span className="tabular-nums">{place.time}</span>}
+              className="!bg-[var(--field)] max-[699px]:!h-[26px] max-[699px]:!px-2.5 max-[699px]:!text-[11.5px]"
             />
-            {showStatus && (
-              <EL02Chip
-                tone={getStatusChipTone(activeStatus)}
-                icon={getPlaceStatusLucideIcon(activeStatus, 12)}
-                label={statusMeta.label}
-                className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
-              />
-            )}
-            {place.time && (
-              <EL02Chip
-                tone="neutral"
-                icon={<Clock size={11} strokeWidth={2} />}
-                label={<span className="tabular-nums">{place.time}</span>}
-                className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
-              />
-            )}
-            <ExpenseBadge
-              expense={linkedExpense}
-              className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
-            />
-          </div>
-
-          {place.notes && (
-            <p className="mt-1.5 text-[13px] text-[var(--ct2)] line-clamp-2">
-              {place.notes}
-            </p>
           )}
-
-          {(lastEditedLabel || onOpenComments) && (
-            <div className="mt-2 flex items-center justify-between gap-2 min-w-0">
-              <span className="caption truncate">
-                {lastEditedLabel ?? ''}
-              </span>
-              {onOpenComments && (
-                <CommentTriggerButton
-                  compact
-                  count={commentCount}
-                  hasUnread={hasUnreadComments}
-                  ariaLabel={`Comments for ${place.name}`}
-                  onClick={() => onOpenComments(place)}
-                />
-              )}
-            </div>
-          )}
+          <ExpenseBadge
+            expense={linkedExpense}
+            className="max-[699px]:!h-[26px] max-[699px]:!px-2.5 max-[699px]:!text-[11.5px]"
+          />
         </div>
 
-        {/* Overflow menu button (EL-08) */}
-        {!readOnly && (
-          <div ref={menuContainerRef} className="relative shrink-0">
+        {place.notes && (
+          <p className="mt-1.5 text-[13px] text-[var(--ct2)] line-clamp-2">
+            {place.notes}
+          </p>
+        )}
+
+        {(lastEditedLabel || onOpenComments) && (
+          <div
+            className="mt-2 flex items-center justify-between gap-2 min-w-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="caption truncate">
+              {lastEditedLabel ?? ''}
+            </span>
+            {onOpenComments && (
+              <CommentTriggerButton
+                compact
+                count={commentCount}
+                hasUnread={hasUnreadComments}
+                ariaLabel={`Comments for ${place.name}`}
+                onClick={() => onOpenComments(place)}
+              />
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Trailing actions: Overflow menu + subtle chevron */}
+      {!readOnly && (
+        <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
+          <div ref={menuContainerRef} className="relative">
             <EL08IconButton
               variant="ghost"
               aria-label="Stop options"
@@ -311,8 +349,14 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
               </button>
             </GlassMenuPortal>
           </div>
-        )}
-      </div>
-    </EL05Card>
+          <ChevronRight
+            size={17}
+            strokeWidth={2}
+            className="text-[var(--ct3)] shrink-0 -mr-1 pointer-events-none"
+            aria-hidden="true"
+          />
+        </div>
+      )}
+    </div>
   );
 };

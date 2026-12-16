@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Calendar,
   CheckSquare,
@@ -21,8 +21,8 @@ import {
 } from 'lucide-react';
 import {
   EL01Button,
-  EL05Card,
   EL14IconTile,
+  GroupedList,
 } from '../../components/glass';
 
 interface OnboardingStep {
@@ -50,27 +50,27 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description:
       'Plan trips, map your stops and track every expense in one calm place.',
     ctaLabel: 'Continue',
-    heroIcon: <Plane size={38} strokeWidth={2} />,
+    heroIcon: <Plane size={42} strokeWidth={2} />,
     chips: [
       {
         label: 'Day plans',
         icon: <Calendar size={14} strokeWidth={2} />,
-        positionClass: 'top-5 left-5',
+        positionClass: 'top-4 left-4 min-[700px]:top-7 min-[700px]:left-7',
       },
       {
         label: 'Flights',
         icon: <Plane size={14} strokeWidth={2} />,
-        positionClass: 'top-6 right-5',
+        positionClass: 'top-5 right-4 min-[700px]:top-9 min-[700px]:right-7',
       },
       {
         label: 'Stays',
         icon: <Hotel size={14} strokeWidth={2} />,
-        positionClass: 'bottom-6 left-5',
+        positionClass: 'bottom-5 left-4 min-[700px]:bottom-9 min-[700px]:left-7',
       },
       {
         label: 'Packing',
         icon: <CheckSquare size={14} strokeWidth={2} />,
-        positionClass: 'bottom-5 right-5',
+        positionClass: 'bottom-4 right-4 min-[700px]:bottom-7 min-[700px]:right-7',
       },
     ],
     features: [
@@ -97,27 +97,27 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description:
       'Add places from Google Maps, organize each day effortlessly, and preview your route.',
     ctaLabel: 'Continue',
-    heroIcon: <MapPin size={38} strokeWidth={2} />,
+    heroIcon: <MapPin size={42} strokeWidth={2} />,
     chips: [
       {
         label: 'Places',
         icon: <MapPin size={14} strokeWidth={2} />,
-        positionClass: 'top-5 left-5',
+        positionClass: 'top-4 left-4 min-[700px]:top-7 min-[700px]:left-7',
       },
       {
         label: 'Routes',
         icon: <Navigation size={14} strokeWidth={2} />,
-        positionClass: 'top-6 right-5',
+        positionClass: 'top-5 right-4 min-[700px]:top-9 min-[700px]:right-7',
       },
       {
         label: 'Dining',
         icon: <Utensils size={14} strokeWidth={2} />,
-        positionClass: 'bottom-6 left-5',
+        positionClass: 'bottom-5 left-4 min-[700px]:bottom-9 min-[700px]:left-7',
       },
       {
         label: 'Transit',
         icon: <TrainFront size={14} strokeWidth={2} />,
-        positionClass: 'bottom-5 right-5',
+        positionClass: 'bottom-4 right-4 min-[700px]:bottom-7 min-[700px]:right-7',
       },
     ],
     features: [
@@ -144,27 +144,27 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description:
       'Log purchases abroad with custom exchange rates, category breakdowns, and live totals.',
     ctaLabel: 'Continue',
-    heroIcon: <Wallet size={38} strokeWidth={2} />,
+    heroIcon: <Wallet size={42} strokeWidth={2} />,
     chips: [
       {
         label: 'FX Rates',
         icon: <RefreshCw size={14} strokeWidth={2} />,
-        positionClass: 'top-5 left-5',
+        positionClass: 'top-4 left-4 min-[700px]:top-7 min-[700px]:left-7',
       },
       {
         label: 'Multi-currency',
         icon: <Globe size={14} strokeWidth={2} />,
-        positionClass: 'top-6 right-5',
+        positionClass: 'top-5 right-4 min-[700px]:top-9 min-[700px]:right-7',
       },
       {
         label: 'Daily spend',
         icon: <TrendingUp size={14} strokeWidth={2} />,
-        positionClass: 'bottom-6 left-5',
+        positionClass: 'bottom-5 left-4 min-[700px]:bottom-9 min-[700px]:left-7',
       },
       {
         label: 'CSV export',
         icon: <Download size={14} strokeWidth={2} />,
-        positionClass: 'bottom-5 right-5',
+        positionClass: 'bottom-4 right-4 min-[700px]:bottom-7 min-[700px]:right-7',
       },
     ],
     features: [
@@ -191,27 +191,27 @@ const ONBOARDING_STEPS: OnboardingStep[] = [
     description:
       'Your trips live safely on your device in IndexedDB, with optional Google cloud sync and JSON backups.',
     ctaLabel: 'Get started',
-    heroIcon: <Cloud size={38} strokeWidth={2} />,
+    heroIcon: <Cloud size={42} strokeWidth={2} />,
     chips: [
       {
         label: 'Offline ready',
         icon: <ShieldCheck size={14} strokeWidth={2} />,
-        positionClass: 'top-5 left-5',
+        positionClass: 'top-4 left-4 min-[700px]:top-7 min-[700px]:left-7',
       },
       {
         label: 'Cloud sync',
         icon: <Cloud size={14} strokeWidth={2} />,
-        positionClass: 'top-6 right-5',
+        positionClass: 'top-5 right-4 min-[700px]:top-9 min-[700px]:right-7',
       },
       {
         label: 'JSON backup',
         icon: <Download size={14} strokeWidth={2} />,
-        positionClass: 'bottom-6 left-5',
+        positionClass: 'bottom-5 left-4 min-[700px]:bottom-9 min-[700px]:left-7',
       },
       {
         label: 'CSV sheets',
         icon: <FileText size={14} strokeWidth={2} />,
-        positionClass: 'bottom-5 right-5',
+        positionClass: 'bottom-4 right-4 min-[700px]:bottom-7 min-[700px]:right-7',
       },
     ],
     features: [
@@ -260,41 +260,82 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
     };
   }, [open]);
 
-  if (!open) return null;
-
   const step = ONBOARDING_STEPS[stepIndex] ?? ONBOARDING_STEPS[0];
   const isFirst = stepIndex === 0;
   const isLast = stepIndex === ONBOARDING_STEPS.length - 1;
 
-  const handleContinue = () => {
+  const handleContinue = useCallback(() => {
     if (isLast) {
       onComplete();
     } else {
       setStepIndex((prev) => Math.min(ONBOARDING_STEPS.length - 1, prev + 1));
     }
-  };
+  }, [isLast, onComplete]);
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     setStepIndex((prev) => Math.max(0, prev - 1));
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onComplete();
+      } else if (e.key === 'ArrowRight') {
+        handleContinue();
+      } else if (e.key === 'ArrowLeft') {
+        handleBack();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onComplete, handleContinue, handleBack]);
+
+  if (!open) return null;
 
   const renderHeroCard = (compactPhone = false) => (
-    <EL05Card
-      padding="lg"
+    <div
+      style={{
+        borderRadius: 'var(--r-popup)',
+      }}
       className={[
-        'relative flex items-center justify-center overflow-hidden',
-        compactPhone ? 'h-[260px] w-full' : 'h-[400px] w-full',
+        'relative flex items-center justify-center overflow-hidden glass g-dialog soft-shadow w-full p-6',
+        compactPhone ? 'h-[236px]' : 'h-[400px] min-[1101px]:h-[456px]',
       ].join(' ')}
     >
-      {/* Accent circle icon */}
-      <span
-        className="w-24 h-24 rounded-full flex items-center justify-center soft-shadow transition-transform duration-300"
+      {/* Subtle radial accent ambiance behind glass */}
+      <div
+        aria-hidden="true"
         style={{
-          backgroundColor: 'var(--accent)',
+          background:
+            'radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 20%, transparent) 0%, transparent 66%)',
+        }}
+        className="pointer-events-none absolute inset-0"
+      />
+
+      {/* Accent circle icon (200px on large screens, 128px on phone) */}
+      <span
+        className={[
+          'relative rounded-full flex items-center justify-center transition-transform duration-300',
+          compactPhone ? 'w-32 h-32' : 'w-[200px] h-[200px]',
+        ].join(' ')}
+        style={{
+          background:
+            'linear-gradient(180deg, color-mix(in srgb, var(--accent) 84%, #fff), var(--accent))',
           color: 'var(--on-accent)',
+          boxShadow:
+            'inset 0 0 0 1px rgba(255,255,255,0.22), 0 16px 44px color-mix(in srgb, var(--accent) 42%, transparent)',
         }}
       >
-        {step.heroIcon}
+        <span
+          className={
+            compactPhone
+              ? 'inline-flex items-center justify-center'
+              : 'inline-flex items-center justify-center scale-[1.55]'
+          }
+        >
+          {step.heroIcon}
+        </span>
       </span>
 
       {/* Four floating glass icon chips (EL-02) */}
@@ -302,7 +343,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
         <span
           key={chip.label}
           className={[
-            'chip glass g-sec gap-1.5 absolute text-[var(--ct)] whitespace-nowrap',
+            'chip glass g-sec soft-shadow gap-1.5 absolute text-[var(--ct)] whitespace-nowrap',
             chip.positionClass,
           ].join(' ')}
         >
@@ -312,12 +353,12 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
           <span>{chip.label}</span>
         </span>
       ))}
-    </EL05Card>
+    </div>
   );
 
   const renderDots = () => (
     <div
-      className="flex items-center justify-center min-[700px]:justify-start gap-2"
+      className="flex items-center justify-center min-[700px]:justify-start gap-1.5"
       role="tablist"
       aria-label="Onboarding steps"
     >
@@ -331,7 +372,7 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
             aria-selected={active}
             aria-label={`Step ${idx + 1} of ${ONBOARDING_STEPS.length}`}
             onClick={() => setStepIndex(idx)}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[28px] px-1 rounded-full cursor-pointer"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[26px] px-1 rounded-full cursor-pointer"
           >
             <span
               className={[
@@ -360,52 +401,70 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
       }}
       className="fixed inset-0 z-[1350] flex flex-col overflow-y-auto px-5 min-[700px]:px-8"
     >
-      {/* Top Row: Skip Pill Top Right */}
-      <div className="w-full max-w-[980px] mx-auto flex items-center justify-end pt-1 pb-3 shrink-0">
+      {/* Top Row: Step counter on phone + Skip Pill Top Right */}
+      <div className="w-full max-w-[1040px] mx-auto flex items-center justify-between min-[700px]:justify-end pt-1 pb-3 shrink-0">
+        <span
+          className="min-[700px]:hidden caption font-bold uppercase tracking-wide"
+          style={{ color: 'var(--accent)' }}
+        >
+          Step {stepIndex + 1} of {ONBOARDING_STEPS.length}
+        </span>
         <EL01Button variant="glass" size="sm" onClick={onComplete}>
           Skip
         </EL01Button>
       </div>
 
       {/* Phone Layout (< 700px) */}
-      <div className="flex-1 flex flex-col justify-between gap-6 pb-2 min-[700px]:hidden">
-        <div className="flex flex-col gap-6">
+      <div className="flex-1 flex flex-col justify-between gap-5 pb-2 min-[700px]:hidden">
+        <div className="flex flex-col gap-5">
           {renderHeroCard(true)}
 
-          <div className="flex flex-col gap-3 px-1">
-            <h1 className="title text-[var(--ct)]">
+          <div className="flex flex-col gap-2.5 px-1">
+            <h1 className="large-title text-[var(--ct)]">
               {step.title}
             </h1>
-            <p className="text-[15px] font-medium text-[var(--ct2)] leading-relaxed">
+            <p className="text-[14.5px] font-medium text-[var(--ct2)] leading-relaxed">
               {step.description}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-col gap-5 pt-2">
+        <div className="flex flex-col gap-3.5 pt-2">
           {renderDots()}
-          <EL01Button variant="primary" fullWidth onClick={handleContinue}>
-            {step.ctaLabel}
-          </EL01Button>
+          <div className="flex items-center gap-2.5">
+            {!isFirst && (
+              <EL01Button variant="glass" onClick={handleBack} className="shrink-0">
+                Back
+              </EL01Button>
+            )}
+            <EL01Button
+              variant="primary"
+              fullWidth
+              onClick={handleContinue}
+              className="flex-1"
+            >
+              {step.ctaLabel}
+            </EL01Button>
+          </div>
         </div>
       </div>
 
-      {/* Tablet & Desktop Split Layout (>= 700px; stacked in tablet portrait, 2-col in tablet landscape & desktop) */}
+      {/* Tablet & Desktop Split Layout (>= 700px) */}
       <div className="hidden min-[700px]:flex flex-1 items-center justify-center py-4">
-        <div className="w-full max-w-[560px] min-[900px]:max-w-[980px] grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] gap-7 min-[900px]:gap-8 min-[1101px]:gap-12 items-center">
-          {/* Left: Glass Hero Card */}
+        <div className="w-full max-w-[580px] min-[900px]:max-w-[1040px] grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] gap-7 min-[900px]:gap-9 min-[1101px]:gap-14 items-center">
+          {/* Left: Large Glass Hero Card with 200px accent circle & 4 floating glass chips */}
           <div className="min-w-0">{renderHeroCard(false)}</div>
 
-          {/* Right: Step N of 4, Title, Description, 3 Feature Rows, Dots, Back / Continue */}
+          {/* Right: Step N of 4, 46px Title, Description, 3 Feature Rows, Dots, Back / Continue */}
           <div className="flex flex-col gap-5 min-w-0">
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2.5">
               <span
                 className="caption font-bold uppercase tracking-wide"
                 style={{ color: 'var(--accent)' }}
               >
                 Step {stepIndex + 1} of {ONBOARDING_STEPS.length}
               </span>
-              <h1 className="title text-[var(--ct)]">
+              <h1 className="text-[34px] leading-[40px] min-[900px]:text-[46px] min-[900px]:leading-[52px] font-extrabold tracking-[-0.025em] text-[var(--ct)]">
                 {step.title}
               </h1>
               <p className="text-[15px] font-medium text-[var(--ct2)] leading-relaxed">
@@ -413,14 +472,14 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
               </p>
             </div>
 
-            <div className="flex flex-col gap-2.5">
+            <GroupedList className="soft-shadow">
               {step.features.map((feat) => (
-                <EL05Card
+                <div
                   key={feat.title}
-                  className="!px-4 !py-3 flex items-center gap-3.5"
+                  className="list-item !h-auto !min-h-[62px] !py-3 flex items-center gap-3.5"
                 >
                   <EL14IconTile>{feat.icon}</EL14IconTile>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="text-[14px] font-bold text-[var(--ct)] leading-snug">
                       {feat.title}
                     </div>
@@ -428,11 +487,11 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
                       {feat.detail}
                     </div>
                   </div>
-                </EL05Card>
+                </div>
               ))}
-            </div>
+            </GroupedList>
 
-            <div className="pt-1 flex flex-col gap-4">
+            <div className="pt-1 flex flex-col gap-3.5">
               {renderDots()}
               <div className="flex items-center gap-3">
                 {!isFirst && (

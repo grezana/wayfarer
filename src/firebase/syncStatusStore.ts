@@ -23,6 +23,7 @@ export interface CollabConflictToastEvent {
   actorName: string;
   message: string;
   entityKey: string;
+  onUndo?: () => Promise<void>;
 }
 
 interface LocalEditRecord {
@@ -118,7 +119,7 @@ function computeSnapshot(): SyncStatusSnapshot {
       queuedCount,
       inFlightCount,
       hasFirestorePendingWrites: firestorePendingWrites,
-      label: queuedCount > 0 ? `Offline - ${queuedCount} queued` : 'Offline',
+      label: queuedCount > 0 ? `Offline ${queuedCount} queued` : 'Offline',
     };
   }
   if (queuedCount > 0 || inFlightCount > 0 || firestorePendingWrites) {

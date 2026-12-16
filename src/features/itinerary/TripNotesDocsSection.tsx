@@ -9,8 +9,13 @@ import {
   ShieldCheck,
   Ticket,
   Trash2,
+  WalletCards,
 } from 'lucide-react';
 import type { DocumentType, Trip, TripDocument } from '../../db';
+import {
+  clearActiveEditingEntity,
+  setActiveEditingEntity,
+} from '../../firebase/syncStatusStore';
 import {
   EL01Button,
   EL03Input,
@@ -29,6 +34,7 @@ interface TripNotesDocsSectionProps {
     id: number,
     changes: Partial<Pick<Trip, 'notes' | 'documents'>>
   ) => Promise<void>;
+  onOpenWallet?: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -79,6 +85,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   compact = false,
   readOnly = false,
   onUpdateTrip,
+  onOpenWallet,
   onNotify,
 }) => {
   const [notes, setNotes] = useState(trip.notes ?? '');
@@ -90,11 +97,38 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
   const [docRef, setDocRef] = useState('');
   const [docDetails, setDocDetails] = useState('');
   const [savingDoc, setSavingDoc] = useState(false);
+  const [copiedDocId, setCopiedDocId] = useState<string | null>(null);
+
+  const prevTripIdRef = React.useRef<number | undefined>(trip.id);
 
   useEffect(() => {
-    setNotes(trip.notes ?? '');
-    setNotesDirty(false);
-  }, [trip.id, trip.notes]);
+    const tripChanged = prevTripIdRef.current !== trip.id;
+    prevTripIdRef.current = trip.id;
+    if (tripChanged || !notesDirty) {
+      setNotes(trip.notes ?? '');
+      if (tripChanged) {
+        setNotesDirty(false);
+        setCopiedDocId(null);
+      }
+    }
+  }, [trip.id, trip.notes, notesDirty]);
+
+  useEffect(() => {
+    if (!trip.cloudId) return;
+    const entityKey = `trip:${trip.cloudId}`;
+    if (!readOnly && notesDirty) {
+      setActiveEditingEntity(entityKey, ['notes']);
+      return () => clearActiveEditingEntity(entityKey);
+    }
+    clearActiveEditingEntity(entityKey);
+    return undefined;
+  }, [trip.cloudId, readOnly, notesDirty]);
+
+  useEffect(() => {
+    if (!copiedDocId) return;
+    const timer = window.setTimeout(() => setCopiedDocId(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copiedDocId]);
 
   const documents = trip.documents ?? [];
 
@@ -142,9 +176,10 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
     onNotify('Document removed');
   };
 
-  const handleCopyRef = async (refText: string) => {
+  const handleCopyRef = async (docId: string, refText: string) => {
     try {
       await navigator.clipboard.writeText(refText);
+      setCopiedDocId(docId);
       onNotify(`Copied "${refText}"`);
     } catch {
       onNotify('Unable to copy');
@@ -155,18 +190,30 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
     <div className="grid grid-cols-1 gap-4 items-start">
       {/* Bookings & Documents Card (EL-05) */}
       <EL05Card>
-        <div className="flex items-center justify-between gap-2 mb-3.5">
+        <div className="flex items-center justify-between gap-2 mb-3.5 flex-wrap">
           <h3 className="label text-[var(--ct)]">Bookings &amp; Documents</h3>
-          {!readOnly && (
-            <EL01Button
-              size="sm"
-              variant="tinted"
-              startIcon={<Plus size={16} strokeWidth={2} />}
-              onClick={() => setDocDialogOpen(true)}
-            >
-              Add
-            </EL01Button>
-          )}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenWallet && (
+              <EL01Button
+                size="sm"
+                variant="glass"
+                startIcon={<WalletCards size={15} strokeWidth={2} />}
+                onClick={onOpenWallet}
+              >
+                Wallet
+              </EL01Button>
+            )}
+            {!readOnly && (
+              <EL01Button
+                size="sm"
+                variant="tinted"
+                startIcon={<Plus size={16} strokeWidth={2} />}
+                onClick={() => setDocDialogOpen(true)}
+              >
+                Add
+              </EL01Button>
+            )}
+          </div>
         </div>
 
         {documents.length === 0 ? (
@@ -184,7 +231,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                   key={doc.id}
                   className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5 flex items-start gap-3"
                 >
-                  <EL14IconTile>
+                  <EL14IconTile bgColor={meta.color} fgColor="#FFFFFF">
                     {meta.icon}
                   </EL14IconTile>
 
@@ -196,12 +243,16 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                     {doc.reference && (
                       <button
                         type="button"
-                        onClick={() => void handleCopyRef(doc.reference!)}
+                        onClick={() => void handleCopyRef(doc.id, doc.reference!)}
                         aria-label={`Copy reference ${doc.reference}`}
-                        className="chip gap-1.5 bg-[var(--surface)] text-[var(--accent)] font-mono mt-2 cursor-pointer border-0 transition-transform active:scale-95"
+                        className="chip gap-1.5 max-w-full bg-[var(--tint)] text-[var(--accent)] font-mono mt-2 cursor-pointer border-0 transition-transform active:scale-95"
                       >
-                        <span>Ref: {doc.reference}</span>
-                        <Copy size={12} strokeWidth={2} />
+                        <span className="truncate">Ref: {doc.reference}</span>
+                        {copiedDocId === doc.id ? (
+                          <Check size={12} strokeWidth={2.4} className="shrink-0" />
+                        ) : (
+                          <Copy size={12} strokeWidth={2} className="shrink-0" />
+                        )}
                       </button>
                     )}
 

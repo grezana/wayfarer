@@ -203,16 +203,6 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
           </span>
         </button>
 
-        {/* Primary Action (EL-01) */}
-        <GlassButton
-          variant="primary"
-          fullWidth
-          startIcon={<Plus size={18} strokeWidth={2} />}
-          onClick={onNewTrip}
-        >
-          New trip
-        </GlassButton>
-
         {/* Navigation List */}
         <nav
           ref={nav.trackRef}
@@ -276,7 +266,18 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
         </nav>
       </div>
 
-      <div className="caption font-bold px-2">Offline-ready PWA</div>
+      {/* Primary Action at Bottom (EL-01) */}
+      <div className="flex flex-col gap-2.5">
+        <div className="caption font-bold px-2">Offline-ready PWA</div>
+        <GlassButton
+          variant="primary"
+          fullWidth
+          startIcon={<Plus size={18} strokeWidth={2} />}
+          onClick={onNewTrip}
+        >
+          New trip
+        </GlassButton>
+      </div>
     </aside>
   );
 };
@@ -313,16 +314,6 @@ export const GlassIconRail: React.FC<GlassIconRailProps> = ({
             <Compass size={20} strokeWidth={2} />
           </GlassIconTile>
         </button>
-
-        {/* New trip action (EL-08) */}
-        <GlassIconButton
-          variant="accent"
-          aria-label="New trip"
-          title="New trip"
-          onClick={onNewTrip}
-        >
-          <Plus size={20} strokeWidth={2} />
-        </GlassIconButton>
 
         {/* Rail Nav Items */}
         <nav
@@ -392,6 +383,16 @@ export const GlassIconRail: React.FC<GlassIconRailProps> = ({
           })}
         </nav>
       </div>
+
+      {/* New trip action at Bottom (EL-08) */}
+      <GlassIconButton
+        variant="accent"
+        aria-label="New trip"
+        title="New trip"
+        onClick={onNewTrip}
+      >
+        <Plus size={20} strokeWidth={2} />
+      </GlassIconButton>
     </aside>
   );
 };

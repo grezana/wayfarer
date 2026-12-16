@@ -23,6 +23,10 @@ import PushPinIcon from '@mui/icons-material/PushPin';
 import RadioButtonUncheckedRoundedIcon from '@mui/icons-material/RadioButtonUncheckedRounded';
 import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
+import {
+  formatDatePreference,
+  formatTimePreference,
+} from '../../db/settingsStorage';
 import type { ExpenseCategory, PlaceCategory, PlaceStatus } from '../../db';
 import { getLocalISODate } from '../../utils/localDate';
 
@@ -37,49 +41,49 @@ export const PLACE_CATEGORIES: CategoryMeta[] = [
   {
     value: 'sightseeing',
     label: 'Sightseeing',
-    color: '#006A6A',
+    color: 'var(--thm-1, #00796B)',
     icon: <CameraAltIcon fontSize="small" />,
   },
   {
     value: 'food',
     label: 'Food & Drink',
-    color: '#C25900',
+    color: 'var(--cat-food, #F08A24)',
     icon: <RestaurantIcon fontSize="small" />,
   },
   {
     value: 'lodging',
     label: 'Lodging',
-    color: '#5B4B8A',
+    color: 'var(--cat-lodging, #8E6BD0)',
     icon: <HotelIcon fontSize="small" />,
   },
   {
     value: 'flights',
     label: 'Flights',
-    color: '#0277BD',
+    color: 'var(--cat-flights, #2E86C1)',
     icon: <FlightIcon fontSize="small" />,
   },
   {
     value: 'transit',
     label: 'Transit',
-    color: '#006493',
+    color: 'var(--cat-transit, #14A39A)',
     icon: <DirectionsTransitIcon fontSize="small" />,
   },
   {
     value: 'activity',
     label: 'Activity',
-    color: '#2E6B3E',
+    color: 'var(--thm-4, #2E7D32)',
     icon: <LocalActivityIcon fontSize="small" />,
   },
   {
     value: 'shopping',
     label: 'Shopping',
-    color: '#A83256',
+    color: 'var(--thm-6, #6A1B9A)',
     icon: <ShoppingBagIcon fontSize="small" />,
   },
   {
     value: 'other',
     label: 'Other',
-    color: '#4A6363',
+    color: 'var(--accent)',
     icon: <PushPinIcon fontSize="small" />,
   },
 ];
@@ -205,11 +209,7 @@ export function getDateForTripDay(startDate: string, dayNumber: number): string 
   const base = new Date(`${startDate}T00:00:00`);
   if (Number.isNaN(base.getTime())) return `Day ${dayNumber}`;
   base.setDate(base.getDate() + (dayNumber - 1));
-  return base.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
+  return formatDatePreference(base, { includeYear: false, includeWeekday: true });
 }
 
 export function getISODateForTripDay(startDate: string, dayNumber: number): string {
@@ -226,14 +226,7 @@ export function getISODateForTripDay(startDate: string, dayNumber: number): stri
 
 export function formatTime12h(time24?: string): string {
   if (!time24) return '';
-  const parts = time24.split(':');
-  if (parts.length < 2) return time24;
-  const hours = Number(parts[0]);
-  const minutes = Number(parts[1]);
-  if (Number.isNaN(hours) || Number.isNaN(minutes)) return time24;
-  const period = hours >= 12 ? 'PM' : 'AM';
-  const h12 = hours % 12 === 0 ? 12 : hours % 12;
-  return `${String(h12).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
+  return formatTimePreference(time24, { padHour12: true, fallback: time24 });
 }
 
 export function computeFlightDuration(depTime?: string, arrTime?: string): string | null {
@@ -257,13 +250,7 @@ export function computeFlightDuration(depTime?: string, arrTime?: string): strin
 
 export function formatShortDisplayDate(isoDate?: string): string {
   if (!isoDate) return '';
-  const parsed = new Date(`${isoDate}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return isoDate;
-  return parsed.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  return formatDatePreference(isoDate, { includeYear: true });
 }
 
 export function computeNights(checkInDate?: string, checkOutDate?: string): number | null {

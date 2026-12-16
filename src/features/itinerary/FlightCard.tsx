@@ -10,11 +10,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { Expense, Place } from '../../db';
+import { useDisplayPreferences, usePrivacyMode } from '../../db/settingsStorage';
 import {
   EL01Button,
   EL02Chip,
   EL05Card,
   EL08IconButton,
+  EL14IconTile,
   EL15GlassDialog,
   GlassMenuPortal,
 } from '../../components/glass';
@@ -68,6 +70,8 @@ export const FlightCard: React.FC<FlightCardProps> = ({
   const [menuOpen, setMenuOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  useDisplayPreferences();
+  const { maskMoney } = usePrivacyMode();
 
   const flight = place.flightDetails;
   const airline = flight?.airline || place.name;
@@ -120,7 +124,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
           <div className="flex items-center gap-1 min-[700px]:gap-1.5 shrink-0">
             <EL02Chip
               tone="neutral"
-              className="max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
+              className="!bg-[var(--field)] max-[699px]:!h-[28px] max-[699px]:!px-2.5 max-[699px]:!text-[12px]"
               label={<span className="tabular-nums">{dateLabel}</span>}
             />
 
@@ -309,10 +313,11 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         onClose={() => setDetailsOpen(false)}
         phoneCentered
         compact
+        maxWidth={460}
         headerIcon={
-          <span className="inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 bg-[var(--accent)] text-[var(--on-accent)]">
+          <EL14IconTile bgColor="var(--cat-flights, #2E86C1)" fgColor="#FFFFFF">
             <Plane size={17} strokeWidth={2} />
-          </span>
+          </EL14IconTile>
         }
         title={airline}
         subtitle={`${flightNumber ? `${flightNumber} · ` : ''}${dateLabel}`}
@@ -341,31 +346,39 @@ export const FlightCard: React.FC<FlightCardProps> = ({
         }
       >
         <div className="flex flex-col gap-2.5 pt-0.5">
-          <div className="rounded-[var(--r-field)] bg-[var(--field)] px-3.5 py-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <div>
-              <div className="text-[21px] font-extrabold tracking-[-0.02em] text-[var(--ct)] leading-tight">
+          <div className="rounded-[var(--r-field)] bg-[var(--field)] px-3.5 py-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5">
+            <div className="min-w-0">
+              <div className="text-[22px] font-extrabold tracking-[-0.02em] text-[var(--ct)] leading-tight truncate">
                 {from}
               </div>
-              <div className="caption font-medium tabular-nums mt-0.5">
-                {depTime || '--:--'}
+              <div className="mt-0.5 inline-flex items-center gap-1 caption font-semibold tabular-nums">
+                <PlaneTakeoff size={12} strokeWidth={2} />
+                <span>{depTime || '--:--'}</span>
               </div>
             </div>
 
-            <div className="text-center px-2">
-              <Plane size={16} strokeWidth={2} className="mx-auto text-[var(--accent)]" />
+            <div className="flex flex-col items-center min-w-[78px] px-1">
+              <div className="w-full flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--ct3)] shrink-0" />
+                <span className="flex-1 border-t border-dashed border-[var(--divider)]" />
+                <Plane size={15} strokeWidth={2} className="text-[var(--cat-flights,#2E86C1)] shrink-0" />
+                <span className="flex-1 border-t border-dashed border-[var(--divider)]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--cat-flights,#2E86C1)] shrink-0" />
+              </div>
               {duration && (
-                <div className="caption font-semibold mt-0.5 tabular-nums">
+                <div className="caption font-semibold mt-1 tabular-nums">
                   {duration}
                 </div>
               )}
             </div>
 
-            <div className="text-right">
-              <div className="text-[21px] font-extrabold tracking-[-0.02em] text-[var(--ct)] leading-tight">
+            <div className="min-w-0 text-right">
+              <div className="text-[22px] font-extrabold tracking-[-0.02em] text-[var(--ct)] leading-tight truncate">
                 {to}
               </div>
-              <div className="caption font-medium tabular-nums mt-0.5">
-                {arrTime || '--:--'}
+              <div className="mt-0.5 inline-flex items-center justify-end gap-1 caption font-semibold tabular-nums">
+                <PlaneLanding size={12} strokeWidth={2} />
+                <span>{arrTime || '--:--'}</span>
               </div>
             </div>
           </div>
@@ -376,7 +389,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                 label: 'EXPENSE',
                 value:
                   linkedExpense && linkedExpense.amount > 0
-                    ? formatCurrency(linkedExpense.amount, linkedExpense.currency)
+                    ? maskMoney(formatCurrency(linkedExpense.amount, linkedExpense.currency))
                     : 'Not set',
               },
               {

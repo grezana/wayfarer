@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Cloud,
   Compass,
+  FolderOpen,
   Plus,
   Search,
   Share2,
@@ -32,8 +33,8 @@ import {
 } from '../expenses/expenseCategories';
 import {
   EL01Button,
+  EL02Chip,
   EL03Input,
-  EL04Segmented,
   EL05Card,
   EL06StatTile,
   EL08Fab,
@@ -59,6 +60,12 @@ interface DeletedTripSnapshot {
 }
 
 type TripDateFilter = 'upcoming' | 'completed' | 'all';
+
+const DATE_FILTER_OPTIONS: Array<{ value: TripDateFilter; label: string }> = [
+  { value: 'upcoming', label: 'Upcoming' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'all', label: 'All' },
+];
 
 export const TripsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -136,6 +143,7 @@ export const TripsPage: React.FC = () => {
     const totalSpent = allExpenses.reduce((sum, exp) => {
       const parentTrip = tripById.get(exp.tripId);
       if (!parentTrip) return sum + (Number(exp.amount) || 0);
+      if (!canViewTripBudget(parentTrip, user?.uid)) return sum;
       return (
         sum +
         convertExpenseToDisplayCurrency(
@@ -148,7 +156,10 @@ export const TripsPage: React.FC = () => {
     }, 0);
 
     const hasConvertedTrips = trips.some(
-      (t) => t.currency && t.currency.toUpperCase() !== primaryCurrency
+      (t) =>
+        canViewTripBudget(t, user?.uid) &&
+        t.currency &&
+        t.currency.toUpperCase() !== primaryCurrency
     );
     const pct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
 
@@ -287,47 +298,53 @@ export const TripsPage: React.FC = () => {
   return (
     <div className="flex flex-1 flex-col gap-5">
       {trips.length === 0 ? (
-        <EL05Card className="mt-2 border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-3.5 py-8">
+        <EL05Card className="mt-2 max-w-[540px] w-full mx-auto border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-4 py-10 px-6">
           <div
-            className="w-16 h-16 rounded-full flex items-center justify-center"
+            className="w-20 h-20 rounded-full flex items-center justify-center"
             style={{
-              backgroundColor: 'var(--accent)',
+              background:
+                'linear-gradient(180deg, color-mix(in srgb, var(--accent) 84%, #fff), var(--accent))',
               color: 'var(--on-accent)',
+              boxShadow: '0 10px 28px color-mix(in srgb, var(--accent) 40%, transparent)',
             }}
           >
-            <Compass size={30} strokeWidth={2} />
+            <Compass size={34} strokeWidth={2} />
           </div>
-          <h2 className="label text-[var(--ct)]">No trips yet</h2>
-          <p className="max-w-[340px] text-[14px] text-[var(--ct2)]">
-            Start planning your next getaway with day-by-day itineraries, offline maps, and expense tracking.
-          </p>
-          <div className="mt-1 flex flex-col items-center gap-2.5">
+          <div className="flex flex-col items-center gap-1.5">
+            <h2 className="large-title text-[var(--ct)]">No trips yet</h2>
+            <p className="max-w-[360px] text-[14px] font-medium text-[var(--ct2)] leading-relaxed">
+              Plan your next getaway with day-by-day itineraries, offline maps, and multi-currency budgets.
+            </p>
+          </div>
+          <div className="mt-1 flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full max-w-[380px]">
             <EL01Button
               variant="primary"
+              fullWidth
               startIcon={<Plus size={18} strokeWidth={2} />}
               onClick={handleOpenCreate}
             >
               Plan a trip
             </EL01Button>
 
-            <button
-              type="button"
-              onClick={() => navigate('/settings/backup')}
-              className="text-[13px] font-bold text-[var(--accent)] hover:underline px-3 h-[var(--h-btn)] inline-flex items-center bg-transparent border-0 cursor-pointer"
-            >
-              or restore from a JSON backup
-            </button>
-
             <EL01Button
               variant="glass"
-              size="sm"
-              startIcon={<Sparkles size={15} strokeWidth={2} />}
-              onClick={handleLoadSamples}
-              loading={seeding}
+              fullWidth
+              startIcon={<FolderOpen size={17} strokeWidth={2} />}
+              onClick={() => navigate('/settings/backup')}
             >
-              Load Sample Trips
+              Restore JSON
             </EL01Button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleLoadSamples}
+            disabled={seeding}
+            className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent)] hover:underline px-3 h-9 bg-transparent border-0 cursor-pointer disabled:opacity-50"
+          >
+            <Sparkles size={14} strokeWidth={2} />
+            <span>{seeding ? 'Loading sample trips...' : 'or load sample trips'}</span>
+          </button>
         </EL05Card>
       ) : (
         <>
@@ -343,6 +360,7 @@ export const TripsPage: React.FC = () => {
               label="Total budget"
               prefix={portfolioStats.budgetParts.currencyLabel}
               value={portfolioStats.budgetParts.numberText}
+              fitToWidth
               subtitle={
                 portfolioStats.hasConvertedTrips
                   ? `In ${defaultCurrency} · ${trips.length} ${trips.length === 1 ? 'trip' : 'trips'}`
@@ -354,25 +372,30 @@ export const TripsPage: React.FC = () => {
               label="Spent so far"
               prefix={portfolioStats.spentParts.currencyLabel}
               value={portfolioStats.spentParts.numberText}
+              fitToWidth
               subtitle={`${portfolioStats.pct}% of total budget`}
               icon={<TrendingUp size={18} strokeWidth={2} />}
             />
           </div>
 
-          {/* Filter Row (EL-04) + Phone Search Button (EL-08) */}
+          {/* Filter Chips (EL-02) + Phone Search Button (EL-08) */}
           <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex-1 min-w-0 min-[700px]:max-w-[420px]">
-                <EL04Segmented
-                  ariaLabel="Filter trips by date"
-                  value={dateFilter}
-                  onChange={setDateFilter}
-                  options={[
-                    { value: 'upcoming', label: 'Upcoming', ariaLabel: 'Upcoming trips' },
-                    { value: 'completed', label: 'Completed', ariaLabel: 'Completed trips' },
-                    { value: 'all', label: 'All', ariaLabel: 'All trips' },
-                  ]}
-                />
+            <div className="flex items-center justify-between gap-2.5">
+              <div
+                role="group"
+                aria-label="Filter trips by date"
+                className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5 min-w-0"
+              >
+                {DATE_FILTER_OPTIONS.map((option) => (
+                  <EL02Chip
+                    key={option.value}
+                    label={option.label}
+                    ariaLabel={`${option.label} trips`}
+                    selected={dateFilter === option.value}
+                    glass={dateFilter !== option.value}
+                    onClick={() => setDateFilter(option.value)}
+                  />
+                ))}
               </div>
 
               <div className="min-[700px]:hidden shrink-0">
@@ -474,7 +497,7 @@ export const TripsPage: React.FC = () => {
               </div>
             </EL05Card>
           ) : (
-            <div className="grid grid-cols-1 min-[700px]:grid-cols-2 min-[960px]:grid-cols-3 gap-4 min-[1101px]:gap-5 items-stretch">
+            <div className="grid grid-cols-1 min-[700px]:grid-cols-2 min-[1101px]:grid-cols-3 gap-4 min-[1101px]:gap-5 items-stretch">
               {filteredTrips.map((trip) => (
                 <TripCard
                   key={trip.id}
@@ -494,7 +517,7 @@ export const TripsPage: React.FC = () => {
                 type="button"
                 onClick={handleOpenCreate}
                 style={{ borderRadius: 'var(--r-card)', borderColor: 'var(--divider)' }}
-                className="hidden min-[700px]:flex flex-col items-center justify-center gap-3 min-h-[208px] border-2 border-dashed p-5 text-center bg-transparent cursor-pointer transition-colors duration-150 hover:bg-[var(--surface)]"
+                className="hidden min-[700px]:flex flex-col items-center justify-center gap-3 min-h-[208px] border-2 border-dashed p-5 text-center bg-transparent cursor-pointer transition-all duration-150 hover:bg-[var(--surface)] active:scale-[0.98]"
               >
                 <span
                   className="inline-flex items-center justify-center w-12 h-12 rounded-full"

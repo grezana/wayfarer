@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Expense } from '../../db';
+import { usePrivacyMode } from '../../db/settingsStorage';
 import { EL02Chip } from '../../components/glass';
 import { formatCurrency } from '../trips/tripCovers';
 
@@ -9,6 +10,7 @@ interface ExpenseBadgeProps {
 }
 
 export const ExpenseBadge: React.FC<ExpenseBadgeProps> = ({ expense, className = '' }) => {
+  const { maskMoney } = usePrivacyMode();
   if (!expense || expense.amount <= 0) {
     return null;
   }
@@ -16,10 +18,10 @@ export const ExpenseBadge: React.FC<ExpenseBadgeProps> = ({ expense, className =
   return (
     <EL02Chip
       tone="accent"
-      className={className}
+      className={['!bg-[var(--tint)]', className].filter(Boolean).join(' ')}
       label={
         <span className="tabular-nums">
-          {formatCurrency(expense.amount, expense.currency)}
+          {maskMoney(formatCurrency(expense.amount, expense.currency))}
         </span>
       }
     />

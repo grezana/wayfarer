@@ -11,6 +11,7 @@ export interface GlassChipProps {
   icon?: React.ReactNode;
   tone?: GlassChipTone;
   selected?: boolean;
+  glass?: boolean;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   size?: 'sm' | 'md';
   className?: string;
@@ -57,11 +58,17 @@ export const GlassChip: React.FC<GlassChipProps> = ({
   icon,
   tone = 'neutral',
   selected = false,
+  glass = false,
   onClick,
   className = '',
   ariaLabel,
 }) => {
-  const style = getToneStyle(tone, selected);
+  const toneStyle = getToneStyle(tone, selected);
+  const style =
+    glass && !selected
+      ? { color: toneStyle.color }
+      : toneStyle;
+  const glassClass = glass && !selected ? 'glass g-sec' : '';
 
   if (onClick) {
     return (
@@ -73,6 +80,7 @@ export const GlassChip: React.FC<GlassChipProps> = ({
         style={style}
         className={[
           'chip gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border-0 transition-transform duration-150 active:scale-[0.96]',
+          glassClass,
           className,
         ]
           .filter(Boolean)
@@ -88,7 +96,7 @@ export const GlassChip: React.FC<GlassChipProps> = ({
     <span
       aria-label={ariaLabel}
       style={style}
-      className={['chip gap-1.5 whitespace-nowrap shrink-0', className]
+      className={['chip gap-1.5 whitespace-nowrap shrink-0', glassClass, className]
         .filter(Boolean)
         .join(' ')}
     >

@@ -1,24 +1,42 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Activity,
   History,
   Luggage,
   MapPin,
   MessageSquare,
+  Send,
   StickyNote,
+  Trash2,
   Users,
   Wallet,
 } from 'lucide-react';
 import {
+  isTripOwner,
+  useCommentActions,
   useTripActivity,
+  useTripComments,
   type ActivityTargetType,
   type Trip,
+  type TripComment,
   type TripRole,
 } from '../../db';
 import { useAuth } from '../../firebase/AuthContext';
-import { formatRelativeTime } from '../../firebase/syncStatusStore';
+import {
+  formatRelativeTime,
+  getCommentLastReadAt,
+  markCommentThreadRead,
+  useCommentReadVersion,
+} from '../../firebase/syncStatusStore';
 import { useMemberProfiles } from '../../firebase/useMemberProfiles';
-import { EL01Button, EL02Chip, EL05Card, EL14IconTile, EL15GlassDialog } from '../glass';
+import {
+  EL01Button,
+  EL02Chip,
+  EL03Input,
+  EL04Segmented,
+  EL05Card,
+  EL14IconTile,
+  EL15GlassDialog,
+} from '../glass';
 import { MemberAvatar } from './MemberAvatarStack';
 
 function getTargetBadge(targetType: ActivityTargetType): {
@@ -40,7 +58,7 @@ function getTargetBadge(targetType: ActivityTargetType): {
     case 'invite':
       return { icon: <Users size={12} strokeWidth={2.2} />, color: 'var(--accent)' };
     default:
-      return { icon: <Activity size={12} strokeWidth={2.2} />, color: 'var(--accent)' };
+      return { icon: <History size={12} strokeWidth={2.2} />, color: 'var(--accent)' };
   }
 }
 
@@ -186,15 +204,107 @@ interface TripActivitySheetProps {
   open: boolean;
   trip: Trip;
   role: TripRole | null;
+  canEdit?: boolean;
   onClose: () => void;
+  onNotify?: (message: string) => void;
 }
 
 export const TripActivitySheet: React.FC<TripActivitySheetProps> = ({
   open,
   trip,
   role,
+  canEdit = false,
   onClose,
+  onNotify,
 }) => {
+  const { user } = useAuth();
+  const [tab, setTab] = useState<'activity' | 'comments'>('activity');
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const allComments = useTripComments(trip.id);
+  const commentReadVersion = useCommentReadVersion();
+  const { addComment, deleteComment } = useCommentActions(trip);
+
+  const tripLevelComments = useMemo(() => {
+    if (!trip.cloudId) return [];
+    return allComments.filter(
+      (c) => !c.deleted && c.targetType === 'trip' && c.targetId === trip.cloudId
+    );
+  }, [allComments, trip.cloudId]);
+
+  const hasUnreadComments = useMemo(() => {
+    if (!trip.cloudId || tripLevelComments.length === 0) return false;
+    void commentReadVersion;
+    const lastReadAt = getCommentLastReadAt(trip.cloudId, 'trip', trip.cloudId);
+    return tripLevelComments.some(
+      (c) => c.authorId !== user?.uid && c.createdAt > lastReadAt
+    );
+  }, [trip.cloudId, tripLevelComments, user?.uid, commentReadVersion]);
+
+  const authorUids = useMemo(
+    () => Array.from(new Set(tripLevelComments.map((c) => c.authorId).filter(Boolean))),
+    [tripLevelComments]
+  );
+  const commentProfiles = useMemberProfiles(authorUids);
+  const owner = isTripOwner(trip, user?.uid);
+
+  useEffect(() => {
+    if (!open) {
+      setDraft('');
+      return;
+    }
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || tab !== 'comments' || !trip.cloudId) return;
+    const latestCreatedAt = tripLevelComments.reduce(
+      (max, c) => (c.createdAt > max ? c.createdAt : max),
+      0
+    );
+    markCommentThreadRead(
+      trip.cloudId,
+      'trip',
+      trip.cloudId,
+      Math.max(Date.now(), latestCreatedAt + 1)
+    );
+  }, [open, tab, trip.cloudId, tripLevelComments]);
+
+  const handleSubmitComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = draft.trim();
+    if (!trimmed || !trip.cloudId || !canEdit || sending) return;
+
+    setSending(true);
+    try {
+      await addComment('trip', trip.cloudId, trimmed, trip.name);
+      setDraft('');
+      markCommentThreadRead(trip.cloudId, 'trip', trip.cloudId, Date.now() + 1);
+    } catch {
+      onNotify?.('Could not post comment. Please try again.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleDeleteComment = async (comment: TripComment) => {
+    const key = comment.cloudId ?? String(comment.id ?? '');
+    if (!key || deletingId) return;
+    setDeletingId(key);
+    try {
+      await deleteComment(comment);
+      onNotify?.('Comment deleted');
+    } catch {
+      onNotify?.('Could not delete comment.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <EL15GlassDialog
       open={open}
@@ -202,19 +312,145 @@ export const TripActivitySheet: React.FC<TripActivitySheetProps> = ({
       maxWidth={480}
       headerIcon={
         <EL14IconTile>
-          <History size={18} strokeWidth={2} />
+          {tab === 'comments' ? (
+            <MessageSquare size={18} strokeWidth={2} />
+          ) : (
+            <History size={18} strokeWidth={2} />
+          )}
         </EL14IconTile>
       }
-      title="Trip Activity"
-      subtitle={`Recent updates in "${trip.name}"`}
+      title={tab === 'comments' ? 'Trip Comments' : 'Trip Activity'}
+      subtitle={`Collaboration in "${trip.name}"`}
       footer={
-        <EL01Button variant="primary" fullWidth onClick={onClose}>
-          Close
-        </EL01Button>
+        tab === 'comments' && canEdit ? (
+          <form
+            onSubmit={(e) => void handleSubmitComment(e)}
+            className="flex items-center gap-2 w-full"
+          >
+            <div className="flex-1 min-w-0">
+              <EL03Input
+                placeholder="Write a trip comment..."
+                aria-label="Write a trip comment"
+                maxLength={500}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+            </div>
+            <EL01Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              loading={sending}
+              disabled={!draft.trim() || sending}
+              startIcon={<Send size={14} strokeWidth={2} />}
+            >
+              Send
+            </EL01Button>
+          </form>
+        ) : (
+          <EL01Button variant="primary" fullWidth onClick={onClose}>
+            Close
+          </EL01Button>
+        )
       }
     >
-      <div className="py-1">
-        <TripActivityList trip={trip} role={role} maxItems={50} />
+      <div className="py-1 flex flex-col gap-3">
+        <EL04Segmented
+          ariaLabel="Activity and Comments"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'activity', label: 'Activity' },
+            {
+              value: 'comments',
+              ariaLabel: hasUnreadComments ? 'Comments (unread)' : 'Comments',
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <span>Comments</span>
+                  {hasUnreadComments && tab !== 'comments' && (
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shrink-0"
+                    />
+                  )}
+                </span>
+              ),
+            },
+          ]}
+        />
+
+        {tab === 'activity' ? (
+          <TripActivityList trip={trip} role={role} maxItems={50} />
+        ) : tripLevelComments.length === 0 ? (
+          <div className="py-6 text-center flex flex-col items-center gap-2">
+            <EL14IconTile>
+              <MessageSquare size={18} strokeWidth={2} />
+            </EL14IconTile>
+            <div className="label text-[var(--ct)]">No trip comments yet</div>
+            <p className="caption max-w-[240px]">
+              {canEdit
+                ? 'Start a group note or tap the comment icon on any stop.'
+                : 'Comments posted by trip editors will appear here.'}
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {tripLevelComments.map((comment, idx) => {
+              const key = comment.cloudId ?? String(comment.id ?? idx);
+              const profile = commentProfiles[comment.authorId];
+              const isMe = comment.authorId === user?.uid;
+              const authorName =
+                profile?.displayName ||
+                comment.authorName ||
+                (isMe ? 'You' : 'Member');
+              const photoURL = isMe
+                ? profile?.photoURL || user?.photoURL || undefined
+                : profile?.photoURL;
+              const canDelete = canEdit && (owner || isMe);
+
+              return (
+                <div
+                  key={key}
+                  className="rounded-[var(--r-field)] bg-[var(--surface)] px-3.5 py-2.5 flex items-start gap-2.5"
+                >
+                  <MemberAvatar
+                    uid={comment.authorId}
+                    name={authorName}
+                    photoURL={photoURL}
+                    size={28}
+                    ringColor="var(--dialog)"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[13px] font-bold text-[var(--ct)] truncate">
+                        {authorName}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className="text-[11px] text-[var(--ct2)] tabular-nums">
+                          {formatRelativeTime(comment.createdAt, nowMs)}
+                        </span>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            aria-label="Delete comment"
+                            disabled={deletingId === key}
+                            onClick={() => void handleDeleteComment(comment)}
+                            className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--ct2)] hover:text-[var(--danger)] hover:bg-[var(--field)] bg-transparent border-0 cursor-pointer transition-colors"
+                          >
+                            <Trash2 size={12.5} strokeWidth={2} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="mt-0.5 text-[13px] text-[var(--ct)] whitespace-pre-wrap break-words leading-snug">
+                      {comment.text}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </EL15GlassDialog>
   );

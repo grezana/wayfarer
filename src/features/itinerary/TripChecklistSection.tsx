@@ -2,6 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { ListChecks, Plus, Trash2 } from 'lucide-react';
 import { useChecklist, type ChecklistItem } from '../../db';
 import {
+  clearActiveEditingEntity,
+  setActiveEditingEntity,
+} from '../../firebase/syncStatusStore';
+import {
   EL01Button,
   EL02Chip,
   EL03Input,
@@ -9,6 +13,7 @@ import {
   EL07ProgressBar,
   EL14IconTile,
   EL16Toast,
+  GroupedList,
 } from '../../components/glass';
 import { SwipeableChecklistItem } from './SwipeableChecklistItem';
 
@@ -61,6 +66,15 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
     setDeletedItemSnapshot(null);
     setToastMessage(null);
   }, [tripId]);
+
+  useEffect(() => {
+    if (readOnly || editingId === null) return;
+    const editingItem = items.find((i) => i.id === editingId);
+    if (!editingItem?.cloudId) return;
+    const entityKey = `packing:${editingItem.cloudId}`;
+    setActiveEditingEntity(entityKey, ['text']);
+    return () => clearActiveEditingEntity(entityKey);
+  }, [readOnly, editingId, items]);
 
   const completedCount = items.filter((i) => i.completed).length;
   const progress = items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
@@ -154,6 +168,7 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
           <h3 className="label text-[var(--ct)]">Packing</h3>
           <EL02Chip
             tone={allPacked ? 'accent' : 'neutral'}
+            className={allPacked ? '!bg-[var(--tint)]' : '!bg-[var(--field)]'}
             label={
               <span className="tabular-nums">
                 {completedCount} / {items.length} packed
@@ -224,7 +239,7 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
             </span>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <GroupedList className="divide-y divide-[var(--divider)]">
             {items.map((item, idx) => {
               const isEditing = !readOnly && item.id !== undefined && editingId === item.id;
               return (
@@ -259,7 +274,7 @@ export const TripChecklistSection: React.FC<TripChecklistSectionProps> = ({
                 />
               );
             })}
-          </div>
+          </GroupedList>
         </div>
       )}
 

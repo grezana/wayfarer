@@ -295,7 +295,7 @@
       "type": "object",
       "properties": {
         "role": { "type": "string", "enum": ["editor", "viewer"] },
-        "token": { "type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "token": { "type": "string", "minLength": 16, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "revoked": { "type": "boolean" },
         "useCount": { "type": "integer" },

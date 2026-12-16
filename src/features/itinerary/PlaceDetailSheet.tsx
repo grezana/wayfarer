@@ -82,8 +82,9 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
               <div className="flex flex-wrap items-center gap-1.5 mb-2">
                 <EL02Chip
                   tone="neutral"
+                  className="!bg-[var(--field)]"
                   icon={
-                    <span className="text-[var(--accent)]">
+                    <span style={{ color: meta.color }}>
                       {getCategoryLucideIcon(place.category, 14)}
                     </span>
                   }
@@ -99,6 +100,11 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                           ? 'danger'
                           : 'neutral'
                     }
+                    className={
+                      place.status !== 'completed' && place.status !== 'cancelled'
+                        ? '!bg-[var(--field)]'
+                        : undefined
+                    }
                     icon={getPlaceStatusLucideIcon(place.status, 13)}
                     label={statusMeta.label}
                   />
@@ -106,6 +112,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
 
                 <EL02Chip
                   tone="neutral"
+                  className="!bg-[var(--field)]"
                   label={
                     place.day === 0
                       ? 'Saved Idea'
@@ -116,6 +123,7 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
                 {place.time && (
                   <EL02Chip
                     tone="neutral"
+                    className="!bg-[var(--field)]"
                     icon={<Clock size={13} strokeWidth={2} />}
                     label={<span className="tabular-nums">{place.time}</span>}
                   />

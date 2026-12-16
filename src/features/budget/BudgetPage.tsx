@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Check,
   Eye,
+  EyeOff,
   Filter,
   Info,
   Lock,
@@ -17,6 +18,7 @@ import {
 import {
   canEditTrip,
   canViewTripBudget,
+  db,
   useExpenses,
   usePlaces,
   useTripComments,
@@ -27,6 +29,12 @@ import {
   type NewPlace,
   type Place,
 } from '../../db';
+import {
+  formatDatePreference,
+  useDisplayPreferences,
+  usePrivacyMode,
+  useReminderPreferences,
+} from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
 import {
   clearActiveEditingEntity,
@@ -49,25 +57,39 @@ import {
   EL02Chip,
   EL05Card,
   EL07ProgressBar,
+  EL07ProgressRing,
   EL08Fab,
   EL08IconButton,
   EL14IconTile,
+  EL15GlassDialog,
   EL16Toast,
   GlassMenuPortal,
   GlassSelect,
+  GroupedList,
+  GroupedListRow,
 } from '../../components/glass';
 import { formatCurrency, getTripDurationDays, splitFormattedCurrency } from '../trips/tripCovers';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
   EXPENSE_CATEGORIES,
-  convertExpenseToDisplayCurrency,
+  convertExpenseWithLockedFxToDisplayCurrency,
   convertTripBudgetToCurrency,
   getEffectiveExchangeRatesForTarget,
   getExpenseCategoryLucideIcon,
   getExpenseCategoryMeta,
   getReferenceRate,
 } from '../expenses/expenseCategories';
-import { QuickExpenseSheet } from '../expenses/QuickExpenseSheet';
+import {
+  resolveExpenseExtras,
+  saveExpenseExtras,
+  useExpenseExtrasMap,
+  type ExpenseReceiptThumbnail,
+} from '../expenses/expenseExtras';
+import { getLocalISODate } from '../../utils/localDate';
+import {
+  QuickExpenseSheet,
+  type QuickExpenseExtrasInput,
+} from '../expenses/QuickExpenseSheet';
 import {
   PlaceFormDialog,
   type PlaceExpenseInput,
@@ -77,6 +99,12 @@ import {
   mapPlaceCategoryToExpenseCategory,
 } from '../itinerary/placeCategories';
 import { ExchangeRatesDialog } from './ExchangeRatesDialog';
+import {
+  formatRatesAsOfLabel,
+  getTripFxLockMeta,
+  recordTripFxRatesAsOf,
+  useFxCacheState,
+} from './fxCache';
 import {
   BudgetCharts,
   type CategoryChartDatum,
@@ -96,6 +124,12 @@ export const BudgetPage: React.FC = () => {
   const { user } = useAuth();
   const { trips, isLoading: tripsLoading, updateTrip } = useTrips();
   const { defaultCurrency } = useCurrencyPreference();
+  const { prefs: reminderPrefs } = useReminderPreferences();
+  const { prefs: displayPrefs } = useDisplayPreferences();
+  const { privacyMode, isPeeking, effectiveHidden, togglePeek, maskMoney } =
+    usePrivacyMode();
+  const fxCache = useFxCacheState();
+  const expenseExtrasMap = useExpenseExtrasMap();
 
   const paramTripId = searchParams.get('tripId');
   const activeTripId = useMemo(() => {
@@ -147,6 +181,10 @@ export const BudgetPage: React.FC = () => {
   const [ratesDialogOpen, setRatesDialogOpen] = useState(false);
   const [activeCommentTarget, setActiveCommentTarget] =
     useState<CommentTargetContext | null>(null);
+  const [viewingReceipt, setViewingReceipt] = useState<{
+    receipt: ExpenseReceiptThumbnail;
+    title: string;
+  } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [selectedCategory, setSelectedCategory] = useState<'all' | ExpenseCategory>('all');
@@ -256,9 +294,8 @@ export const BudgetPage: React.FC = () => {
     const dayTotals: Record<string, number> = {};
 
     expenses.forEach((exp) => {
-      const converted = convertExpenseToDisplayCurrency(
-        exp.amount,
-        exp.currency,
+      const converted = convertExpenseWithLockedFxToDisplayCurrency(
+        exp,
         activeTrip,
         displayCurrency
       );
@@ -279,10 +316,7 @@ export const BudgetPage: React.FC = () => {
     const dayChart: DailyChartDatum[] = Object.entries(dayTotals)
       .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
       .map(([date, amount]) => {
-        const parsed = new Date(`${date}T00:00:00`);
-        const label = Number.isNaN(parsed.getTime())
-          ? date
-          : parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const label = formatDatePreference(date, { includeYear: false });
         return {
           date,
           label,
@@ -295,30 +329,157 @@ export const BudgetPage: React.FC = () => {
       categoryData: catChart,
       dailyData: dayChart,
     };
-  }, [expenses, activeTrip, displayCurrency]);
+  }, [expenses, activeTrip, displayCurrency, displayPrefs.dateFormat]);
 
   const configuredRateEntries = useMemo(
     () => Object.entries(effectiveRates).filter(([, val]) => val > 0),
     [effectiveRates]
   );
 
+  const tripFxMeta = useMemo(
+    () => getTripFxLockMeta(fxCache, activeTrip),
+    [fxCache, activeTrip]
+  );
+  const cachedBaseRates = fxCache.byBase[displayCurrency];
+  const fxRatesAsOf =
+    tripFxMeta?.asOf ??
+    cachedBaseRates?.asOf ??
+    (configuredRateEntries.length > 0 ? activeTrip?.updatedAt ?? null : null);
+  const fxRatesAsOfLabel = formatRatesAsOfLabel(fxRatesAsOf);
+  const hasOfflineFxCache = Boolean(cachedBaseRates) || configuredRateEntries.length > 0;
+
   const budget = activeTrip
     ? convertTripBudgetToCurrency(activeTrip, displayCurrency)
     : 0;
+  const warnThreshold = reminderPrefs.budgetAlertThreshold ?? 80;
   const remaining = budget - totalSpent;
   const ratio = budget > 0 ? totalSpent / budget : 0;
   const rawPct = budget > 0 ? ratio * 100 : 0;
   const isOverBudget = budget > 0 && totalSpent > budget;
-  const isNearBudget = budget > 0 && rawPct >= 80 && !isOverBudget;
+  const isNearBudget = budget > 0 && rawPct >= warnThreshold && !isOverBudget;
 
-  const handleSaveExpense = async (data: NewExpense, existingId?: number) => {
+  const dailyPaceInfo = useMemo(() => {
+    if (!activeTrip) return null;
+    const totalDays = Math.max(1, getTripDurationDays(activeTrip.startDate, activeTrip.endDate));
+    const todayISO = getLocalISODate(0);
+    const cleanStart = activeTrip.startDate?.replace(/\s*\([^)]*\)/g, '').trim() ?? '';
+    const cleanEnd = activeTrip.endDate?.replace(/\s*\([^)]*\)/g, '').trim() || cleanStart;
+    const startMs = new Date(`${cleanStart}T00:00:00`).getTime();
+    const endMs = new Date(`${cleanEnd}T00:00:00`).getTime();
+    const todayMs = new Date(`${todayISO}T00:00:00`).getTime();
+    const DAY_MS = 1000 * 60 * 60 * 24;
+
+    const validDates = !Number.isNaN(startMs) && !Number.isNaN(endMs) && !Number.isNaN(todayMs);
+    let phase: 'upcoming' | 'active' | 'done' = 'active';
+    let daysLeft = totalDays;
+    let daysElapsed = 1;
+    let daysUntilStart = 0;
+
+    if (validDates) {
+      if (todayMs < startMs) {
+        phase = 'upcoming';
+        daysLeft = totalDays;
+        daysUntilStart = Math.max(1, Math.round((startMs - todayMs) / DAY_MS));
+      } else if (todayMs > endMs) {
+        phase = 'done';
+        daysLeft = 0;
+        daysElapsed = totalDays;
+      } else {
+        phase = 'active';
+        daysLeft = Math.max(0, Math.round((endMs - todayMs) / DAY_MS));
+        daysElapsed = Math.max(1, Math.round((todayMs - startMs) / DAY_MS) + 1);
+      }
+    }
+
+    const plannedDaily = budget > 0 ? budget / totalDays : 0;
+    const avgActualDaily = totalSpent / Math.max(1, daysElapsed);
+    const remainingAllowancePerDay =
+      budget > 0 && remaining > 0 ? remaining / Math.max(1, daysLeft) : 0;
+
+    const headlineAmount =
+      budget <= 0
+        ? avgActualDaily
+        : phase === 'done' || isOverBudget
+          ? avgActualDaily
+          : remainingAllowancePerDay;
+
+    const isPaceHigh =
+      budget > 0 &&
+      phase === 'active' &&
+      !isOverBudget &&
+      !isNearBudget &&
+      avgActualDaily > plannedDaily * 1.1;
+
+    let statusLabel = 'On track';
+    let statusTone: 'success' | 'warning' | 'danger' | 'neutral' = 'success';
+    if (budget <= 0) {
+      statusLabel = 'No cap set';
+      statusTone = 'neutral';
+    } else if (isOverBudget) {
+      statusLabel = 'Over budget';
+      statusTone = 'danger';
+    } else if (isNearBudget || isPaceHigh) {
+      statusLabel = isNearBudget ? 'Near limit' : 'Watch pace';
+      statusTone = 'warning';
+    }
+
+    const daysLeftLabel =
+      phase === 'upcoming'
+        ? `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} planned`
+        : phase === 'done'
+          ? `Trip done · ${totalDays}d`
+          : daysLeft === 0
+            ? 'Last day'
+            : `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`;
+
+    const footnoteLeft =
+      budget <= 0
+        ? `Avg ${maskMoney(formatCurrency(avgActualDaily, displayCurrency).replace(/\.00$/, ''))}/day`
+        : phase === 'upcoming'
+          ? `Starts in ${daysUntilStart}d`
+          : `Avg ${maskMoney(formatCurrency(avgActualDaily, displayCurrency).replace(/\.00$/, ''))}/day spent`;
+
+    const ringTone: 'accent' | 'warning' | 'danger' =
+      isOverBudget ? 'danger' : isNearBudget || isPaceHigh ? 'warning' : 'accent';
+
+    const paceDisplay = `${maskMoney(
+      formatCurrency(
+        headlineAmount >= 10 ? Math.round(headlineAmount) : headlineAmount,
+        displayCurrency
+      ).replace(/\.00$/, '')
+    )}/day`;
+
+    return {
+      paceDisplay,
+      daysLeftLabel,
+      statusLabel,
+      statusTone,
+      footnoteLeft,
+      totalDays,
+      ringTone,
+    };
+  }, [activeTrip, budget, displayCurrency, isNearBudget, isOverBudget, maskMoney, remaining, totalSpent]);
+
+  const handleSaveExpense = async (
+    data: NewExpense,
+    existingId?: number,
+    extras?: QuickExpenseExtrasInput
+  ) => {
     if (!canEdit) return;
     setDeletedExpenseSnapshot(null);
     if (existingId !== undefined) {
       await updateExpense(existingId, data);
+      if (extras) {
+        const updatedRow = await db.expenses.get(existingId);
+        await saveExpenseExtras(updatedRow ?? existingId, extras);
+      }
       setToastMessage('Expense updated');
     } else {
-      await addExpense(data);
+      const createdId = await addExpense(data);
+      if (extras && createdId) {
+        const createdRow = await db.expenses.get(createdId);
+        await saveExpenseExtras(createdRow ?? createdId, extras);
+      }
       setToastMessage('Expense added');
     }
   };
@@ -486,6 +647,7 @@ export const BudgetPage: React.FC = () => {
           {!canEdit && (
             <EL02Chip
               tone="neutral"
+              className="!bg-[var(--field)]"
               icon={<Eye size={12} strokeWidth={2.2} />}
               label="View only"
             />
@@ -531,6 +693,21 @@ export const BudgetPage: React.FC = () => {
             menuMaxWidth={248}
           />
 
+          {privacyMode && (
+            <EL08IconButton
+              variant="glass"
+              aria-label={isPeeking ? 'Hide amounts' : 'Reveal amounts temporarily'}
+              title={isPeeking ? 'Hide amounts' : 'Reveal amounts'}
+              onClick={togglePeek}
+            >
+              {isPeeking ? (
+                <EyeOff size={17} strokeWidth={2} />
+              ) : (
+                <Eye size={17} strokeWidth={2} />
+              )}
+            </EL08IconButton>
+          )}
+
           {canEdit ? (
             <EL01Button
               variant="glass"
@@ -543,21 +720,29 @@ export const BudgetPage: React.FC = () => {
           ) : (
             <EL02Chip
               tone="neutral"
+              className="!bg-[var(--field)]"
               icon={<Eye size={12} strokeWidth={2.2} />}
               label="View only"
             />
           )}
         </div>
 
-        {/* Phone/Tablet Portrait quick rate chips (Tablet Landscape & Desktop show dedicated FX card) */}
-        {configuredRateEntries.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 min-[900px]:hidden">
+        {/* Phone & Tablet quick rate chips + per-trip lock metadata (Desktop >1100px shows dedicated FX card) */}
+        {(configuredRateEntries.length > 0 || fxRatesAsOf !== null) && (
+          <div className="flex flex-wrap items-center gap-1.5 min-[1101px]:hidden">
+            <EL02Chip
+              tone="accent"
+              onClick={canEdit ? () => setRatesDialogOpen(true) : undefined}
+              className="!bg-[var(--tint)] max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
+              icon={<Lock size={11} strokeWidth={2.2} />}
+              label={`Rates as of ${fxRatesAsOfLabel}`}
+            />
             {configuredRateEntries.map(([code, rate]) => (
               <EL02Chip
                 key={code}
                 tone="neutral"
                 onClick={canEdit ? () => setRatesDialogOpen(true) : undefined}
-                className="max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
+                className="!bg-[var(--field)] max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
                 label={
                   <span className="tabular-nums">
                     1 {displayCurrency} = {rate} {code}
@@ -580,8 +765,8 @@ export const BudgetPage: React.FC = () => {
           </EL14IconTile>
           <div className="min-w-0 flex-1 break-words leading-snug">
             <strong>Over budget!</strong> You have exceeded your{' '}
-            {formatCurrency(budget, displayCurrency)} budget by{' '}
-            {formatCurrency(Math.abs(remaining), displayCurrency)} (
+            {maskMoney(formatCurrency(budget, displayCurrency))} budget by{' '}
+            {maskMoney(formatCurrency(Math.abs(remaining), displayCurrency))} (
             {Math.round(rawPct)}%).
           </div>
         </div>
@@ -597,7 +782,7 @@ export const BudgetPage: React.FC = () => {
           </EL14IconTile>
           <div className="min-w-0 flex-1 break-words leading-snug">
             <strong>Heads up — {Math.round(rawPct)}% of budget used.</strong> Only{' '}
-            {formatCurrency(remaining, displayCurrency)} remaining.
+            {maskMoney(formatCurrency(remaining, displayCurrency))} remaining.
           </div>
         </div>
       )}
@@ -627,8 +812,8 @@ export const BudgetPage: React.FC = () => {
         </div>
       )}
 
-      {/* Row 1: Total Card (+ Tablet Landscape / Desktop FX Card; Tablet Portrait hides FX Card) */}
-      <div className="grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-3 min-[700px]:gap-4 items-stretch min-w-0">
+      {/* Row 1: Total Card + Daily Pace Card (+ Desktop FX Card; FX Card hidden on Phone & Tablet) */}
+      <div className="grid grid-cols-1 min-[700px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] min-[1101px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1.05fr)_minmax(0,1fr)] gap-3 min-[700px]:gap-4 items-stretch min-w-0">
         {/* Total Spent Card (EL-05) */}
         <EL05Card className="min-w-0 flex flex-col justify-between gap-2.5 min-[700px]:gap-4 max-[699px]:!p-3.5">
           <div className="min-w-0">
@@ -637,12 +822,17 @@ export const BudgetPage: React.FC = () => {
               {budget > 0 && (
                 <EL02Chip
                   tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
-                  className="max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
+                  className={[
+                    !isOverBudget && !isNearBudget ? '!bg-[var(--tint)]' : '',
+                    'max-[699px]:!px-2.5 max-[699px]:!text-[11px]',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   label={
                     <span className="tabular-nums">
                       {remaining >= 0
-                        ? `${formatCurrency(remaining, displayCurrency)} left`
-                        : `${formatCurrency(Math.abs(remaining), displayCurrency)} over`}
+                        ? `${maskMoney(formatCurrency(remaining, displayCurrency))} left`
+                        : `${maskMoney(formatCurrency(Math.abs(remaining), displayCurrency))} over`}
                     </span>
                   }
                 />
@@ -652,24 +842,25 @@ export const BudgetPage: React.FC = () => {
             <div className="flex items-baseline gap-2 min-[700px]:gap-2.5 flex-wrap">
               {(() => {
                 const totalParts = splitFormattedCurrency(totalSpent, displayCurrency);
+                const displayNumber = effectiveHidden ? '••••' : totalParts.numberText;
                 const heroSize =
-                  totalParts.numberText.length >= 10
-                    ? 'clamp(22px, 6.2vw, 38px)'
-                    : 'clamp(26px, 7.6vw, 44px)';
+                  displayNumber.length >= 10
+                    ? 'clamp(22px, 5.4vw, 34px)'
+                    : 'clamp(28px, 6.4vw, 38px)';
                 return (
-                  <span className="font-extrabold tracking-tight tabular-nums text-[var(--ct)] inline-flex items-baseline gap-1 min-[700px]:gap-1.5 max-w-full min-w-0 leading-none">
-                    <span className="text-[12.5px] min-[700px]:text-[18px] font-bold text-[var(--ct2)] tracking-[0.02em] shrink-0">
+                  <span className="font-extrabold tracking-tight tabular-nums text-[var(--ct)] inline-flex items-baseline gap-1 min-[700px]:gap-1.5 max-w-full min-w-0 leading-[1.15]">
+                    <span className="text-[13px] min-[700px]:text-[17px] font-bold text-[var(--ct2)] tracking-[0.02em] shrink-0">
                       {totalParts.currencyLabel}
                     </span>
                     <span style={{ fontSize: heroSize }} className="truncate">
-                      {totalParts.numberText}
+                      {displayNumber}
                     </span>
                   </span>
                 );
               })()}
               {budget > 0 && (
                 <span className="text-[11.5px] min-[700px]:text-[14px] font-semibold text-[var(--ct2)] tabular-nums">
-                  of budget {formatCurrency(budget, displayCurrency)}
+                  of budget {maskMoney(formatCurrency(budget, displayCurrency))}
                 </span>
               )}
             </div>
@@ -679,6 +870,7 @@ export const BudgetPage: React.FC = () => {
             <EL07ProgressBar
               value={rawPct}
               max={100}
+              warnAt={warnThreshold}
               tone={isOverBudget ? 'danger' : isNearBudget ? 'warning' : 'accent'}
             />
             <div className="flex items-center justify-between mt-1.5 min-[700px]:mt-2.5 text-[11px] min-[700px]:text-[12px] font-semibold text-[var(--ct2)] tabular-nums">
@@ -690,16 +882,72 @@ export const BudgetPage: React.FC = () => {
           </div>
         </EL05Card>
 
-        {/* Tablet Landscape (>=900px) & Desktop FX Card in Row 1 */}
-        <EL05Card className="hidden min-[900px]:flex flex-col justify-between gap-4 min-w-0">
+        {/* Daily Pace Card (EL-05 + 48px EL-07 Ring) */}
+        {dailyPaceInfo && (
+          <EL05Card className="min-w-0 flex flex-col justify-between gap-2.5 min-[700px]:gap-4 max-[699px]:!p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="caption font-bold uppercase tracking-wide">Daily Pace</span>
+              <EL02Chip
+                tone={dailyPaceInfo.statusTone}
+                className="max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
+                label={dailyPaceInfo.statusLabel}
+              />
+            </div>
+
+            <div className="flex items-center gap-3.5 min-w-0">
+              <EL07ProgressRing
+                value={budget > 0 ? rawPct : 0}
+                max={100}
+                warnAt={warnThreshold}
+                size={48}
+                strokeWidth={5}
+                tone={dailyPaceInfo.ringTone}
+                label={`Daily budget pace (${Math.round(rawPct)}% used)`}
+              >
+                <span className="text-[11px] font-extrabold text-[var(--ct)] tabular-nums">
+                  {budget > 0 ? `${Math.min(999, Math.round(rawPct))}%` : '—'}
+                </span>
+              </EL07ProgressRing>
+
+              <div className="min-w-0 flex-1">
+                <div className="text-[20px] min-[700px]:text-[22px] font-extrabold text-[var(--ct)] tracking-tight tabular-nums leading-tight truncate">
+                  {dailyPaceInfo.paceDisplay}
+                </div>
+                <div className="text-[12.5px] min-[700px]:text-[13px] font-semibold text-[var(--ct2)] mt-0.5 truncate tabular-nums">
+                  {dailyPaceInfo.daysLeftLabel}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] min-[700px]:text-[12px] font-semibold text-[var(--ct2)] tabular-nums pt-0.5">
+              <span className="truncate">{dailyPaceInfo.footnoteLeft}</span>
+              <span className="shrink-0">{dailyPaceInfo.totalDays}d trip</span>
+            </div>
+          </EL05Card>
+        )}
+
+        {/* Desktop (>1100px) FX Card in Row 1 (hidden on Tablet & Phone) */}
+        <EL05Card className="hidden min-[1101px]:flex flex-col justify-between gap-3.5 min-w-0">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <span className="caption font-bold uppercase tracking-wide block mb-1">
-                FX Rates
-              </span>
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="caption font-bold uppercase tracking-wide">
+                  FX Rates
+                </span>
+                <EL02Chip
+                  tone="accent"
+                  className="!bg-[var(--tint)] !h-[20px] !px-2 !text-[10px]"
+                  icon={<Lock size={10} strokeWidth={2.2} />}
+                  label="Locked"
+                />
+              </div>
               <h3 className="label text-[var(--ct)] truncate">
                 1 {displayCurrency} = other currency
               </h3>
+              <span className="text-[11px] font-medium text-[var(--ct2)] block mt-0.5 truncate">
+                Rates as of {fxRatesAsOfLabel}
+                {hasOfflineFxCache ? ' · Offline cached' : ''}
+              </span>
             </div>
             {canEdit && (
               <EL01Button
@@ -722,7 +970,7 @@ export const BudgetPage: React.FC = () => {
                   onClick={canEdit ? () => setRatesDialogOpen(true) : undefined}
                   disabled={!canEdit}
                   className={[
-                    'rounded-[var(--r-field)] bg-[var(--surface)] p-3 text-left transition-opacity',
+                    'rounded-[var(--r-field)] bg-[var(--field)] p-3 text-left transition-opacity',
                     canEdit ? 'hover:opacity-90 cursor-pointer' : 'cursor-default',
                   ].join(' ')}
                 >
@@ -730,7 +978,7 @@ export const BudgetPage: React.FC = () => {
                     1 {displayCurrency} → {code}
                   </div>
                   <b
-                    style={{ fontSize: 'clamp(16px, 1.9vw, 24px)' }}
+                    style={{ fontSize: 'clamp(16px, 1.8vw, 22px)' }}
                     className="tabular-nums text-[var(--ct)] mt-1 block truncate"
                   >
                     {rate}
@@ -739,10 +987,10 @@ export const BudgetPage: React.FC = () => {
               ))}
             </div>
           ) : (
-            <div className="rounded-[var(--r-field)] bg-[var(--surface)] p-4 flex items-center justify-between gap-3">
+            <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4 flex items-center justify-between gap-3">
               <p className="text-[13px] text-[var(--ct2)] leading-snug">
                 {canEdit
-                  ? `Add manual exchange rates to convert foreign spend to ${displayCurrency}.`
+                  ? `Lock or fetch rates to convert foreign spend to ${displayCurrency}.`
                   : `No custom exchange rates configured for ${displayCurrency}.`}
               </p>
               {canEdit && (
@@ -766,6 +1014,99 @@ export const BudgetPage: React.FC = () => {
         categoryData={categoryData}
         dailyData={dailyData}
       />
+
+      {/* Row 2b: Interactive Category Grouped List (EL-13) */}
+      {categoryData.length > 0 && (
+        <section className="flex flex-col gap-2 min-w-0">
+          <div className="flex items-center justify-between gap-2 px-0.5 min-[700px]:px-1">
+            <span className="caption font-bold uppercase tracking-wide">
+              Spending by Category
+            </span>
+            {selectedCategory !== 'all' && (
+              <EL01Button
+                variant="tinted"
+                size="sm"
+                onClick={() => {
+                  setSelectedCategory('all');
+                  setSwipedExpenseId(null);
+                }}
+              >
+                Show All
+              </EL01Button>
+            )}
+          </div>
+
+          <GroupedList>
+            {categoryData.map((item) => {
+              const catKey = item.category as ExpenseCategory;
+              const count = categoryCounts[catKey] ?? 0;
+              const pct = totalSpent > 0 ? Math.round((item.value / totalSpent) * 100) : 0;
+              const isSelected = selectedCategory === catKey;
+
+              return (
+                <GroupedListRow
+                  key={item.category}
+                  onClick={() => {
+                    setSelectedCategory((prev) => (prev === catKey ? 'all' : catKey));
+                    setSwipedExpenseId(null);
+                  }}
+                  style={
+                    isSelected
+                      ? {
+                          backgroundColor: 'color-mix(in srgb, var(--accent) 10%, transparent)',
+                        }
+                      : undefined
+                  }
+                  leading={
+                    <EL14IconTile
+                      style={{
+                        backgroundColor: `color-mix(in srgb, ${item.color} 18%, transparent)`,
+                        color: item.color,
+                      }}
+                    >
+                      {getExpenseCategoryLucideIcon(catKey, 17)}
+                    </EL14IconTile>
+                  }
+                  title={
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="truncate">{item.label}</span>
+                      {isSelected && (
+                        <EL02Chip
+                          tone="accent"
+                          className="!bg-[var(--tint)] !h-[22px] !px-2 !text-[10.5px]"
+                          icon={<Check size={11} strokeWidth={2.5} />}
+                          label="Filtered"
+                        />
+                      )}
+                    </span>
+                  }
+                  subtitle={
+                    <span className="flex flex-col gap-1 mt-0.5">
+                      <span className="tabular-nums">
+                        {count} {count === 1 ? 'expense' : 'expenses'} · {pct}% of spend
+                      </span>
+                      <span className="block h-1 w-full max-w-[180px] rounded-full bg-[var(--divider)] overflow-hidden">
+                        <span
+                          className="block h-full rounded-full"
+                          style={{
+                            width: `${Math.max(4, pct)}%`,
+                            backgroundColor: item.color,
+                          }}
+                        />
+                      </span>
+                    </span>
+                  }
+                  trailing={
+                    <span className="text-[14px] font-bold text-[var(--ct)] tabular-nums whitespace-nowrap">
+                      {maskMoney(formatCurrency(item.value, displayCurrency))}
+                    </span>
+                  }
+                />
+              );
+            })}
+          </GroupedList>
+        </section>
+      )}
 
       {/* Row 2b: COL-07 Split & Settle (Shared Trips Only) */}
       {activeTrip.cloudId && (
@@ -933,12 +1274,17 @@ export const BudgetPage: React.FC = () => {
                 const meta = getExpenseCategoryMeta(expense.category);
                 const catColor = meta.color;
                 const isForeign = expense.currency !== displayCurrency;
-                const converted = convertExpenseToDisplayCurrency(
-                  expense.amount,
-                  expense.currency,
+                const converted = convertExpenseWithLockedFxToDisplayCurrency(
+                  expense,
                   activeTrip,
                   displayCurrency
                 );
+                const isRateLocked =
+                  isForeign &&
+                  expense.lockedFxRate !== undefined &&
+                  Number.isFinite(expense.lockedFxRate) &&
+                  expense.lockedFxRate > 0;
+                const extras = resolveExpenseExtras(expenseExtrasMap, expense);
                 const expenseKey = expense.id ?? idx;
 
                 return (
@@ -948,10 +1294,23 @@ export const BudgetPage: React.FC = () => {
                     categoryLabel={meta.label}
                     categoryColor={catColor}
                     categoryIcon={getExpenseCategoryLucideIcon(expense.category, 16)}
-                    formattedAmount={formatCurrency(expense.amount, expense.currency)}
+                    formattedAmount={maskMoney(
+                      formatCurrency(expense.amount, expense.currency)
+                    )}
                     formattedConvertedAmount={
-                      isForeign ? formatCurrency(converted, displayCurrency) : undefined
+                      isForeign
+                        ? maskMoney(formatCurrency(converted, displayCurrency))
+                        : undefined
                     }
+                    paymentMethod={extras?.paymentMethod}
+                    receipt={extras?.receipt}
+                    onViewReceipt={(rcp, exp) =>
+                      setViewingReceipt({
+                        receipt: rcp,
+                        title: exp.note || meta.label,
+                      })
+                    }
+                    isRateLocked={isRateLocked}
                     isSwipeOpen={canEdit && expense.id !== undefined && swipedExpenseId === expense.id}
                     readOnly={!canEdit}
                     onSwipeOpenChange={(open) => {
@@ -1007,23 +1366,37 @@ export const BudgetPage: React.FC = () => {
                       const meta = getExpenseCategoryMeta(expense.category);
                       const catColor = meta.color;
                       const isForeign = expense.currency !== displayCurrency;
-                      const converted = convertExpenseToDisplayCurrency(
-                        expense.amount,
-                        expense.currency,
+                      const converted = convertExpenseWithLockedFxToDisplayCurrency(
+                        expense,
                         activeTrip,
                         displayCurrency
                       );
+                      const isRateLocked =
+                        isForeign &&
+                        expense.lockedFxRate !== undefined &&
+                        Number.isFinite(expense.lockedFxRate) &&
+                        expense.lockedFxRate > 0;
+                      const extras = resolveExpenseExtras(expenseExtrasMap, expense);
+                      const paymentLabel =
+                        extras?.paymentMethod === 'cash'
+                          ? 'Cash'
+                          : extras?.paymentMethod === 'card'
+                            ? 'Card'
+                            : null;
                       const collabProps = getExpenseCollabProps(expense);
 
                       return (
                         <tr
                           key={expense.id}
                           onClick={canEdit ? () => handleOpenEditExpense(expense) : undefined}
-                          className={
+                          className={[
+                            'group',
                             canEdit
                               ? 'hover:bg-[var(--surface)] transition-colors cursor-pointer'
-                              : ''
-                          }
+                              : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ')}
                         >
                           <td className="px-[22px] py-3">
                             <div className="flex items-center gap-3 min-w-0">
@@ -1045,11 +1418,32 @@ export const BudgetPage: React.FC = () => {
                                   </div>
                                 )}
                               </div>
+                              {extras?.receipt && (
+                                <button
+                                  type="button"
+                                  aria-label={`View receipt for ${expense.note || meta.label}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setViewingReceipt({
+                                      receipt: extras.receipt!,
+                                      title: expense.note || meta.label,
+                                    });
+                                  }}
+                                  className="w-8 h-8 rounded-[8px] overflow-hidden shrink-0 bg-[var(--field)] ring-1 ring-[var(--divider)] hover:scale-105 transition-transform cursor-pointer"
+                                >
+                                  <img
+                                    src={extras.receipt.dataUrl}
+                                    alt="Receipt thumbnail"
+                                    className="w-full h-full object-cover"
+                                  />
+                                </button>
+                              )}
                             </div>
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap">
                             <EL02Chip
                               tone="neutral"
+                              className="!bg-[var(--field)]"
                               icon={
                                 <span style={{ color: catColor }}>
                                   {getExpenseCategoryLucideIcon(expense.category, 13)}
@@ -1059,15 +1453,30 @@ export const BudgetPage: React.FC = () => {
                             />
                           </td>
                           <td className="px-3 py-3 text-[13px] font-medium text-[var(--ct2)] tabular-nums whitespace-nowrap">
-                            {expense.date}
+                            {formatDatePreference(expense.date, { includeYear: true })}
+                            {paymentLabel ? ` · ${paymentLabel}` : ''}
                           </td>
                           <td className="px-3 py-3 text-[14px] font-bold text-[var(--ct)] tabular-nums text-right whitespace-nowrap">
-                            {formatCurrency(expense.amount, expense.currency)}
+                            {maskMoney(formatCurrency(expense.amount, expense.currency))}
                           </td>
                           <td className="px-3 py-3 text-[13px] font-semibold text-[var(--ct2)] tabular-nums text-right whitespace-nowrap">
-                            {isForeign
-                              ? formatCurrency(converted, displayCurrency)
-                              : formatCurrency(expense.amount, displayCurrency)}
+                            <span className="inline-flex items-center justify-end gap-1">
+                              {isRateLocked && (
+                                <Lock
+                                  size={11}
+                                  strokeWidth={2.2}
+                                  className="text-[var(--accent)] shrink-0"
+                                  aria-label="Locked FX rate"
+                                />
+                              )}
+                              <span>
+                                {maskMoney(
+                                  isForeign
+                                    ? formatCurrency(converted, displayCurrency)
+                                    : formatCurrency(expense.amount, displayCurrency)
+                                )}
+                              </span>
+                            </span>
                           </td>
                           {(canEdit || Boolean(activeTrip.cloudId)) && (
                             <td className="px-[22px] py-3 text-right whitespace-nowrap">
@@ -1081,7 +1490,7 @@ export const BudgetPage: React.FC = () => {
                                   />
                                 )}
                                 {canEdit && (
-                                  <>
+                                  <div className="inline-flex items-center gap-1 min-[1101px]:opacity-0 min-[1101px]:group-hover:opacity-100 min-[1101px]:group-focus-within:opacity-100 transition-opacity duration-150">
                                     <EL08IconButton
                                       variant="ghost"
                                       aria-label="Edit expense"
@@ -1103,7 +1512,7 @@ export const BudgetPage: React.FC = () => {
                                     >
                                       <Trash2 size={16} strokeWidth={2} />
                                     </EL08IconButton>
-                                  </>
+                                  </div>
                                 )}
                               </div>
                             </td>
@@ -1192,7 +1601,7 @@ export const BudgetPage: React.FC = () => {
           trip={activeTrip}
           usedCurrencies={usedForeignCurrencies}
           onClose={() => setRatesDialogOpen(false)}
-          onSaveRates={async (rates, savedBaseCurrency) => {
+          onSaveRates={async (rates, savedBaseCurrency, meta) => {
             if (activeTrip.id !== undefined) {
               if (activeTrip.currency === savedBaseCurrency) {
                 await updateTrip(activeTrip.id, { exchangeRates: rates });
@@ -1211,7 +1620,15 @@ export const BudgetPage: React.FC = () => {
                   exchangeRates: rates,
                 });
               }
-              setToastMessage(`Exchange rates saved (1 ${savedBaseCurrency} base)`);
+              await recordTripFxRatesAsOf(
+                activeTrip,
+                savedBaseCurrency,
+                rates,
+                meta?.source ?? 'saved',
+                meta?.asOf ?? Date.now(),
+                true
+              );
+              setToastMessage(`FX rates locked (1 ${savedBaseCurrency} base)`);
             }
           }}
         />
@@ -1226,6 +1643,33 @@ export const BudgetPage: React.FC = () => {
           onClose={() => setActiveCommentTarget(null)}
           onNotify={(msg) => setToastMessage(msg)}
         />
+      )}
+
+      {viewingReceipt && (
+        <EL15GlassDialog
+          open={Boolean(viewingReceipt)}
+          onClose={() => setViewingReceipt(null)}
+          maxWidth={480}
+          title={viewingReceipt.title}
+          subtitle={viewingReceipt.receipt.fileName}
+          footer={
+            <EL01Button
+              variant="glass"
+              fullWidth
+              onClick={() => setViewingReceipt(null)}
+            >
+              Close
+            </EL01Button>
+          }
+        >
+          <div className="rounded-[var(--r-field)] overflow-hidden bg-[var(--field)] flex items-center justify-center max-h-[60vh]">
+            <img
+              src={viewingReceipt.receipt.dataUrl}
+              alt={viewingReceipt.title || 'Expense receipt'}
+              className="max-h-[60vh] w-auto object-contain"
+            />
+          </div>
+        </EL15GlassDialog>
       )}
 
       <EL16Toast

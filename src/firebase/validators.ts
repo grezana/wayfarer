@@ -784,7 +784,7 @@ export function buildCollabInviteCreatePayload(
   const role: Exclude<TripRole, 'owner'> = data.role === 'viewer' ? 'viewer' : 'editor';
   const safeToken = clampStr(data.token.replace(/[^a-zA-Z0-9_-]/g, ''), 128);
   const token =
-    safeToken.length >= 8 ? safeToken : `${generateCollabId('inv')}_tok`.slice(0, 48);
+    safeToken.length >= 16 ? safeToken : generateInviteToken(24);
 
   const payload: Record<string, unknown> = {
     role,

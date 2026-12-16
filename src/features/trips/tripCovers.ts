@@ -1,6 +1,9 @@
+import { formatDateRangePreference } from '../../db/settingsStorage';
+
 export interface CoverPreset {
   id: string;
   label: string;
+  themeColor: string;
   gradient: string;
 }
 
@@ -8,32 +11,38 @@ export const COVER_PRESETS: CoverPreset[] = [
   {
     id: 'teal-lagoon',
     label: 'Teal Lagoon',
-    gradient: 'linear-gradient(135deg, #006A6A 0%, #004F4F 55%, #002020 100%)',
+    themeColor: 'var(--thm-1, #00796B)',
+    gradient: 'linear-gradient(135deg, #00796B 0%, #004D40 58%, #00251A 100%)',
   },
   {
     id: 'sunset-coral',
     label: 'Sunset Coast',
-    gradient: 'linear-gradient(135deg, #B3261E 0%, #9C4146 50%, #4A2532 100%)',
+    themeColor: 'var(--thm-2, #C62828)',
+    gradient: 'linear-gradient(135deg, #C62828 0%, #8E0000 58%, #4A0D12 100%)',
   },
   {
     id: 'alpine-fjord',
     label: 'Alpine Fjord',
-    gradient: 'linear-gradient(135deg, #006493 0%, #1B4965 55%, #0D2538 100%)',
+    themeColor: 'var(--thm-3, #1565C0)',
+    gradient: 'linear-gradient(135deg, #1565C0 0%, #0D47A1 58%, #072654 100%)',
   },
   {
     id: 'bamboo-grove',
     label: 'Bamboo Grove',
-    gradient: 'linear-gradient(135deg, #2E6B3E 0%, #1E4D2B 55%, #0E2916 100%)',
+    themeColor: 'var(--thm-4, #2E7D32)',
+    gradient: 'linear-gradient(135deg, #2E7D32 0%, #1B5E20 58%, #0B2E10 100%)',
   },
   {
     id: 'amber-dunes',
     label: 'Amber Dunes',
-    gradient: 'linear-gradient(135deg, #8F4E00 0%, #693C00 55%, #381E00 100%)',
+    themeColor: 'var(--thm-5, #EF6C00)',
+    gradient: 'linear-gradient(135deg, #EF6C00 0%, #B53D00 58%, #4A1C00 100%)',
   },
   {
     id: 'twilight-plum',
     label: 'Twilight City',
-    gradient: 'linear-gradient(135deg, #6750A4 0%, #4F378B 55%, #21005D 100%)',
+    themeColor: 'var(--thm-6, #6A1B9A)',
+    gradient: 'linear-gradient(135deg, #6A1B9A 0%, #4A148C 58%, #210042 100%)',
   },
 ];
 
@@ -203,30 +212,14 @@ export function resolveCoverStyle(cover?: string): string {
   return `url("${cover}") center / cover no-repeat`;
 }
 
+export function resolveCoverThemeColor(cover?: string): string {
+  if (!cover) return COVER_PRESETS[0].themeColor;
+  const preset = COVER_PRESETS.find((p) => p.id === cover);
+  return preset ? preset.themeColor : COVER_PRESETS[0].themeColor;
+}
+
 export function formatDateRange(startDate: string, endDate: string): string {
-  if (!startDate || !endDate) return '';
-  const start = new Date(`${startDate}T00:00:00`);
-  const end = new Date(`${endDate}T00:00:00`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return `${startDate} – ${endDate}`;
-  }
-
-  const sameYear = start.getFullYear() === end.getFullYear();
-  const sameMonth = sameYear && start.getMonth() === end.getMonth();
-
-  const startStr = start.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
-
-  const endStr = end.toLocaleDateString('en-US', {
-    ...(sameMonth ? {} : { month: 'short' }),
-    day: 'numeric',
-    year: 'numeric',
-  });
-
-  return `${startStr} – ${endStr}`;
+  return formatDateRangePreference(startDate, endDate, { compactSameMonth: true });
 }
 
 export function getTripDurationDays(startDate: string, endDate: string): number {
@@ -234,6 +227,56 @@ export function getTripDurationDays(startDate: string, endDate: string): number 
   const end = new Date(`${endDate}T00:00:00`).getTime();
   if (Number.isNaN(start) || Number.isNaN(end) || end < start) return 1;
   return Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
+}
+
+export function getTripDaysChipInfo(
+  startDate: string,
+  endDate: string,
+  todayISO: string
+): { label: string; tone: 'accent' | 'warning' | 'neutral' } {
+  const cleanStart = startDate?.replace(/\s*\([^)]*\)/g, '').trim() ?? '';
+  const cleanEnd = endDate?.replace(/\s*\([^)]*\)/g, '').trim() || cleanStart;
+  const durationDays = getTripDurationDays(cleanStart, cleanEnd);
+
+  const startMs = new Date(`${cleanStart}T00:00:00`).getTime();
+  const endMs = new Date(`${cleanEnd}T00:00:00`).getTime();
+  const todayMs = new Date(`${todayISO}T00:00:00`).getTime();
+
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || Number.isNaN(todayMs)) {
+    return {
+      label: `${durationDays} ${durationDays === 1 ? 'day' : 'days'}`,
+      tone: 'accent',
+    };
+  }
+
+  const DAY_MS = 1000 * 60 * 60 * 24;
+
+  if (todayMs < startMs) {
+    const daysUntil = Math.round((startMs - todayMs) / DAY_MS);
+    return {
+      label: daysUntil === 1 ? 'In 1 day' : `In ${daysUntil} days`,
+      tone: 'accent',
+    };
+  }
+
+  if (todayMs <= endMs) {
+    const daysRemaining = Math.round((endMs - todayMs) / DAY_MS);
+    if (startMs === endMs) {
+      return { label: 'Today', tone: 'accent' };
+    }
+    if (daysRemaining === 0) {
+      return { label: 'Last day', tone: 'warning' };
+    }
+    return {
+      label: daysRemaining === 1 ? '1 day left' : `${daysRemaining} days left`,
+      tone: 'accent',
+    };
+  }
+
+  return {
+    label: `Done · ${durationDays}d`,
+    tone: 'neutral',
+  };
 }
 
 export function formatCurrency(amount: number, currency: string): string {

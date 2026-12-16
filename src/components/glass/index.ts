@@ -6,7 +6,7 @@ export {
   type GlassButtonVariant,
 } from './GlassButton';
 export { GlassChip, EL02Chip, type GlassChipProps, type GlassChipTone } from './GlassChip';
-export { GlassInput, EL03Input, type GlassInputProps } from './GlassInput';
+export { GlassInput, GlassField, EL03Input, type GlassInputProps } from './GlassInput';
 export {
   GlassSegmentedControl,
   EL04Segmented,
@@ -17,8 +17,11 @@ export { GlassCard, EL05Card, type GlassCardProps } from './GlassCard';
 export { GlassStatTile, EL06StatTile, type GlassStatTileProps } from './GlassStatTile';
 export {
   GlassProgressBar,
+  GlassProgressRing,
   EL07ProgressBar,
+  EL07ProgressRing,
   type GlassProgressBarProps,
+  type GlassProgressRingProps,
   type GlassProgressTone,
 } from './GlassProgressBar';
 export {
@@ -48,6 +51,8 @@ export {
 export {
   GlassList,
   GlassListRow,
+  GroupedList,
+  GroupedListRow,
   EL13List,
   EL13ListRow,
   type GlassListProps,
@@ -55,8 +60,22 @@ export {
 } from './GlassListRow';
 export { GlassIconTile, EL14IconTile, type GlassIconTileProps } from './GlassIconTile';
 export { GlassDialog, EL15GlassDialog, type GlassDialogProps } from './GlassDialog';
+export { GlassSheet, type GlassSheetProps } from './GlassSheet';
 export { GlassToast, EL16Toast, type GlassToastProps } from './GlassToast';
-export { GlassMenuPortal, type GlassMenuPortalProps } from './GlassMenuPortal';
+export {
+  GlassBadge,
+  GlassRedDot,
+  EL17Badge,
+  type GlassBadgeProps,
+  type GlassDotProps,
+  type GlassBadgeTone,
+} from './GlassBadge';
+export {
+  GlassMenuPortal,
+  GlassMenu,
+  type GlassMenuPortalProps,
+  type GlassMenuProps,
+} from './GlassMenuPortal';
 export {
   GlassSelect,
   type GlassSelectProps,

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
+import { Lock, Plus, RefreshCw, Sparkles, Trash2, Wifi } from 'lucide-react';
 import type { Trip } from '../../db';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { formatCurrency } from '../trips/tripCovers';
@@ -10,14 +10,25 @@ import {
   normalizeCurrencyCode,
 } from '../expenses/expenseCategories';
 import { GlassCurrencyField } from '../../components/GlassCurrencyField';
-import { EL01Button, EL03Input, EL15GlassDialog } from '../../components/glass';
+import { EL01Button, EL02Chip, EL03Input, EL15GlassDialog } from '../../components/glass';
+import {
+  fetchLiveFxRatesWithOfflineCache,
+  formatRatesAsOfLabel,
+  getTripFxLockMeta,
+  useFxCacheState,
+  type FxRateSource,
+} from './fxCache';
 
 interface ExchangeRatesDialogProps {
   open: boolean;
   trip: Trip;
   usedCurrencies: string[];
   onClose: () => void;
-  onSaveRates: (rates: Record<string, number>, baseCurrency: string) => Promise<void>;
+  onSaveRates: (
+    rates: Record<string, number>,
+    baseCurrency: string,
+    meta?: { asOf: number; source: FxRateSource }
+  ) => Promise<void>;
 }
 
 interface RateRow {
@@ -34,15 +45,23 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   onSaveRates,
 }) => {
   const { defaultCurrency } = useCurrencyPreference();
+  const fxCache = useFxCacheState();
   const [rows, setRows] = useState<RateRow[]>([]);
   const [addPanelOpen, setAddPanelOpen] = useState(false);
   const [newCurrency, setNewCurrency] = useState('');
   const [newRate, setNewRate] = useState('');
   const [saving, setSaving] = useState(false);
+  const [fetchingLive, setFetchingLive] = useState(false);
   const [editingCodeRowId, setEditingCodeRowId] = useState<string | null>(null);
+  const [rateAsOf, setRateAsOf] = useState<number | null>(null);
+  const [rateSource, setRateSource] = useState<FxRateSource>('saved');
+  const [usedOfflineCache, setUsedOfflineCache] = useState(false);
+  const [fetchNote, setFetchNote] = useState<string | null>(null);
 
   const nextRowId = useRef(1);
   const baseCurrency = normalizeCurrencyCode(defaultCurrency || trip.currency, 'SGD');
+  const tripFxMeta = getTripFxLockMeta(fxCache, trip);
+  const cachedBaseRates = fxCache.byBase[baseCurrency];
 
   useEffect(() => {
     if (!open) return;
@@ -66,7 +85,8 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
       const code = normalizeCurrencyCode(rawCode, '');
       if (code && code !== baseCurrency && !seen.has(code)) {
         seen.add(code);
-        const refRate = getReferenceRate(baseCurrency, code);
+        const cachedRate = cachedBaseRates?.rates?.[code];
+        const refRate = cachedRate ?? getReferenceRate(baseCurrency, code);
         initialRows.push({
           id: `row-${nextRowId.current++}`,
           code,
@@ -75,11 +95,21 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
       }
     });
 
+    const initialAsOf =
+      tripFxMeta?.asOf ??
+      cachedBaseRates?.asOf ??
+      (Object.keys(effectiveRates).length > 0 ? trip.updatedAt : null);
+
     setRows(initialRows);
     setAddPanelOpen(initialRows.length === 0);
     setNewCurrency('');
     setNewRate('');
     setEditingCodeRowId(null);
+    setRateAsOf(initialAsOf);
+    setRateSource(tripFxMeta?.source ?? cachedBaseRates?.source ?? 'saved');
+    setUsedOfflineCache(false);
+    setFetchNote(null);
+    setFetchingLive(false);
   }, [open, trip, usedCurrencies, baseCurrency]);
 
   const existingCodes = rows
@@ -89,7 +119,8 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
   const handleNewCurrencyChange = (nextCode: string) => {
     setNewCurrency(nextCode);
     const upper = normalizeCurrencyCode(nextCode, '');
-    const refRate = upper ? getReferenceRate(baseCurrency, upper) : null;
+    const cachedRate = upper ? cachedBaseRates?.rates?.[upper] : undefined;
+    const refRate = cachedRate ?? (upper ? getReferenceRate(baseCurrency, upper) : null);
     if (refRate !== null && !newRate) {
       setNewRate(String(refRate));
     }
@@ -100,7 +131,8 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     if (!code || code === baseCurrency) return;
     if (rows.some((r) => r.code.trim().toUpperCase() === code)) return;
 
-    const refRate = getReferenceRate(baseCurrency, code);
+    const cachedRate = cachedBaseRates?.rates?.[code];
+    const refRate = cachedRate ?? getReferenceRate(baseCurrency, code);
     const fallbackRate =
       newRate.trim() || (refRate !== null ? String(refRate) : '');
 
@@ -115,6 +147,9 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     setNewCurrency('');
     setNewRate('');
     setAddPanelOpen(false);
+    setRateAsOf(Date.now());
+    setRateSource('saved');
+    setUsedOfflineCache(false);
   };
 
   const handleAutoFillDefaults = () => {
@@ -123,12 +158,14 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
         return getQuickStarterCurrencyCodes(baseCurrency).map((code) => ({
           id: `row-${nextRowId.current++}`,
           code,
-          rate: String(getReferenceRate(baseCurrency, code) ?? 1),
+          rate: String(cachedBaseRates?.rates?.[code] ?? getReferenceRate(baseCurrency, code) ?? 1),
         }));
       }
       return prev.map((row) => {
         const upper = normalizeCurrencyCode(row.code, '');
-        const refRate = upper ? getReferenceRate(baseCurrency, upper) : null;
+        const refRate = upper
+          ? (cachedBaseRates?.rates?.[upper] ?? getReferenceRate(baseCurrency, upper))
+          : null;
         if (refRate !== null) {
           return { ...row, rate: String(refRate) };
         }
@@ -136,10 +173,67 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
       });
     });
     setAddPanelOpen(false);
+    setRateAsOf(cachedBaseRates?.asOf ?? Date.now());
+    setRateSource(cachedBaseRates?.source ?? 'reference');
+    setUsedOfflineCache(Boolean(cachedBaseRates));
+  };
+
+  const handleFetchLiveRates = async () => {
+    if (fetchingLive) return;
+    setFetchingLive(true);
+    setFetchNote(null);
+    try {
+      const result = await fetchLiveFxRatesWithOfflineCache(baseCurrency);
+      setRows((prev) => {
+        const targetCodes =
+          prev.length > 0
+            ? prev.map((row) => normalizeCurrencyCode(row.code, '')).filter(Boolean)
+            : Array.from(
+                new Set([
+                  ...usedCurrencies.map((c) => normalizeCurrencyCode(c, '')),
+                  ...getQuickStarterCurrencyCodes(baseCurrency),
+                ])
+              ).filter((c) => c && c !== baseCurrency);
+
+        if (prev.length === 0) {
+          return targetCodes.map((code) => ({
+            id: `row-${nextRowId.current++}`,
+            code,
+            rate: String(result.rates[code] ?? getReferenceRate(baseCurrency, code) ?? 1),
+          }));
+        }
+
+        return prev.map((row) => {
+          const upper = normalizeCurrencyCode(row.code, '');
+          const nextVal = upper ? result.rates[upper] : undefined;
+          if (nextVal !== undefined && nextVal > 0) {
+            return { ...row, rate: String(nextVal) };
+          }
+          return row;
+        });
+      });
+
+      setAddPanelOpen(false);
+      setRateAsOf(result.asOf);
+      setRateSource(result.source);
+      setUsedOfflineCache(result.fromCache);
+      setFetchNote(
+        result.fromCache
+          ? `Offline cache applied (${formatRatesAsOfLabel(result.asOf)}). Save to lock for this trip.`
+          : 'Live FX rates loaded & cached offline. Save to lock for this trip.'
+      );
+    } finally {
+      setFetchingLive(false);
+    }
   };
 
   const handleUpdateRow = (id: string, patch: Partial<RateRow>) => {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    if ('rate' in patch) {
+      setRateAsOf(Date.now());
+      setRateSource('saved');
+      setUsedOfflineCache(false);
+    }
   };
 
   const handleRemoveRow = (id: string) => {
@@ -208,7 +302,10 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
         parsed[pendingCode] = Number(newRate);
       }
 
-      await onSaveRates(parsed, baseCurrency);
+      await onSaveRates(parsed, baseCurrency, {
+        asOf: rateAsOf ?? Date.now(),
+        source: rateSource,
+      });
       onClose();
     } finally {
       setSaving(false);
@@ -222,6 +319,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
     pendingRateValid;
 
   const formId = 'fx-rates-form';
+  const hasOfflineCache = usedOfflineCache || Boolean(cachedBaseRates);
 
   return (
     <EL15GlassDialog
@@ -234,7 +332,7 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
           <span>FX Rates</span>
         </span>
       }
-      subtitle={`Set exchange rates for ${trip.name}. Defined as 1 ${baseCurrency} = other currency.`}
+      subtitle={`Per-trip locked rates for ${trip.name}. Defined as 1 ${baseCurrency} = other currency.`}
       footer={
         <div className="grid grid-cols-2 gap-3 w-full">
           <EL01Button variant="glass" fullWidth onClick={onClose}>
@@ -248,12 +346,44 @@ export const ExchangeRatesDialog: React.FC<ExchangeRatesDialogProps> = ({
             disabled={hasInvalidForm}
             loading={saving}
           >
-            Save
+            Save & Lock
           </EL01Button>
         </div>
       }
     >
       <form id={formId} onSubmit={handleSave} className="flex flex-col gap-3 py-1">
+        <div className="rounded-[var(--r-field)] bg-[var(--surface)] px-3 py-2.5 flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="min-w-0 flex flex-col gap-1">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--ct)]">
+                <Lock size={12} strokeWidth={2.2} className="text-[var(--accent)] shrink-0" />
+                <span>Rates as of {formatRatesAsOfLabel(rateAsOf)}</span>
+              </span>
+              {hasOfflineCache && (
+                <EL02Chip
+                  tone="neutral"
+                  className="!bg-[var(--field)] !h-[22px] !px-2 !text-[10.5px]"
+                  label="Offline cached"
+                />
+              )}
+            </div>
+            {fetchNote && (
+              <span className="text-[11px] font-medium text-[var(--ct2)] leading-snug">
+                {fetchNote}
+              </span>
+            )}
+          </div>
+
+          <EL01Button
+            variant="tinted"
+            size="sm"
+            loading={fetchingLive}
+            startIcon={<Wifi size={13} strokeWidth={2} />}
+            onClick={() => void handleFetchLiveRates()}
+          >
+            Refresh live
+          </EL01Button>
+        </div>
         {rows.map((row) => {
           const code = normalizeCurrencyCode(row.code, '');
           const isDuplicate = Boolean(code) && duplicateCodes.has(code);

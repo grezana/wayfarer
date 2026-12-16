@@ -8,6 +8,7 @@ import {
   useThemePreference,
 } from './theme/ThemePreferenceContext';
 import { AppLayout } from './components/AppLayout';
+import { AppLockGate } from './components/AppLockGate';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './firebase/AuthContext';
 import { CurrencyPreferenceProvider } from './theme/CurrencyPreferenceContext';
@@ -43,6 +44,11 @@ const SettingsGeneralPage = lazy(() =>
 const SettingsAppearancePage = lazy(() =>
   import('./features/expenses/SettingsAppearancePage').then((m) => ({
     default: m.SettingsAppearancePage,
+  }))
+);
+const SettingsSecurityPage = lazy(() =>
+  import('./features/expenses/SettingsSecurityPage').then((m) => ({
+    default: m.SettingsSecurityPage,
   }))
 );
 const SettingsRemindersPage = lazy(() =>
@@ -151,12 +157,14 @@ const ThemedAppContent: React.FC = () => {
                         <Route path="/settings" element={<SettingsPage />} />
                         <Route path="/settings/general" element={<SettingsGeneralPage />} />
                         <Route path="/settings/appearance" element={<SettingsAppearancePage />} />
+                        <Route path="/settings/security" element={<SettingsSecurityPage />} />
                         <Route path="/settings/reminders" element={<SettingsRemindersPage />} />
                         <Route path="/settings/backup" element={<SettingsBackupPage />} />
                         <Route path="/settings/about" element={<SettingsAboutPage />} />
                       </Route>
                     </Routes>
                   </Suspense>
+                  <AppLockGate />
                 </OnboardingAndRemindersProvider>
               </BrowserRouter>
             </GoogleMapsProvider>

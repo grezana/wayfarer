@@ -10,6 +10,7 @@ import {
   CloudOff,
   Compass,
   Download,
+  Lock,
   LogOut,
   Map as MapIcon,
   RefreshCw,
@@ -35,6 +36,12 @@ import {
   type CollabConflictToastEvent,
 } from '../firebase/syncStatusStore';
 import { useTrips, type NewTrip } from '../db';
+import {
+  formatDatePreference,
+  triggerAppLockNow,
+  useAppLockConfig,
+  useDisplayPreferences,
+} from '../db/settingsStorage';
 import { getLocalISODate } from '../utils/localDate';
 import { TripFormDialog } from '../features/trips/TripFormDialog';
 import {
@@ -106,6 +113,7 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith('/budget')) return 'Budget';
   if (pathname.startsWith('/settings/general')) return 'General';
   if (pathname.startsWith('/settings/appearance')) return 'Appearance';
+  if (pathname.startsWith('/settings/security')) return 'Privacy & Security';
   if (pathname.startsWith('/settings/reminders')) return 'Reminders';
   if (pathname.startsWith('/settings/backup')) return 'Backup & Restore';
   if (pathname.startsWith('/settings/about')) return 'About';
@@ -138,9 +146,12 @@ const ShellContent: React.FC = () => {
   const [searchFocused, setSearchFocused] = useState(false);
   const [syncToast, setSyncToast] = useState<string | null>(null);
   const [conflictToast, setConflictToast] = useState<CollabConflictToastEvent | null>(null);
+  const [conflictUndoing, setConflictUndoing] = useState(false);
   const [topBlurProgress, setTopBlurProgress] = useState(0);
 
   const syncStatus = useSyncStatus();
+  const appLockConfig = useAppLockConfig();
+  useDisplayPreferences();
 
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
   const bellContainerRef = useRef<HTMLDivElement | null>(null);
@@ -226,6 +237,21 @@ const ShellContent: React.FC = () => {
     setAccountOpen(false);
     await signOutUser();
     setSyncToast('Signed out. Using local device storage.');
+  };
+
+  const handleUndoConflict = async () => {
+    if (!conflictToast?.onUndo || conflictUndoing) return;
+    const undoFn = conflictToast.onUndo;
+    setConflictUndoing(true);
+    try {
+      await undoFn();
+      setConflictToast(null);
+      setSyncToast('Restored your changes');
+    } catch {
+      setSyncToast('Could not restore previous changes.');
+    } finally {
+      setConflictUndoing(false);
+    }
   };
 
   const handleBack = () => {
@@ -341,7 +367,7 @@ const ShellContent: React.FC = () => {
             .filter(Boolean)
             .join(' ')}
         >
-          {/* Left Zone: Back button or Page Title */}
+          {/* Left Zone: Back button + Collapsing Top Bar Title / Large Title (>=700px) */}
           <div className="flex items-center gap-3 min-w-0">
             {fallbackBackPath && (
               <div className={location.pathname.startsWith('/settings/') ? 'min-[700px]:hidden' : ''}>
@@ -356,14 +382,31 @@ const ShellContent: React.FC = () => {
             )}
 
             {!isTripDetail && (
-              <h1
-                className={[
-                  'text-[var(--ct)] truncate',
-                  fallbackBackPath ? 'label' : 'large-title',
-                ].join(' ')}
-              >
-                {pageTitle}
-              </h1>
+              <>
+                {fallbackBackPath ? (
+                  <h1 className="label text-[var(--ct)] truncate">{pageTitle}</h1>
+                ) : (
+                  <>
+                    {/* Phone (<700px): compact topbar title fades in as large title collapses */}
+                    <span
+                      aria-hidden={topBlurProgress < 0.35}
+                      style={{
+                        opacity: topBlurProgress,
+                        transform: `translateY(${((1 - topBlurProgress) * 6).toFixed(2)}px)`,
+                        transition: 'opacity 140ms ease, transform 180ms var(--ease-decel)',
+                      }}
+                      className="min-[700px]:hidden label text-[var(--ct)] truncate pointer-events-none"
+                    >
+                      {pageTitle}
+                    </span>
+
+                    {/* Tablet & Desktop (>=700px): large title 32/38 w800 at top left */}
+                    <h1 className="hidden min-[700px]:block large-title text-[var(--ct)] truncate">
+                      {pageTitle}
+                    </h1>
+                  </>
+                )}
+              </>
             )}
           </div>
 
@@ -405,10 +448,10 @@ const ShellContent: React.FC = () => {
               </EL01Button>
             )}
 
-            {/* Tablet & Desktop Search (EL-03 .search.glass.g-bar) */}
+            {/* Tablet & Desktop Search (EL-03 .search.glass.g-bar: 170px tablet / 280px desktop) */}
             <div
               ref={searchContainerRef}
-              className="relative hidden min-[700px]:block w-[190px] min-[900px]:w-[240px] min-[1101px]:w-[300px]"
+              className="relative hidden min-[700px]:block w-[170px] min-[900px]:w-[220px] min-[1101px]:w-[280px]"
             >
               <EL03Input
                 variant="search"
@@ -482,7 +525,7 @@ const ShellContent: React.FC = () => {
                         {trip.name}
                       </span>
                       <span className="caption truncate w-full">
-                        {trip.destination} · {trip.startDate}
+                        {trip.destination} · {formatDatePreference(trip.startDate)}
                       </span>
                     </button>
                   ))
@@ -574,7 +617,7 @@ const ShellContent: React.FC = () => {
                             {trip.name}
                           </div>
                           <div className="caption truncate">
-                            {trip.destination} · {trip.startDate}
+                            {trip.destination} · {formatDatePreference(trip.startDate)}
                           </div>
                         </div>
                       </button>
@@ -586,6 +629,36 @@ const ShellContent: React.FC = () => {
                       No upcoming alerts.
                     </div>
                   )
+                )}
+
+                <div className="!h-[1px] !p-0 divider w-full" />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setBellOpen(false);
+                    navigate('/settings/reminders');
+                  }}
+                  className="flex items-center gap-2.5 w-full h-[var(--h-btn)] px-2 rounded-[14px] text-left text-[13px] font-bold text-[var(--accent)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                >
+                  <Bell size={15} strokeWidth={2} className="shrink-0" />
+                  <span>Reminder settings</span>
+                </button>
+
+                {appLockConfig.enabled && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setBellOpen(false);
+                      triggerAppLockNow();
+                    }}
+                    className="flex items-center gap-2.5 w-full h-[var(--h-btn)] px-2 rounded-[14px] text-left text-[13px] font-bold text-[var(--ct)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                  >
+                    <Lock size={15} strokeWidth={2} className="shrink-0 text-[var(--accent)]" />
+                    <span>Lock App Now</span>
+                  </button>
                 )}
               </GlassMenuPortal>
             </div>
@@ -685,10 +758,25 @@ const ShellContent: React.FC = () => {
             'flex-1 min-w-0 flex flex-col w-full',
             isTripDetail
               ? 'px-4 min-[700px]:px-0'
-              : 'px-4 pt-2 min-[700px]:px-0 min-[700px]:pt-0',
+              : 'px-4 pt-1 min-[700px]:px-0 min-[700px]:pt-0',
             'pb-[calc(96px+env(safe-area-inset-bottom))] min-[700px]:pb-0',
           ].join(' ')}
         >
+          {/* Phone (<700px): Collapsing Large Title (32/38 w800) for root screens */}
+          {!isTripDetail && !fallbackBackPath && (
+            <div
+              className="min-[700px]:hidden pb-2.5"
+              style={{
+                opacity: Math.max(0, 1 - topBlurProgress * 1.15),
+                transform: `translateY(${(-8 * topBlurProgress).toFixed(2)}px) scale(${(1 - 0.06 * topBlurProgress).toFixed(3)})`,
+                transformOrigin: 'left center',
+                transition: 'opacity 140ms ease, transform 180ms var(--ease-decel)',
+              }}
+            >
+              <h1 className="large-title text-[var(--ct)] truncate">{pageTitle}</h1>
+            </div>
+          )}
+
           <Outlet />
         </main>
       </div>
@@ -717,10 +805,24 @@ const ShellContent: React.FC = () => {
 
       <EL16Toast
         open={Boolean(conflictToast)}
-        autoHideDuration={4500}
-        onClose={() => setConflictToast(null)}
+        autoHideDuration={6000}
+        onClose={() => {
+          if (!conflictUndoing) setConflictToast(null);
+        }}
         icon={<Users size={18} strokeWidth={2} style={{ color: 'var(--accent)' }} />}
         message={conflictToast?.message ?? ''}
+        action={
+          conflictToast?.onUndo ? (
+            <EL01Button
+              variant="tinted"
+              size="sm"
+              loading={conflictUndoing}
+              onClick={() => void handleUndoConflict()}
+            >
+              Undo
+            </EL01Button>
+          ) : undefined
+        }
       />
 
       <EL16Toast

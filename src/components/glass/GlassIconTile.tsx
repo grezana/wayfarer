@@ -6,14 +6,27 @@ import React from 'react';
  */
 export interface GlassIconTileProps extends React.HTMLAttributes<HTMLSpanElement> {
   children: React.ReactNode;
+  bgColor?: string;
+  fgColor?: string;
 }
 
 export const GlassIconTile: React.FC<GlassIconTileProps> = ({
   children,
+  bgColor,
+  fgColor,
   className = '',
+  style,
   ...rest
 }) => (
-  <span className={['icon-tile shrink-0', className].filter(Boolean).join(' ')} {...rest}>
+  <span
+    style={{
+      ...(bgColor ? { background: bgColor } : {}),
+      ...(fgColor ? { color: fgColor } : {}),
+      ...style,
+    }}
+    className={['icon-tile shrink-0', className].filter(Boolean).join(' ')}
+    {...rest}
+  >
     {children}
   </span>
 );

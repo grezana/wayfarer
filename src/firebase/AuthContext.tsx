@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { auth, googleProvider } from './config';
+import { waitForPendingWrites } from 'firebase/firestore';
+import { auth, firestoreDb, googleProvider } from './config';
 import {
   shareLocalTripToCloud,
   syncSharedTripsCollectionToCache,
@@ -93,6 +94,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     return () => unsubscribe();
   }, [authReady, user]);
+
+  // Clear persisted offline queue flags once Firestore flushes persistent pending writes online
+  useEffect(() => {
+    if (!authReady || !user || !isOnline) return;
+    let cancelled = false;
+    void waitForPendingWrites(firestoreDb)
+      .then(() => {
+        if (cancelled) return;
+        if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+        clearAllPendingOps();
+      })
+      .catch(() => {
+        // Keep queued indicator if connection drops before flush completes
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user, isOnline]);
 
   const signInWithGoogle = useCallback(async (): Promise<User | null> => {
     setSigningIn(true);

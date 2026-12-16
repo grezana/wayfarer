@@ -1,8 +1,10 @@
 import type { ChecklistItem, Expense, Place, Trip } from '../../db';
-import type {
-  ReminderPreferences,
-  ReminderRuntimeState,
-  ReminderType,
+import {
+  clampBudgetAlertThreshold,
+  formatTimePreference,
+  type ReminderPreferences,
+  type ReminderRuntimeState,
+  type ReminderType,
 } from '../../db/settingsStorage';
 import {
   convertExpenseToDisplayCurrency,
@@ -73,14 +75,10 @@ export function getLocalISODate(offsetDays = 0): string {
 }
 
 export function formatTime12h(time24?: string): string {
-  if (!time24 || !/^\d{1,2}:\d{2}/.test(time24)) return '3:00 PM';
-  const [hStr, mStr] = time24.split(':');
-  const h = Number(hStr);
-  const m = Number(mStr);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return '3:00 PM';
-  const period = h >= 12 ? 'PM' : 'AM';
-  const hour12 = h % 12 === 0 ? 12 : h % 12;
-  return `${hour12}:${String(m).padStart(2, '0')} ${period}`;
+  if (!time24 || !/^\d{1,2}:\d{2}/.test(time24)) {
+    return formatTimePreference('15:00');
+  }
+  return formatTimePreference(time24, { fallback: formatTimePreference('15:00') });
 }
 
 export function formatLastBackupLabel(lastBackupAt: number | null): string {
@@ -107,7 +105,8 @@ function computeBudgetReminderForTrip(
   trip: Trip,
   tripExpenses: Expense[],
   todayISO: string,
-  defaultCurrency: string
+  defaultCurrency: string,
+  thresholdPct = 80
 ): BudgetReminderPayload {
   const displayCurrency = defaultCurrency || trip.currency;
   const spent = tripExpenses.reduce(
@@ -141,7 +140,11 @@ function computeBudgetReminderForTrip(
     : remainingAmount / remainingDays;
   const perDayAmountFormatted = formatCurrency(perDayRaw, displayCurrency);
 
-  const pctBucket = pctUsed >= 100 ? '100' : '80';
+  const safeThreshold = clampBudgetAlertThreshold(thresholdPct);
+  const pctBucket = pctUsed >= 100 ? '100' : String(safeThreshold);
+  const title = isOverBudget
+    ? 'Over trip budget'
+    : `${safeThreshold}% of budget used`;
 
   return {
     type: 'budget',
@@ -154,7 +157,7 @@ function computeBudgetReminderForTrip(
     perDayAmountFormatted,
     remainingDays,
     isOverBudget,
-    title: '80% of budget used',
+    title,
   };
 }
 
@@ -265,8 +268,10 @@ export function evaluateActiveReminders(params: {
     }
   }
 
-  // RMD-04: 80% of budget used (only active, non-completed trips)
+  // RMD-04: Threshold% of budget used (only active, non-completed trips)
   if (prefs.budget) {
+    const thresholdPct = clampBudgetAlertThreshold(prefs.budgetAlertThreshold);
+    const thresholdRatio = thresholdPct / 100;
     const budgetTrips = activeTrips.filter((t) => t.budget > 0);
     for (const trip of budgetTrips) {
       const tripExpenses = expenses.filter((e) => e.tripId === trip.id);
@@ -282,12 +287,13 @@ export function evaluateActiveReminders(params: {
         0
       );
       const tripBudgetInDefault = convertTripBudgetToCurrency(trip, defaultCurrency);
-      if (tripBudgetInDefault > 0 && spent / tripBudgetInDefault >= 0.8) {
+      if (tripBudgetInDefault > 0 && spent / tripBudgetInDefault >= thresholdRatio) {
         const payload = computeBudgetReminderForTrip(
           trip,
           tripExpenses,
           todayISO,
-          defaultCurrency
+          defaultCurrency,
+          thresholdPct
         );
         if (!isSuppressed(payload.dedupKey, state, now)) {
           results.push(payload);
@@ -328,7 +334,8 @@ export function buildPreviewReminder(
   expenses: Expense[],
   checklistItems: ChecklistItem[],
   state: ReminderRuntimeState,
-  defaultCurrency = 'SGD'
+  defaultCurrency = 'SGD',
+  budgetAlertThreshold = 80
 ): ActiveReminder {
   const todayISO = getLocalISODate(0);
   const fallbackTrip: Trip = trips[0] ?? {
@@ -385,18 +392,21 @@ export function buildPreviewReminder(
   }
 
   if (type === 'budget') {
+    const thresholdPct = clampBudgetAlertThreshold(budgetAlertThreshold);
     const tripExpenses = expenses.filter((e) => e.tripId === fallbackTrip.id);
     const base = computeBudgetReminderForTrip(
       fallbackTrip,
       tripExpenses,
       todayISO,
-      defaultCurrency
+      defaultCurrency,
+      thresholdPct
     );
-    if (base.pctUsed >= 80) {
+    if (base.pctUsed >= thresholdPct) {
       return { ...base, dedupKey: 'preview:budget' };
     }
+    const simulatedPct = Math.min(99, thresholdPct + 4);
     const displayBudget = base.budget;
-    const simulatedSpent = Math.round(displayBudget * 0.84);
+    const simulatedSpent = Math.round(displayBudget * (simulatedPct / 100));
     const simulatedRemaining = Math.max(0, displayBudget - simulatedSpent);
     return {
       type: 'budget',
@@ -405,14 +415,14 @@ export function buildPreviewReminder(
       displayCurrency: base.displayCurrency,
       spent: simulatedSpent,
       budget: displayBudget,
-      pctUsed: 84,
+      pctUsed: simulatedPct,
       perDayAmountFormatted: formatCurrency(
         simulatedRemaining / Math.max(1, base.remainingDays),
         base.displayCurrency
       ),
       remainingDays: base.remainingDays,
       isOverBudget: false,
-      title: '80% of budget used',
+      title: `${thresholdPct}% of budget used`,
     };
   }
 

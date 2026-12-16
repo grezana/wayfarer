@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Backpack, FileText, MapPin, Wallet } from 'lucide-react';
 import type { ChecklistItem, Expense, Place, Trip } from '../../db';
+import { usePrivacyMode } from '../../db/settingsStorage';
 import { EL06StatTile } from '../../components/glass';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { formatCurrency, getTripDurationDays, splitFormattedCurrency } from '../trips/tripCovers';
@@ -29,6 +30,7 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
   onSwitchSection,
 }) => {
   const { defaultCurrency } = useCurrencyPreference();
+  const { effectiveHidden, maskMoney } = usePrivacyMode();
   const totalDays = getTripDurationDays(trip.startDate, trip.endDate);
   const scheduledStops = places.filter((p) => p.day >= 1).length;
   const packedCount = checklistItems.filter((i) => i.completed).length;
@@ -79,8 +81,8 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
       : {
           label: 'SPENT',
           prefix: spentParts.currencyLabel,
-          value: spentParts.numberText,
-          subtitle: `of ${formatCurrency(displayBudget, defaultCurrency)}`,
+          value: effectiveHidden ? '••••' : spentParts.numberText,
+          subtitle: `of ${maskMoney(formatCurrency(displayBudget, defaultCurrency))}`,
           icon: <Wallet size={16} strokeWidth={2} />,
           fitToWidth: true,
           onClick: onNavigateBudget,

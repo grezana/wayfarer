@@ -5,7 +5,15 @@ import {
   type Place,
   type Trip,
 } from '../../db';
-import { getStoredDefaultCurrency } from '../../db/settingsStorage';
+import {
+  getAutoBackupPreferences,
+  getAutoBackupSnapshot,
+  getStoredDefaultCurrency,
+  recordLastBackupTimestamp,
+  saveAutoBackupSnapshot,
+  updateAutoBackupPreferences,
+  type AutoBackupSnapshot,
+} from '../../db/settingsStorage';
 import { auth } from '../../firebase/config';
 import {
   fetchAllAccessibleData,
@@ -47,13 +55,11 @@ function triggerFileDownload(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-export async function exportWayfarerBackupJSON(
-  _uid?: string
-): Promise<WayfarerBackupPayload> {
+export async function buildWayfarerBackupPayload(): Promise<WayfarerBackupPayload> {
   const { trips, places, expenses, checklistItems } =
     await fetchAllAccessibleData();
 
-  const payload: WayfarerBackupPayload = {
+  return {
     app: 'Tripmate',
     version: 4,
     exportedAt: new Date().toISOString(),
@@ -64,6 +70,12 @@ export async function exportWayfarerBackupJSON(
       checklistItems,
     },
   };
+}
+
+export async function exportWayfarerBackupJSON(
+  _uid?: string
+): Promise<WayfarerBackupPayload> {
+  const payload = await buildWayfarerBackupPayload();
 
   const dateStamp = getLocalISODate(0);
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -71,7 +83,6 @@ export async function exportWayfarerBackupJSON(
   });
   triggerFileDownload(blob, `tripmate-backup-${dateStamp}.json`);
   try {
-    const { recordLastBackupTimestamp } = await import('../../db/settingsStorage');
     await recordLastBackupTimestamp();
   } catch {
     // non-fatal
@@ -79,12 +90,65 @@ export async function exportWayfarerBackupJSON(
   return payload;
 }
 
-export async function importWayfarerBackupJSON(
-  file: File,
+export async function runAutoBackupSnapshot(
+  options?: { force?: boolean }
+): Promise<AutoBackupSnapshot | null> {
+  const force = Boolean(options?.force);
+  const prefs = await getAutoBackupPreferences();
+  if (!force && !prefs.enabled) {
+    return null;
+  }
+
+  const now = Date.now();
+  const intervalMs = prefs.frequencyDays * 86_400_000;
+  if (
+    !force &&
+    prefs.lastAutoBackupAt !== null &&
+    now - prefs.lastAutoBackupAt < intervalMs
+  ) {
+    return null;
+  }
+
+  const payload = await buildWayfarerBackupPayload();
+  if (!force && payload.data.trips.length === 0) {
+    return null;
+  }
+
+  const snapshot: AutoBackupSnapshot = {
+    createdAt: now,
+    tripCount: payload.data.trips.length,
+    placeCount: payload.data.places.length,
+    expenseCount: payload.data.expenses.length,
+    checklistCount: payload.data.checklistItems.length,
+    jsonText: JSON.stringify(payload, null, 2),
+  };
+
+  await saveAutoBackupSnapshot(snapshot);
+  await updateAutoBackupPreferences({ lastAutoBackupAt: now });
+  try {
+    await recordLastBackupTimestamp(now);
+  } catch {
+    // non-fatal
+  }
+  return snapshot;
+}
+
+export async function downloadAutoBackupSnapshot(): Promise<boolean> {
+  const snapshot = await getAutoBackupSnapshot();
+  if (!snapshot) return false;
+  const dateStamp = getLocalISODate(0);
+  const blob = new Blob([snapshot.jsonText], {
+    type: 'application/json',
+  });
+  triggerFileDownload(blob, `tripmate-auto-backup-${dateStamp}.json`);
+  return true;
+}
+
+export async function restoreParsedBackupPayload(
+  rawText: string,
   mode: 'merge' | 'replace',
   _uid?: string
 ): Promise<{ tripsCount: number; placesCount: number; expensesCount: number }> {
-  const rawText = await file.text();
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText);
@@ -221,6 +285,26 @@ export async function importWayfarerBackupJSON(
     placesCount: places.length,
     expensesCount: expenses.length,
   };
+}
+
+export async function importWayfarerBackupJSON(
+  file: File,
+  mode: 'merge' | 'replace',
+  uid?: string
+): Promise<{ tripsCount: number; placesCount: number; expensesCount: number }> {
+  const rawText = await file.text();
+  return restoreParsedBackupPayload(rawText, mode, uid);
+}
+
+export async function restoreAutoBackupSnapshot(
+  mode: 'merge' | 'replace',
+  uid?: string
+): Promise<{ tripsCount: number; placesCount: number; expensesCount: number }> {
+  const snapshot = await getAutoBackupSnapshot();
+  if (!snapshot) {
+    throw new Error('No automatic backup snapshot is stored on this device yet.');
+  }
+  return restoreParsedBackupPayload(snapshot.jsonText, mode, uid);
 }
 
 function escapeCSV(value: string | number | undefined): string {

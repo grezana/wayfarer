@@ -24,34 +24,21 @@ import { MemberAvatarStack } from '../../components/collab/MemberAvatarStack';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import { convertTripBudgetToCurrency } from '../expenses/expenseCategories';
-import { formatCurrency, getTripDurationDays, resolveCoverStyle } from './tripCovers';
+import { getLocalISODate } from '../../utils/localDate';
+import {
+  formatDateRangePreference,
+  useDisplayPreferences,
+  usePrivacyMode,
+} from '../../db/settingsStorage';
+import {
+  formatCurrency,
+  getTripDaysChipInfo,
+  resolveCoverStyle,
+  resolveCoverThemeColor,
+} from './tripCovers';
 
 function formatFromToDate(startDate: string, endDate: string): string {
-  const cleanStart = startDate?.replace(/\s*\([^)]*\)/g, '').trim() ?? '';
-  const cleanEnd = endDate?.replace(/\s*\([^)]*\)/g, '').trim() ?? '';
-  if (!cleanStart || !cleanEnd) return '';
-
-  const start = new Date(`${cleanStart}T00:00:00`);
-  const end = new Date(`${cleanEnd}T00:00:00`);
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-    return `${cleanStart} – ${cleanEnd}`.replace(/\s*\([^)]*\)/g, '').trim();
-  }
-
-  const sameYear = start.getFullYear() === end.getFullYear();
-
-  const startStr = start.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    ...(sameYear ? {} : { year: 'numeric' }),
-  });
-
-  const endStr = end.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-
-  return `${startStr} – ${endStr}`.replace(/\s*\([^)]*\)/g, '').trim();
+  return formatDateRangePreference(startDate, endDate);
 }
 
 function parseCover(cover?: string): { gradientStyle: string | null; imageUrl: string | null } {
@@ -189,10 +176,17 @@ export const TripCard: React.FC<TripCardProps> = ({
   const { user } = useAuth();
   const { resolvedMode } = useThemePreference();
   const { defaultCurrency } = useCurrencyPreference();
+  useDisplayPreferences();
+  const { maskMoney } = usePrivacyMode();
 
   const { gradientStyle, imageUrl } = parseCover(trip.cover);
+  const themeColor = resolveCoverThemeColor(trip.cover);
   const headingTone = useImageHeadingTone(imageUrl, resolvedMode);
-  const durationDays = getTripDurationDays(trip.startDate, trip.endDate);
+  const daysChip = getTripDaysChipInfo(
+    trip.startDate,
+    trip.endDate,
+    getLocalISODate(0)
+  );
   const displayBudget = convertTripBudgetToCurrency(trip, defaultCurrency);
 
   const role = getTripRole(trip, user?.uid);
@@ -219,19 +213,30 @@ export const TripCard: React.FC<TripCardProps> = ({
       interactive
       className="group relative flex flex-col justify-between overflow-hidden min-h-[208px]"
     >
-      {/* Subtle preset cover accent strip/tint when no custom photo */}
-      {!imageUrl && gradientStyle && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-20 dark:opacity-30"
-          style={{
-            background: gradientStyle,
-            maskImage:
-              'linear-gradient(155deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0) 85%)',
-            WebkitMaskImage:
-              'linear-gradient(155deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0) 85%)',
-          }}
-        />
+      {/* Preset trip theme tint wash when no custom cover photo */}
+      {!imageUrl && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-[0.16] dark:opacity-[0.30]"
+            style={{
+              background: gradientStyle ?? themeColor,
+              maskImage:
+                'linear-gradient(150deg, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.42) 52%, rgba(0,0,0,0) 88%)',
+              WebkitMaskImage:
+                'linear-gradient(150deg, rgba(0,0,0,0.96) 0%, rgba(0,0,0,0.42) 52%, rgba(0,0,0,0) 88%)',
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: `radial-gradient(circle at 12% 10%, color-mix(in srgb, ${themeColor} 16%, transparent) 0%, transparent 58%)`,
+              boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${themeColor} 22%, transparent)`,
+              borderRadius: 'var(--r-card)',
+            }}
+          />
+        </>
       )}
 
       {imageUrl && (
@@ -274,24 +279,39 @@ export const TripCard: React.FC<TripCardProps> = ({
         onClick={() => onSelect(trip)}
         className="relative z-10 flex h-full w-full flex-col justify-between p-4 text-left bg-transparent border-0 cursor-pointer"
       >
-        {/* Top Row: Total trip days chip + Shared badge + Member avatar stack (EL-02) */}
+        {/* Top Row: Days-left chip + Shared badge + Member avatar stack (EL-02) */}
         <div className="flex items-center flex-wrap gap-2 pr-12">
           <EL02Chip
-            tone="accent"
-            label={`${durationDays} ${durationDays === 1 ? 'day' : 'days'}`}
+            tone={daysChip.tone}
+            selected={Boolean(imageUrl) && daysChip.tone === 'accent'}
+            glass={Boolean(imageUrl) && daysChip.tone === 'neutral'}
+            label={daysChip.label}
+            className={
+              !imageUrl
+                ? daysChip.tone === 'accent'
+                  ? '!bg-[var(--tint)]'
+                  : daysChip.tone === 'neutral'
+                    ? '!bg-[var(--field)]'
+                    : undefined
+                : undefined
+            }
           />
           {trip.cloudId && (
             <>
               <EL02Chip
                 tone="neutral"
+                glass={Boolean(imageUrl)}
                 icon={<Cloud size={12} strokeWidth={2} />}
                 label="Shared"
+                className={!imageUrl ? '!bg-[var(--field)]' : undefined}
               />
               {role === 'viewer' && (
                 <EL02Chip
                   tone="neutral"
+                  glass={Boolean(imageUrl)}
                   icon={<Eye size={11} strokeWidth={2.2} />}
                   label="View only"
+                  className={!imageUrl ? '!bg-[var(--field)]' : undefined}
                 />
               )}
               <MemberAvatarStack
@@ -325,7 +345,8 @@ export const TripCard: React.FC<TripCardProps> = ({
             <MapPin
               size={15}
               strokeWidth={2}
-              className="shrink-0 text-[var(--accent)]"
+              className="shrink-0"
+              style={{ color: imageUrl ? 'var(--accent)' : themeColor }}
               aria-hidden="true"
             />
             <span
@@ -355,9 +376,10 @@ export const TripCard: React.FC<TripCardProps> = ({
           {showBudget && (
             <EL02Chip
               tone="accent"
+              className="!bg-[var(--tint)]"
               label={
                 <span className="tabular-nums">
-                  {formatCurrency(displayBudget, defaultCurrency)}
+                  {maskMoney(formatCurrency(displayBudget, defaultCurrency))}
                 </span>
               }
             />

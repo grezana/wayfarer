@@ -94,7 +94,7 @@ export const MemberAvatar: React.FC<MemberAvatarProps> = ({
           style={{
             width: dotSize,
             height: dotSize,
-            backgroundColor: '#10B981',
+            backgroundColor: 'var(--presence, #3DDC84)',
             boxShadow: `0 0 0 1.5px ${ringColor}`,
           }}
           className="absolute -bottom-0.5 -right-0.5 rounded-full pointer-events-none"

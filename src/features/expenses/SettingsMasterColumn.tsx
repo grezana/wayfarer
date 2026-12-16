@@ -10,13 +10,20 @@ import {
   Info,
   LogOut,
   Palette,
+  Shield,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { useTrips } from '../../db';
-import { useReminderPreferences } from '../../db/settingsStorage';
+import {
+  useAppLockConfig,
+  useAutoBackupPreferences,
+  useDisplayPreferences,
+  usePrivacyMode,
+  useReminderPreferences,
+} from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
-import { ACCENT_PALETTES, DARK_THEME_STYLES } from '../../theme/tokens';
+import { ACCENT_PALETTES } from '../../theme/tokens';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
@@ -30,7 +37,13 @@ import {
 
 const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.0';
 
-export type SettingsSectionId = 'general' | 'appearance' | 'reminders' | 'backup' | 'about';
+export type SettingsSectionId =
+  | 'general'
+  | 'appearance'
+  | 'security'
+  | 'reminders'
+  | 'backup'
+  | 'about';
 
 interface SettingsMasterColumnProps {
   activeSection?: SettingsSectionId;
@@ -42,11 +55,20 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
   highlightActiveOnDesktop = true,
 }) => {
   const navigate = useNavigate();
-  const { themeMode, darkThemeStyle, accentPaletteId, materialYouEnabled } =
-    useThemePreference();
+  const {
+    themeMode,
+    darkThemeStyle,
+    accentPaletteId,
+    materialYouEnabled,
+    glassIntensity,
+  } = useThemePreference();
   const { defaultCurrency } = useCurrencyPreference();
   const { trips } = useTrips();
   const { prefs: reminderPrefs } = useReminderPreferences();
+  const { prefs: displayPrefs } = useDisplayPreferences();
+  const { prefs: autoBackupPrefs } = useAutoBackupPreferences();
+  const { privacyMode } = usePrivacyMode();
+  const appLockConfig = useAppLockConfig();
   const {
     user,
     signingIn,
@@ -57,13 +79,12 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const activeDarkStyle =
-    DARK_THEME_STYLES.find((s) => s.id === darkThemeStyle) ?? DARK_THEME_STYLES[0];
+  const activeDarkLabel = darkThemeStyle === 'amoled' ? 'AMOLED' : 'Dark Slate';
   const activePalette =
     ACCENT_PALETTES.find((p) => p.id === accentPaletteId) ?? ACCENT_PALETTES[0];
   const modeLabel =
     themeMode === 'system' ? 'Auto' : themeMode === 'light' ? 'Light' : 'Dark';
-  const themeLabel = materialYouEnabled ? 'Auto Material You' : activePalette.name;
+  const themeLabel = materialYouEnabled ? 'Material You' : activePalette.name;
 
   const enabledReminderCount = [
     reminderPrefs.checkin,
@@ -73,7 +94,22 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
   ].filter(Boolean).length;
   const remindersSubtitle = !reminderPrefs.masterEnabled
     ? 'Paused'
-    : `${enabledReminderCount} of 4 reminder types active`;
+    : `${enabledReminderCount} of 4 active · ${reminderPrefs.budgetAlertThreshold}% budget`;
+
+  const dateFmtShort =
+    displayPrefs.dateFormat === 'iso'
+      ? 'YYYY-MM-DD'
+      : displayPrefs.dateFormat === 'dmy'
+        ? 'DD MMM YYYY'
+        : 'MMM DD, YYYY';
+
+  const securitySubtitle = `${appLockConfig.enabled ? 'App Lock On' : 'App Lock Off'} · ${
+    privacyMode ? 'Privacy On' : 'Privacy Off'
+  }`;
+
+  const autoBackupSubtitle = autoBackupPrefs.enabled
+    ? `Auto every ${autoBackupPrefs.frequencyDays}d · JSON & CSV`
+    : 'JSON backup & CSV export';
 
   const handleSignOut = async () => {
     try {
@@ -89,34 +125,47 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
     title: string;
     subtitle: string;
     icon: React.ReactNode;
+    tileColor: string;
     path: string;
   }> = [
     {
       id: 'general',
       title: 'General',
-      subtitle: `Default currency (${defaultCurrency})`,
+      subtitle: `${defaultCurrency} · ${dateFmtShort} · ${displayPrefs.timeFormat}`,
       icon: <SlidersHorizontal size={18} strokeWidth={2} />,
+      tileColor: 'var(--accent)',
       path: '/settings/general',
     },
     {
       id: 'appearance',
       title: 'Appearance',
-      subtitle: `${modeLabel} · ${activeDarkStyle.name} · ${themeLabel}`,
+      subtitle: `${modeLabel} · ${activeDarkLabel} · ${themeLabel} · ${glassIntensity}% blur`,
       icon: <Palette size={18} strokeWidth={2} />,
+      tileColor: 'var(--thm-6, #6A1B9A)',
       path: '/settings/appearance',
+    },
+    {
+      id: 'security',
+      title: 'Privacy & Security',
+      subtitle: securitySubtitle,
+      icon: <Shield size={18} strokeWidth={2} />,
+      tileColor: 'var(--thm-3, #1565C0)',
+      path: '/settings/security',
     },
     {
       id: 'reminders',
       title: 'Reminders',
       subtitle: remindersSubtitle,
       icon: <Bell size={18} strokeWidth={2} />,
+      tileColor: 'var(--warn, #F2A33A)',
       path: '/settings/reminders',
     },
     {
       id: 'backup',
       title: 'Backup & Restore',
-      subtitle: 'JSON full backup & CSV expense export',
+      subtitle: autoBackupSubtitle,
       icon: <History size={18} strokeWidth={2} />,
+      tileColor: 'var(--thm-1, #00796B)',
       path: '/settings/backup',
     },
     {
@@ -124,6 +173,7 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
       title: 'About',
       subtitle: `Tripmate v${APP_VERSION} · App info & updates`,
       icon: <Info size={18} strokeWidth={2} />,
+      tileColor: 'var(--cat-flights, #2E86C1)',
       path: '/settings/about',
     },
   ];
@@ -184,9 +234,19 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
                 <div className="caption truncate">
                   {user.email}
                 </div>
-                <div className="flex items-center gap-1.5 mt-1 text-[var(--accent)]">
-                  <CheckCircle2 size={14} strokeWidth={2} />
-                  <span className="text-[12px] font-bold tabular-nums">
+                <div className="flex items-center gap-1.5 mt-1 text-[var(--ct2)]">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: 'var(--presence, #3DDC84)' }}
+                    aria-hidden="true"
+                  />
+                  <CheckCircle2
+                    size={13}
+                    strokeWidth={2}
+                    style={{ color: 'var(--presence, #3DDC84)' }}
+                    aria-hidden="true"
+                  />
+                  <span className="text-[12px] font-bold text-[var(--ct)] tabular-nums truncate">
                     Cloud Sync Active · {trips.length} {trips.length === 1 ? 'trip' : 'trips'}
                   </span>
                 </div>
@@ -252,11 +312,18 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
                 className={[
                   'list-item w-full min-h-[64px] !py-2.5 text-left border-0 bg-transparent transition-colors cursor-pointer',
                   isSelected
-                    ? 'min-[700px]:bg-[var(--surface)]'
-                    : 'hover:bg-[var(--surface)]',
+                    ? 'min-[700px]:bg-[var(--tint)]'
+                    : 'hover:bg-[var(--field)] dark:hover:bg-[var(--surface)]',
                 ].join(' ')}
               >
-                <EL14IconTile>{item.icon}</EL14IconTile>
+                <EL14IconTile
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${item.tileColor} 18%, transparent)`,
+                    color: item.tileColor,
+                  }}
+                >
+                  {item.icon}
+                </EL14IconTile>
 
                 <div className="min-w-0 flex-1">
                   <div
@@ -280,8 +347,8 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
                   className={[
                     'shrink-0',
                     isSelected
-                      ? 'min-[700px]:text-[var(--accent)] text-[var(--ct2)]'
-                      : 'text-[var(--ct2)]',
+                      ? 'min-[700px]:text-[var(--accent)] text-[var(--ct3)]'
+                      : 'text-[var(--ct3)]',
                   ].join(' ')}
                 />
               </button>
@@ -310,8 +377,8 @@ export const SettingsSplitLayout: React.FC<SettingsSplitLayoutProps> = ({
   children,
 }) => {
   return (
-    <div className="w-full min-w-0 grid grid-cols-1 min-[700px]:grid-cols-[248px_minmax(0,1fr)] min-[960px]:grid-cols-[310px_minmax(0,1fr)] min-[1101px]:grid-cols-[380px_minmax(0,1fr)] gap-5 min-[1101px]:gap-[28px] items-start">
-      <div className="hidden min-[700px]:block w-[248px] min-[960px]:w-[310px] min-[1101px]:w-[380px]">
+    <div className="w-full min-w-0 grid grid-cols-1 min-[700px]:grid-cols-[248px_minmax(0,1fr)] min-[900px]:grid-cols-[300px_minmax(0,1fr)] gap-5 min-[1101px]:gap-[28px] items-start">
+      <div className="hidden min-[700px]:block w-[248px] min-[900px]:w-[300px]">
         <SettingsMasterColumn activeSection={activeSection} />
       </div>
       <div className="min-w-0 w-full">{children}</div>
