@@ -15,10 +15,14 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function usePwaInstall() {
+  const isCapacitorNative =
+    typeof window !== 'undefined' &&
+    Boolean(window.Capacitor?.isNativePlatform?.());
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return (
+      Boolean(window.Capacitor?.isNativePlatform?.()) ||
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true
     );
@@ -26,10 +30,12 @@ export function usePwaInstall() {
 
   const isIosSafari =
     typeof window !== 'undefined' &&
+    !isCapacitorNative &&
     /iPad|iPhone|iPod/.test(window.navigator.userAgent) &&
     !(window as Window & { MSStream?: unknown }).MSStream;
 
   useEffect(() => {
+    if (isCapacitorNative) return;
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
@@ -47,9 +53,12 @@ export function usePwaInstall() {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
-  }, []);
+  }, [isCapacitorNative]);
 
   const promptInstall = async (): Promise<'accepted' | 'dismissed' | 'ios-guide' | 'unavailable'> => {
+    if (isCapacitorNative) {
+      return 'unavailable';
+    }
     if (deferredPrompt) {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
@@ -66,8 +75,8 @@ export function usePwaInstall() {
   };
 
   return {
-    canInstall: !isInstalled && (Boolean(deferredPrompt) || isIosSafari),
-    hasNativePrompt: Boolean(deferredPrompt),
+    canInstall: !isCapacitorNative && !isInstalled && (Boolean(deferredPrompt) || isIosSafari),
+    hasNativePrompt: !isCapacitorNative && Boolean(deferredPrompt),
     isIosSafari,
     isInstalled,
     promptInstall,
@@ -106,7 +115,11 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     isMountedRef.current = true;
     let cancelled = false;
 
-    if (import.meta.env.DEV) {
+    const isCapacitorNative =
+      typeof window !== 'undefined' &&
+      Boolean(window.Capacitor?.isNativePlatform?.());
+
+    if (import.meta.env.DEV || isCapacitorNative) {
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         navigator.serviceWorker
           .getRegistrations()
