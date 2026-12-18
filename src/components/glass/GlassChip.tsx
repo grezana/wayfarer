@@ -34,11 +34,12 @@ function getToneStyle(
       return {
         background: 'var(--surface)',
         color: 'var(--accent)',
+        boxShadow: 'inset 0 0 0 1px var(--field-border)',
       };
     case 'warning':
       return {
         background: '#F2A33A',
-        color: '#FFFFFF',
+        color: '#12151F',
       };
     case 'danger':
       return {
@@ -49,6 +50,7 @@ function getToneStyle(
       return {
         background: 'var(--surface)',
         color: 'var(--ct2)',
+        boxShadow: 'inset 0 0 0 1px var(--field-border)',
       };
   }
 }

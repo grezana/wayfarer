@@ -264,7 +264,7 @@ export const CommentThreadSheet: React.FC<CommentThreadSheetProps> = ({
                           disabled={deletingId === String(rowKey)}
                           onClick={() => void handleDelete(comment)}
                           aria-label="Delete comment"
-                          className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--ct2)] hover:text-[var(--danger)] hover:bg-[var(--field)] transition-colors cursor-pointer disabled:opacity-50"
+                          className="touch-target-44 inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--ct2)] hover:text-[var(--danger)] hover:bg-[var(--field)] transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <Trash2 size={12.5} strokeWidth={2} />
                         </button>

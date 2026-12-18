@@ -121,7 +121,7 @@ const ThemedAppContent: React.FC = () => {
               borderBottom: '1px solid #F2A33A',
               color: 'var(--ct)',
             }}
-            className="glass g-popup px-4 py-3 text-[12px] min-[700px]:text-[13px] text-center sticky top-0 z-[1400]"
+            className="glass g-popup pt-[max(12px,env(safe-area-inset-top))] pb-3 pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] text-[12px] min-[700px]:text-[13px] text-center sticky top-0 z-[1400]"
           >
             <span>
               Google Maps Platform quota reached. If you are the app owner, visit{' '}

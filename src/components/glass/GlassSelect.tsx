@@ -171,7 +171,14 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
         aria-label={ariaLabel || label}
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleKeyDown}
-        style={open ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' } : undefined}
+        style={
+          open
+            ? {
+                borderColor: 'var(--accent)',
+                boxShadow: 'inset 0 0 0 1px var(--accent)',
+              }
+            : undefined
+        }
         className={[
           'field w-full flex items-center justify-between gap-2 text-left transition-shadow cursor-pointer',
           compact ? '!h-[var(--h-input)]' : '',

@@ -293,6 +293,51 @@ export interface DerivedAccentTokens {
   secondaryContrastText: string;
 }
 
+function getRelativeLuminance(hex: string): number {
+  const { r, g, b } = hexToRgb(hex);
+  const toLinear = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+}
+
+function getContrastRatio(hexA: string, hexB: string): number {
+  const lumA = getRelativeLuminance(hexA);
+  const lumB = getRelativeLuminance(hexB);
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function ensureLightAccentContrast(h: number, sat: number, initialL: number): string {
+  let l = initialL;
+  let candidate = hslToHex(h, sat, l);
+  while (l > 18 && getContrastRatio(candidate, '#FFFFFF') < 4.55) {
+    l -= 2;
+    candidate = hslToHex(h, sat, l);
+  }
+  return candidate;
+}
+
+function ensureDarkAccentContrast(h: number, sat: number, initialL: number): {
+  accentHex: string;
+  onAccentHex: string;
+} {
+  let l = initialL;
+  let accentHex = hslToHex(h, sat, l);
+  while (l < 84 && getContrastRatio(accentHex, '#111318') < 4.6) {
+    l += 2;
+    accentHex = hslToHex(h, sat, l);
+  }
+  const onAccentHex = hslToHex(h, Math.round(sat * 0.7), 10);
+  return {
+    accentHex,
+    onAccentHex:
+      getContrastRatio(accentHex, onAccentHex) >= 4.6 ? onAccentHex : '#0B0D12',
+  };
+}
+
 function generateTonalTokensFromSeed(
   seedHex: string,
   mode: 'light' | 'dark'
@@ -302,31 +347,34 @@ function generateTonalTokensFromSeed(
   const vibrantS = Math.max(58, Math.min(88, s));
 
   if (mode === 'light') {
-    const primaryMain = hslToHex(h, vibrantS, 42);
+    const primaryMain = ensureLightAccentContrast(h, vibrantS, 42);
+    const hoverMain = ensureLightAccentContrast(h, vibrantS, 34);
+    const secondaryMain = ensureLightAccentContrast(h + 22, Math.round(vibrantS * 0.45), 42);
     return {
       primaryMain,
       primaryContainer: hslToHex(h, Math.min(75, vibrantS), 92),
-      primaryAccentHover: hslToHex(h, vibrantS, 34),
+      primaryAccentHover: hoverMain,
       primaryContrastText: '#FFFFFF',
       primaryTint: hexToRgba(primaryMain, 0.1),
       primaryTintBorder: hexToRgba(primaryMain, 0.24),
-      secondaryMain: hslToHex(h + 22, Math.round(vibrantS * 0.45), 42),
+      secondaryMain,
       secondaryContainer: hslToHex(h + 22, 36, 92),
       secondaryContrastText: '#FFFFFF',
     };
   }
 
-  const primaryMain = hslToHex(h, Math.min(92, vibrantS + 4), 70);
+  const darkPrimary = ensureDarkAccentContrast(h, Math.min(92, vibrantS + 4), 70);
+  const darkSecondary = ensureDarkAccentContrast(h + 22, Math.round(vibrantS * 0.52), 72);
   return {
-    primaryMain,
+    primaryMain: darkPrimary.accentHex,
     primaryContainer: hslToHex(h, Math.round(vibrantS * 0.65), 24),
     primaryAccentHover: hslToHex(h, Math.min(92, vibrantS + 4), 78),
-    primaryContrastText: hslToHex(h, Math.round(vibrantS * 0.7), 12),
-    primaryTint: hexToRgba(primaryMain, 0.18),
-    primaryTintBorder: hexToRgba(primaryMain, 0.34),
-    secondaryMain: hslToHex(h + 22, Math.round(vibrantS * 0.52), 72),
+    primaryContrastText: darkPrimary.onAccentHex,
+    primaryTint: hexToRgba(darkPrimary.accentHex, 0.18),
+    primaryTintBorder: hexToRgba(darkPrimary.accentHex, 0.34),
+    secondaryMain: darkSecondary.accentHex,
     secondaryContainer: hslToHex(h + 22, 30, 26),
-    secondaryContrastText: hslToHex(h + 22, 40, 14),
+    secondaryContrastText: darkSecondary.onAccentHex,
   };
 }
 

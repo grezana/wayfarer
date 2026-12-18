@@ -510,10 +510,10 @@ export const PlaceFormDialog: React.FC<PlaceFormDialogProps> = ({
                       : undefined
                   }
                   className={[
-                    'chip gap-1.5 border-0 transition-transform duration-150 cursor-pointer active:scale-[0.97]',
+                    'chip gap-1.5 transition-transform duration-150 cursor-pointer active:scale-[0.97]',
                     selected
-                      ? ''
-                      : 'bg-[var(--field)] text-[var(--ct)] hover:bg-[var(--variant)]',
+                      ? 'border border-solid border-transparent'
+                      : 'border border-solid border-[var(--field-border)] bg-[var(--field)] text-[var(--ct)] hover:bg-[var(--variant)]',
                   ]
                     .filter(Boolean)
                     .join(' ')}

@@ -297,7 +297,7 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
                       summary.homeCurrency
                     )
                   )}`;
-                  statusToneClass = 'text-[#F2A33A]';
+                  statusToneClass = 'text-[var(--warn-text)]';
                 } else if (ledger.netBalanceCents > 0) {
                   statusText = `${firstName} is owed ${maskMoney(
                     formatCurrency(ledger.netBalanceCents / 100, summary.homeCurrency)
@@ -310,7 +310,7 @@ export const SplitSettleSection: React.FC<SplitSettleSectionProps> = ({
                       summary.homeCurrency
                     )
                   )}`;
-                  statusToneClass = 'text-[#F2A33A]';
+                  statusToneClass = 'text-[var(--warn-text)]';
                 }
 
                 const isSettled =

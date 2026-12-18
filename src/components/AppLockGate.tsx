@@ -149,10 +149,14 @@ export const AppLockGate: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-label="Tripmate App Lock"
-      className="fixed inset-0 flex items-center justify-center p-4"
+      className="fixed inset-0 overflow-y-auto flex items-center justify-center"
       style={{
         zIndex: 1550,
         backgroundColor: 'var(--bg)',
+        paddingTop: 'max(12px, env(safe-area-inset-top))',
+        paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+        paddingLeft: 'max(12px, env(safe-area-inset-left))',
+        paddingRight: 'max(12px, env(safe-area-inset-right))',
       }}
     >
       <div
@@ -164,7 +168,7 @@ export const AppLockGate: React.FC = () => {
         }}
       />
 
-      <div className="relative z-10 dialog glass g-dialog soft-shadow w-full max-w-[400px] flex flex-col gap-5 text-center">
+      <div className="relative z-10 dialog glass g-dialog soft-shadow w-full max-w-[400px] max-h-full overflow-y-auto my-auto flex flex-col gap-5 text-center">
         <div className="flex flex-col items-center gap-3">
           <EL14IconTile
             className="!w-14 !h-14 !rounded-[20px]"

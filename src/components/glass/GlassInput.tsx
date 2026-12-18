@@ -58,12 +58,15 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
         <div
           style={
             error
-              ? { boxShadow: 'inset 0 0 0 1.5px var(--danger)' }
+              ? {
+                  borderColor: 'var(--danger)',
+                  boxShadow: 'inset 0 0 0 1px var(--danger)',
+                }
               : undefined
           }
           className={[
             surfaceClass,
-            'focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]',
+            'focus-within:shadow-[inset_0_0_0_1px_var(--accent)]',
           ].join(' ')}
         >
           {leadingIcon && (

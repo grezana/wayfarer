@@ -16,6 +16,7 @@ interface TripSummaryCardProps {
   expenses: Expense[];
   checklistItems: ChecklistItem[];
   hideBudget?: boolean;
+  activeSection?: 'itinerary' | 'checklist' | 'notes';
   onNavigateBudget: () => void;
   onSwitchSection: (section: 'itinerary' | 'checklist' | 'notes') => void;
 }
@@ -26,6 +27,7 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
   expenses,
   checklistItems,
   hideBudget = false,
+  activeSection,
   onNavigateBudget,
   onSwitchSection,
 }) => {
@@ -67,7 +69,8 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
       value: scheduledStops,
       unit: scheduledStops === 1 ? 'stop' : 'stops',
       subtitle: `${totalDays} ${totalDays === 1 ? 'day' : 'days'}`,
-      icon: <MapPin size={16} strokeWidth={2} />,
+      icon: <MapPin size={15} strokeWidth={2} />,
+      active: activeSection === 'itinerary',
       onClick: () => onSwitchSection('itinerary'),
     },
     hideBudget
@@ -76,6 +79,7 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
           value: 'Hidden',
           subtitle: 'Owner restricted',
           icon: <Wallet size={16} strokeWidth={2} />,
+          active: false,
           onClick: onNavigateBudget,
         }
       : {
@@ -85,20 +89,23 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
           subtitle: `of ${maskMoney(formatCurrency(displayBudget, defaultCurrency))}`,
           icon: <Wallet size={16} strokeWidth={2} />,
           fitToWidth: true,
+          active: false,
           onClick: onNavigateBudget,
         },
     {
       label: 'PACKED',
       value: `${packedCount}/${checklistItems.length}`,
       subtitle: checklistItems.length === 0 ? 'Add items' : 'Checklist',
-      icon: <Backpack size={16} strokeWidth={2} />,
+      icon: <Backpack size={15} strokeWidth={2} />,
+      active: activeSection === 'checklist',
       onClick: () => onSwitchSection('checklist'),
     },
     {
       label: 'DOCS',
       value: `${docCount}`,
       subtitle: trip.notes?.trim() ? 'Has notes' : 'Bookings',
-      icon: <FileText size={16} strokeWidth={2} />,
+      icon: <FileText size={15} strokeWidth={2} />,
+      active: activeSection === 'notes',
       onClick: () => onSwitchSection('notes'),
     },
   ];
@@ -115,6 +122,7 @@ export const TripSummaryCard: React.FC<TripSummaryCardProps> = ({
           subtitle={item.subtitle}
           icon={item.icon}
           fitToWidth={item.fitToWidth}
+          active={item.active}
           onClick={item.onClick}
         />
       ))}

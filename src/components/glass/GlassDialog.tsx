@@ -204,22 +204,23 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     ? isWideViewport
       ? {
           width: '100%',
-          maxWidth: `min(${maxWidth ?? 480}px, calc(100vw - 32px))`,
+          maxWidth: `min(${maxWidth ?? 480}px, calc(100vw - max(32px, env(safe-area-inset-left) + env(safe-area-inset-right) + 16px)))`,
         }
       : {
-          maxWidth: `min(${Math.min(maxWidth ?? 420, 420)}px, calc(100vw - 24px))`,
+          width: '100%',
+          maxWidth: `min(${Math.min(maxWidth ?? 420, 420)}px, calc(100vw - max(24px, env(safe-area-inset-left) + env(safe-area-inset-right) + 16px)))`,
         }
     : isWideViewport
       ? {
-          maxWidth: `min(${maxWidth ?? 520}px, calc(100vw - 32px))`,
+          maxWidth: `min(${maxWidth ?? 520}px, calc(100vw - max(32px, env(safe-area-inset-left) + env(safe-area-inset-right) + 16px)))`,
           marginLeft: 'auto',
           marginRight: 'auto',
         }
       : undefined;
 
   const maxHeightValue = useSheetLayout
-    ? 'calc(100dvh - 36px - env(safe-area-inset-bottom))'
-    : 'calc(100dvh - 32px)';
+    ? 'calc(100dvh - max(24px, env(safe-area-inset-top) + 12px) - 8px)'
+    : 'calc(100dvh - max(16px, env(safe-area-inset-top) + 8px) - max(16px, env(safe-area-inset-bottom) + 8px))';
 
   const transformStyle = useSheetLayout
     ? dragY > 0
@@ -265,6 +266,8 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
                 right: 0,
                 bottom: 0,
                 paddingBottom: 'calc(22px + env(safe-area-inset-bottom))',
+                paddingLeft: 'max(22px, calc(14px + env(safe-area-inset-left)))',
+                paddingRight: 'max(22px, calc(14px + env(safe-area-inset-right)))',
               }
             : {
                 left: '50%',
@@ -300,22 +303,31 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
             <div
               className={[
                 'flex items-start justify-between gap-3',
-                compact ? 'pb-2' : 'pb-3',
+                compact ? 'pb-2.5' : 'pb-3.5',
               ].join(' ')}
             >
-              <div className="flex items-center gap-3 min-w-0 flex-1 pt-0.5">
-                {headerIcon && <div className="shrink-0">{headerIcon}</div>}
+              <div
+                className={[
+                  'flex gap-3 min-w-0 flex-1 min-h-[40px]',
+                  subtitle ? 'items-start' : 'items-center',
+                ].join(' ')}
+              >
+                {headerIcon && (
+                  <div className={subtitle ? 'shrink-0 mt-0.5' : 'shrink-0'}>
+                    {headerIcon}
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   {title && (
                     <h2
                       id={titleId}
-                      className="label text-[var(--ct)] truncate"
+                      className="label text-[var(--ct)] leading-tight break-words"
                     >
                       {title}
                     </h2>
                   )}
                   {subtitle && (
-                    <p className="mt-0.5 caption leading-snug truncate">
+                    <p className="mt-1 caption leading-snug break-words">
                       {subtitle}
                     </p>
                   )}
@@ -330,7 +342,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
                     e.stopPropagation();
                     onClose();
                   }}
-                  className="-mr-1 relative z-10"
+                  className="relative z-10"
                 >
                   <X size={17} strokeWidth={2} />
                 </GlassIconButton>
@@ -342,7 +354,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
         {/* Scrollable body bounded to viewport */}
         <div
           className={[
-            'flex-1 min-h-0 overflow-y-auto px-0.5 text-[var(--ct)]',
+            'flex-1 min-h-0 overflow-y-auto text-[var(--ct)]',
             compact ? 'py-0.5' : 'py-1',
           ].join(' ')}
         >

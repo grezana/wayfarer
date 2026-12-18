@@ -96,7 +96,7 @@ export const SettingsAboutContent: React.FC = () => {
             role="alert"
             className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5 flex items-center gap-3"
           >
-            <EL14IconTile style={{ background: '#F2A33A', color: '#FFFFFF' }}>
+            <EL14IconTile style={{ background: '#F2A33A', color: '#12151F' }}>
               <AlertTriangle size={16} strokeWidth={2} />
             </EL14IconTile>
             <span className="text-[13px] font-medium text-[var(--ct)] leading-snug">

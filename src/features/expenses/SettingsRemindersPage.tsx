@@ -164,7 +164,7 @@ export const SettingsRemindersContent: React.FC = () => {
 
           <div className="list-item !h-auto !min-h-[64px] !py-3 flex flex-col items-stretch gap-3">
             <div className="flex items-center gap-3.5">
-              <EL14IconTile bgColor="#F2A33A" fgColor="#FFFFFF">
+              <EL14IconTile bgColor="#F2A33A" fgColor="#12151F">
                 <Wallet size={17} strokeWidth={2} />
               </EL14IconTile>
               <EL10Switch
@@ -225,7 +225,7 @@ export const SettingsRemindersContent: React.FC = () => {
                           : undefined
                       }
                       className={[
-                        'rounded-[var(--r-small)] bg-[var(--elevated)] py-1.5 min-h-[36px] text-[12px] font-bold tabular-nums transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
+                        'rounded-[var(--r-small)] bg-[var(--elevated)] py-1.5 min-h-[44px] text-[12px] font-bold tabular-nums transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
                         selected
                           ? 'text-[var(--accent)]'
                           : 'text-[var(--ct2)] hover:text-[var(--ct)]',

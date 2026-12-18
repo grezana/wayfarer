@@ -799,7 +799,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
           </div>
         }
       >
-        <div className="flex flex-col gap-3 py-1">
+        <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4">
           <p className="text-[13.5px] font-medium text-[var(--ct2)] leading-relaxed">
             Tripmate uses gentle local reminders only for upcoming check-ins, unpacked
             bags, 80% budget milestones, and JSON backups. Customize them anytime in
@@ -858,21 +858,21 @@ export const OnboardingAndRemindersProvider: React.FC<{
           <button
             type="button"
             onClick={() => navigateToReminderScreen(activeDialogReminder)}
-            className="w-full text-left flex flex-col gap-3 py-1 cursor-pointer group"
+            className="w-full text-left flex flex-col cursor-pointer group rounded-[var(--r-field)]"
           >
             <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4 flex items-center gap-3.5 group-hover:bg-[var(--variant)] transition-colors">
               <EL14IconTile bgColor="var(--cat-lodging, #8E6BD0)" fgColor="#FFFFFF">
                 <Hotel size={18} strokeWidth={2} />
               </EL14IconTile>
               <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-bold text-[var(--ct)] truncate">
+                <div className="text-[15px] font-bold text-[var(--ct)] leading-snug break-words">
                   {activeDialogReminder.hotelName}
                 </div>
                 <div className="text-[13px] font-medium text-[var(--ct2)] mt-0.5">
                   Check-in starts at {activeDialogReminder.time12}
                 </div>
                 {activeDialogReminder.address && (
-                  <p className="caption mt-1.5 leading-snug">
+                  <p className="caption mt-1 leading-snug break-words">
                     {activeDialogReminder.address}
                   </p>
                 )}
@@ -937,15 +937,15 @@ export const OnboardingAndRemindersProvider: React.FC<{
           <button
             type="button"
             onClick={() => navigateToReminderScreen(activeDialogReminder)}
-            className="w-full text-left flex flex-col gap-3.5 py-1 cursor-pointer group"
+            className="w-full text-left flex flex-col cursor-pointer group rounded-[var(--r-field)]"
           >
-            <div className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5 flex flex-col gap-3 group-hover:bg-[var(--variant)] transition-colors">
+            <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4 flex flex-col gap-3 group-hover:bg-[var(--variant)] transition-colors">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <EL14IconTile bgColor="var(--thm-4, #2E7D32)" fgColor="#FFFFFF">
                     <CheckSquare size={18} strokeWidth={2} />
                   </EL14IconTile>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="text-[15px] font-bold text-[var(--ct)] tabular-nums">
                       {activeDialogReminder.unpackedCount}{' '}
                       {activeDialogReminder.unpackedCount === 1 ? 'item' : 'items'} unpacked
@@ -971,7 +971,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
               </div>
 
               {activeDialogReminder.sampleItems.length > 0 && (
-                <div className="flex flex-col gap-1.5 pt-2 border-t border-[var(--divider)]">
+                <div className="flex flex-col gap-1.5 pt-2.5 border-t border-[var(--divider)]">
                   {activeDialogReminder.sampleItems.map((text, idx) => (
                     <div
                       key={`${text}-${idx}`}
@@ -1004,7 +1004,12 @@ export const OnboardingAndRemindersProvider: React.FC<{
                 ? 'var(--danger)'
                 : '#F2A33A'
             }
-            fgColor="#FFFFFF"
+            fgColor={
+              activeDialogReminder?.type === 'budget' &&
+              activeDialogReminder.isOverBudget
+                ? '#FFFFFF'
+                : '#12151F'
+            }
           >
             <AlertTriangle size={18} strokeWidth={2} />
           </EL14IconTile>
@@ -1046,34 +1051,39 @@ export const OnboardingAndRemindersProvider: React.FC<{
           <button
             type="button"
             onClick={() => navigateToReminderScreen(activeDialogReminder)}
-            className="w-full text-left flex flex-col gap-4 py-1 cursor-pointer group"
+            className="w-full text-left flex flex-col cursor-pointer group rounded-[var(--r-field)]"
           >
             <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4 flex flex-col gap-3 group-hover:bg-[var(--variant)] transition-colors">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <EL14IconTile
                     bgColor={
                       activeDialogReminder.isOverBudget ? 'var(--danger)' : '#F2A33A'
                     }
-                    fgColor="#FFFFFF"
+                    fgColor={activeDialogReminder.isOverBudget ? '#FFFFFF' : '#12151F'}
                   >
                     <Wallet size={18} strokeWidth={2} />
                   </EL14IconTile>
-                  <span className="text-[14px] font-bold text-[var(--ct)] tabular-nums truncate">
-                    {maskMoney(
-                      formatCurrency(
-                        activeDialogReminder.spent,
-                        activeDialogReminder.displayCurrency
-                      )
-                    )}{' '}
-                    /{' '}
-                    {maskMoney(
-                      formatCurrency(
-                        activeDialogReminder.budget,
-                        activeDialogReminder.displayCurrency
-                      )
-                    )}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[15px] font-bold text-[var(--ct)] tabular-nums leading-tight">
+                      {maskMoney(
+                        formatCurrency(
+                          activeDialogReminder.spent,
+                          activeDialogReminder.displayCurrency
+                        )
+                      )}
+                    </div>
+                    <div className="caption font-medium tabular-nums mt-0.5">
+                      of{' '}
+                      {maskMoney(
+                        formatCurrency(
+                          activeDialogReminder.budget,
+                          activeDialogReminder.displayCurrency
+                        )
+                      )}{' '}
+                      budget
+                    </div>
+                  </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <EL02Chip
@@ -1096,18 +1106,18 @@ export const OnboardingAndRemindersProvider: React.FC<{
                 height="md"
               />
 
-              <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--ct2)] tabular-nums">
-                <span>
+              <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-[var(--ct2)] tabular-nums">
+                <span className="min-w-0">
                   {activeDialogReminder.isOverBudget
                     ? 'Over budget pace'
                     : 'Remaining per-day allowance'}
                 </span>
                 <span
-                  className="font-bold"
+                  className="font-bold shrink-0 whitespace-nowrap"
                   style={{
                     color: activeDialogReminder.isOverBudget
                       ? 'var(--danger)'
-                      : '#F2A33A',
+                      : 'var(--warn-text)',
                   }}
                 >
                   {maskMoney(activeDialogReminder.perDayAmountFormatted)} / day
@@ -1124,23 +1134,24 @@ export const OnboardingAndRemindersProvider: React.FC<{
           role="status"
           aria-live="polite"
           onClick={() => navigateToReminderScreen(budgetToastReminder)}
-          className="hidden min-[700px]:flex fixed top-5 right-5 z-[1310] w-[340px] max-w-[calc(100vw-28px)] p-4 flex-col gap-3 cursor-pointer glass g-popup soft-shadow rounded-[var(--r-card)]"
+          className="hidden min-[700px]:flex fixed top-[max(72px,calc(52px+env(safe-area-inset-top)))] right-[max(20px,env(safe-area-inset-right))] z-[1310] w-[340px] max-w-[calc(100vw-28px)] p-4 flex-col gap-3 cursor-pointer glass g-popup soft-shadow rounded-[var(--r-card)]"
         >
           <div className="flex items-start justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
               <EL14IconTile
+                className="mt-0.5"
                 bgColor={
                   budgetToastReminder.isOverBudget ? 'var(--danger)' : '#F2A33A'
                 }
-                fgColor="#FFFFFF"
+                fgColor={budgetToastReminder.isOverBudget ? '#FFFFFF' : '#12151F'}
               >
                 <AlertTriangle size={18} strokeWidth={2} />
               </EL14IconTile>
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="text-[14px] font-extrabold text-[var(--ct)] leading-snug">
                   {budgetToastReminder.title}
                 </div>
-                <div className="caption font-medium truncate tabular-nums">
+                <div className="caption font-medium truncate tabular-nums mt-0.5">
                   {budgetToastReminder.trip.name} ·{' '}
                   {maskMoney(budgetToastReminder.perDayAmountFormatted)}/day
                 </div>
@@ -1149,6 +1160,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
             <EL08IconButton
               variant="ghost"
               aria-label="Close budget alert"
+              className="-mr-1.5 -mt-1.5 shrink-0"
               onClick={(e) => {
                 e.stopPropagation();
                 setBudgetToastReminder(null);
@@ -1234,7 +1246,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
           <button
             type="button"
             onClick={() => navigateToReminderScreen(activeDialogReminder)}
-            className="w-full text-left flex flex-col gap-3 py-1 cursor-pointer group"
+            className="w-full text-left flex flex-col cursor-pointer group rounded-[var(--r-field)]"
           >
             <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4 flex items-center gap-3.5 group-hover:bg-[var(--variant)] transition-colors">
               <EL14IconTile bgColor="var(--cat-transit, #14A39A)" fgColor="#FFFFFF">
@@ -1246,7 +1258,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
                   {activeDialogReminder.tripCount === 1 ? 'trip' : 'trips'} ready to
                   back up
                 </div>
-                <div className="caption font-medium mt-0.5">
+                <div className="caption font-medium mt-0.5 leading-snug">
                   {activeDialogReminder.lastBackupText}
                 </div>
               </div>

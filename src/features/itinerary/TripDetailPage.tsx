@@ -41,7 +41,6 @@ import { useTripPresence } from '../../firebase/useTripPresence';
 import {
   EL01Button,
   EL02Chip,
-  EL04Segmented,
   EL05Card,
   EL08Fab,
   EL14IconTile,
@@ -566,7 +565,7 @@ export const TripDetailPage: React.FC = () => {
 
   if (!trip || numericTripId === undefined) {
     return (
-      <div className="pt-[calc(76px+env(safe-area-inset-top))] min-[700px]:pt-4">
+      <div className="pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+16px)] min-[700px]:pt-4">
         <EL05Card className="text-center flex flex-col items-center gap-3">
           <h2 className="label text-[var(--ct)]">Trip not found</h2>
           <EL01Button variant="primary" onClick={() => navigate('/trips')}>
@@ -945,11 +944,11 @@ export const TripDetailPage: React.FC = () => {
   );
 
   return (
-    <div className="relative flex flex-1 flex-col gap-5 pt-[calc(64px+env(safe-area-inset-top))] min-[700px]:pt-0">
-      {/* Phone (< 700px): Upper trip cover gradient / image backdrop behind title header */}
+    <div className="relative flex flex-1 flex-col gap-5 pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+8px)] min-[700px]:pt-0">
+      {/* Phone (< 700px): Upper trip cover gradient / image backdrop bleeding from y = 0 behind overlay status bar */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 -left-4 -right-4 h-[280px] min-[700px]:hidden overflow-hidden"
+        className="pointer-events-none absolute top-0 -left-[max(16px,env(safe-area-inset-left))] -right-[max(16px,env(safe-area-inset-right))] h-[calc(280px+env(safe-area-inset-top))] min-[700px]:hidden overflow-hidden"
       >
         {!hero.imageUrl && (
           <div
@@ -992,7 +991,7 @@ export const TripDetailPage: React.FC = () => {
         )}
       </div>
 
-      {/* Phone (< 700px): Single column layout with segmented Itinerary / Packing / Notes & Docs */}
+      {/* Phone (< 700px): Single column layout; section switches via highlighted top summary cards */}
       <div className="relative z-10 flex flex-col gap-4 min-[700px]:hidden">
         <div
           className={
@@ -1161,19 +1160,9 @@ export const TripDetailPage: React.FC = () => {
           expenses={expenses}
           checklistItems={checklistItems}
           hideBudget={!canViewBudget}
+          activeSection={section}
           onNavigateBudget={() => navigate(`/budget?tripId=${trip.id}`)}
           onSwitchSection={handleStatSwitchSection}
-        />
-
-        <EL04Segmented
-          ariaLabel="Trip sections"
-          value={section}
-          onChange={setSection}
-          options={[
-            { value: 'itinerary', label: 'Itinerary' },
-            { value: 'checklist', label: 'Packing' },
-            { value: 'notes', label: 'Notes & Docs' },
-          ]}
         />
 
         {section === 'itinerary' && itineraryContent}
@@ -1195,7 +1184,7 @@ export const TripDetailPage: React.FC = () => {
 
       {/* Tablet Portrait (700-899px): Full-width main + 2-col side pane below; Tablet Landscape (900-1100px: 300px pane) & Desktop (> 1100px: 380px pane) */}
       <div className="hidden min-[700px]:grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_300px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] gap-5 min-[1101px]:gap-7 items-start">
-        {/* Main Pane: Hero Card with 4-up stat tiles + Segmented Tabs + Active Section */}
+        {/* Main Pane: Hero Card with highlighted 4-up stat tiles + Active Section */}
         <div className="min-w-0 flex flex-col gap-5">
           <EL05Card className="relative overflow-hidden">
             {/* Upper trip cover gradient / image wash */}
@@ -1382,22 +1371,12 @@ export const TripDetailPage: React.FC = () => {
                 expenses={expenses}
                 checklistItems={checklistItems}
                 hideBudget={!canViewBudget}
+                activeSection={section}
                 onNavigateBudget={() => navigate(`/budget?tripId=${trip.id}`)}
                 onSwitchSection={handleStatSwitchSection}
               />
             </div>
           </EL05Card>
-
-          <EL04Segmented
-            ariaLabel="Trip sections"
-            value={section}
-            onChange={setSection}
-            options={[
-              { value: 'itinerary', label: 'Itinerary' },
-              { value: 'checklist', label: 'Packing' },
-              { value: 'notes', label: 'Notes & Docs' },
-            ]}
-          />
 
           {section === 'itinerary' && itineraryContent}
 
@@ -1461,7 +1440,7 @@ export const TripDetailPage: React.FC = () => {
       {canEdit && (
         <div
           className={[
-            'fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-4 min-[700px]:bottom-7 min-[700px]:right-7 z-30',
+            'fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] min-[700px]:bottom-[max(28px,env(safe-area-inset-bottom))] min-[700px]:right-[max(28px,env(safe-area-inset-right))] z-30',
             section !== 'itinerary' ? 'hidden min-[700px]:block' : '',
           ].join(' ')}
         >

@@ -34,7 +34,7 @@ export const CommentTriggerButton: React.FC<CommentTriggerButtonProps> = ({
       }
       title={count > 0 ? `${count} ${count === 1 ? 'comment' : 'comments'}` : 'Add comment'}
       className={[
-        'relative inline-flex items-center justify-center gap-1 rounded-[var(--r-pill)] transition-colors cursor-pointer shrink-0',
+        'touch-target-44 relative inline-flex items-center justify-center gap-1 rounded-[var(--r-pill)] transition-colors cursor-pointer shrink-0',
         compact ? 'min-h-[30px] min-w-[30px] px-2 text-[11px]' : 'min-h-[32px] min-w-[32px] px-2.5 text-[11.5px]',
         hasUnread
           ? 'bg-[var(--surface)] text-[var(--accent)] font-bold'

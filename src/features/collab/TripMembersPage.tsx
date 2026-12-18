@@ -28,6 +28,7 @@ import {
   type TripInvite,
   type TripRole,
 } from '../../db';
+import { readInviteDefaultsSync } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
 import {
   changeTripMemberRoleCloud,
@@ -102,7 +103,9 @@ export const TripMembersPage: React.FC = () => {
   const [removing, setRemoving] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
-  const [inviteRole, setInviteRole] = useState<Exclude<TripRole, 'owner'>>('editor');
+  const [inviteRole, setInviteRole] = useState<Exclude<TripRole, 'owner'>>(
+    () => readInviteDefaultsSync().defaultRole
+  );
   const [invites, setInvites] = useState<TripInvite[]>([]);
   const [loadingInvites, setLoadingInvites] = useState(false);
   const [creatingInvite, setCreatingInvite] = useState(false);
@@ -548,7 +551,7 @@ export const TripMembersPage: React.FC = () => {
           className="inline-flex items-center justify-center w-6 h-6 rounded-full mx-auto"
           style={{
             backgroundColor: 'color-mix(in srgb, #F2A33A 18%, transparent)',
-            color: '#F2A33A',
+            color: 'var(--warn-text)',
           }}
         >
           <EyeOff size={12.5} strokeWidth={2.2} aria-hidden="true" />
@@ -1020,7 +1023,7 @@ export const TripMembersPage: React.FC = () => {
             </div>
 
             {trip.hideBudgetFromViewers && (
-              <p className="caption mt-2.5 flex items-center gap-1.5 text-[#F2A33A]">
+              <p className="caption mt-2.5 flex items-center gap-1.5 text-[var(--warn-text)]">
                 <EyeOff size={12} strokeWidth={2.2} className="shrink-0" />
                 <span>Budget and expenses are hidden for Viewers.</span>
               </p>

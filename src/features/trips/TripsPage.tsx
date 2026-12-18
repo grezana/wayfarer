@@ -340,7 +340,7 @@ export const TripsPage: React.FC = () => {
             type="button"
             onClick={handleLoadSamples}
             disabled={seeding}
-            className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent)] hover:underline px-3 h-9 bg-transparent border-0 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent)] hover:underline px-3 min-h-[44px] bg-transparent border-0 cursor-pointer disabled:opacity-50"
           >
             <Sparkles size={14} strokeWidth={2} />
             <span>{seeding ? 'Loading sample trips...' : 'or load sample trips'}</span>
@@ -440,7 +440,7 @@ export const TripsPage: React.FC = () => {
                           setSearchQuery('');
                           searchInputRef.current?.focus();
                         }}
-                        className="inline-flex items-center justify-center w-8 h-8 -mr-1.5 rounded-full bg-transparent border-0 text-[var(--ct2)] hover:text-[var(--ct)] cursor-pointer"
+                        className="touch-target-44 inline-flex items-center justify-center w-8 h-8 -mr-1.5 rounded-full bg-transparent border-0 text-[var(--ct2)] hover:text-[var(--ct)] cursor-pointer"
                       >
                         <X size={15} strokeWidth={2} />
                       </button>
@@ -543,7 +543,7 @@ export const TripsPage: React.FC = () => {
       )}
 
       {/* Floating Action Button (EL-08) */}
-      <div className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-4 min-[700px]:bottom-7 min-[700px]:right-7 z-30">
+      <div className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] min-[700px]:bottom-[max(28px,env(safe-area-inset-bottom))] min-[700px]:right-[max(28px,env(safe-area-inset-right))] z-30">
         <EL08Fab
           aria-label="New Trip"
           title="New Trip"

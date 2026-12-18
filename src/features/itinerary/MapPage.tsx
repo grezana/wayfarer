@@ -128,6 +128,22 @@ const MapCameraController: React.FC<MapCameraControllerProps> = ({
   }, [map, onMapInstance]);
 
   useEffect(() => {
+    if (!map || typeof ResizeObserver === 'undefined') return;
+    const target = map.getDiv()?.parentElement;
+    if (!target) return;
+
+    const triggerResize = () => {
+      if (typeof google !== 'undefined' && google.maps?.event) {
+        google.maps.event.trigger(map, 'resize');
+      }
+    };
+
+    const observer = new ResizeObserver(triggerResize);
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [map]);
+
+  useEffect(() => {
     if (!map) return;
 
     if (selectedPlace && hasValidCoordinates(selectedPlace)) {
@@ -152,7 +168,21 @@ const MapCameraController: React.FC<MapCameraControllerProps> = ({
     for (const place of places) {
       bounds.extend({ lat: place.lat, lng: place.lng });
     }
-    map.fitBounds(bounds, 56);
+    const isPhone =
+      typeof window !== 'undefined' && window.matchMedia('(max-width: 699px)').matches;
+    const containerHeight = map.getDiv()?.clientHeight ?? 0;
+    const phonePadding =
+      containerHeight >= 520
+        ? { top: 150, right: 44, bottom: 220, left: 44 }
+        : containerHeight > 0
+          ? {
+              top: Math.max(24, Math.round(containerHeight * 0.16)),
+              right: 32,
+              bottom: Math.max(24, Math.round(containerHeight * 0.22)),
+              left: 32,
+            }
+          : 40;
+    map.fitBounds(bounds, isPhone ? phonePadding : 56);
   }, [map, coreLib, places, selectedPlace, recenterNonce]);
 
   return null;
@@ -239,12 +269,12 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
     status === APILoadingStatus.AUTH_FAILURE
   ) {
     return (
-      <div className="flex h-full min-h-[340px] items-center justify-center p-6">
+      <div className="flex h-full min-h-[340px] items-center justify-center p-6 max-[699px]:pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+118px)] max-[699px]:pb-[calc(148px+env(safe-area-inset-bottom))]">
         <div
           role="alert"
           className="glass g-sec soft-shadow rounded-[var(--r-card)] max-w-[420px] p-4 flex items-start gap-3"
         >
-          <EL14IconTile style={{ backgroundColor: '#F2A33A', color: '#FFFFFF' }}>
+          <EL14IconTile style={{ backgroundColor: '#F2A33A', color: '#12151F' }}>
             <AlertTriangle size={20} strokeWidth={2} />
           </EL14IconTile>
           <div className="text-[14px] text-[var(--ct)] leading-relaxed">
@@ -258,22 +288,23 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
   const showFloatingNamePills = filteredPlaces.length <= 7;
 
   return (
-    <div className="relative h-full w-full min-h-[340px]">
-      <GoogleMap
-        key={resolvedMode}
-        mapId="DEMO_MAP_ID"
-        defaultCenter={DEFAULT_CENTER}
-        defaultZoom={12}
-        colorScheme={resolvedMode === 'dark' ? ColorScheme.DARK : ColorScheme.LIGHT}
-        gestureHandling="greedy"
-        disableDefaultUI
-        mapTypeControl={false}
-        streetViewControl={false}
-        fullscreenControl={false}
-        zoomControl={false}
-        internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
-        style={{ width: '100%', height: '100%', minHeight: 340 }}
-      >
+    <div className="relative h-full w-full min-h-[340px] flex-1">
+      <div className="absolute inset-0">
+        <GoogleMap
+          key={resolvedMode}
+          mapId="DEMO_MAP_ID"
+          defaultCenter={DEFAULT_CENTER}
+          defaultZoom={12}
+          colorScheme={resolvedMode === 'dark' ? ColorScheme.DARK : ColorScheme.LIGHT}
+          gestureHandling="greedy"
+          disableDefaultUI
+          mapTypeControl={false}
+          streetViewControl={false}
+          fullscreenControl={false}
+          zoomControl={false}
+          internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
+          style={{ width: '100%', height: '100%' }}
+        >
         <MapCameraController
           places={filteredPlaces}
           selectedPlace={selectedPlace}
@@ -361,10 +392,11 @@ const GoogleMapView: React.FC<GoogleMapViewProps> = ({
             </AdvancedMarker>
           );
         })}
-      </GoogleMap>
+        </GoogleMap>
+      </div>
 
       {/* Top-right floating liquid-glass Zoom In / Out & Locate controls (EL-08) */}
-      <div className="absolute top-3.5 right-3.5 z-10 flex flex-col gap-2">
+      <div className="absolute top-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+60px)] right-[max(12px,env(safe-area-inset-right))] min-[700px]:top-3.5 min-[700px]:right-3.5 z-10 flex flex-col gap-2">
         <EL08IconButton
           variant="glass"
           aria-label="Zoom in"
@@ -495,7 +527,7 @@ export const MapPage: React.FC = () => {
 
   if (tripsLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center py-16">
+      <div className="flex flex-1 items-center justify-center max-[699px]:min-h-[100dvh] max-[699px]:pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+16px)] max-[699px]:pb-[calc(96px+env(safe-area-inset-bottom))] py-16">
         <div
           className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
           role="status"
@@ -507,18 +539,20 @@ export const MapPage: React.FC = () => {
 
   if (trips.length === 0 || !activeTrip) {
     return (
-      <EL05Card className="mt-2 border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-3">
-        <EL14IconTile>
-          <Compass size={22} strokeWidth={2} />
-        </EL14IconTile>
-        <h2 className="label text-[var(--ct)]">No trips to map yet</h2>
-        <p className="max-w-[280px] text-[14px] text-[var(--ct2)]">
-          Create a trip and add stops to visualize your daily walking and transit routes.
-        </p>
-        <EL01Button variant="primary" onClick={() => navigate('/trips')}>
-          Go to Trips
-        </EL01Button>
-      </EL05Card>
+      <div className="max-[699px]:px-[max(16px,env(safe-area-inset-left))] max-[699px]:pr-[max(16px,env(safe-area-inset-right))] max-[699px]:pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+12px)] max-[699px]:pb-[calc(96px+env(safe-area-inset-bottom))]">
+        <EL05Card className="mt-2 border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-3">
+          <EL14IconTile>
+            <Compass size={22} strokeWidth={2} />
+          </EL14IconTile>
+          <h2 className="label text-[var(--ct)]">No trips to map yet</h2>
+          <p className="max-w-[280px] text-[14px] text-[var(--ct2)]">
+            Create a trip and add stops to visualize your daily walking and transit routes.
+          </p>
+          <EL01Button variant="primary" onClick={() => navigate('/trips')}>
+            Go to Trips
+          </EL01Button>
+        </EL05Card>
+      </div>
     );
   }
 
@@ -765,9 +799,9 @@ export const MapPage: React.FC = () => {
     );
 
   return (
-    <div className="flex flex-1 flex-col gap-3 min-w-0 w-full">
-      {/* Phone (< 700px): Active trip selector pill + Stops button */}
-      <div className="flex items-center gap-2.5 min-w-0 min-[700px]:hidden">
+    <div className="relative flex flex-col min-w-0 w-full max-[699px]:h-[100dvh] max-[699px]:min-h-[100dvh] max-[699px]:overflow-hidden min-[700px]:flex-1 min-[700px]:gap-3">
+      {/* Phone (< 700px): Floating Active Trip selector pill + Stops button below overlay header */}
+      <div className="min-[700px]:hidden pointer-events-none fixed top-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+4px)] left-[max(12px,env(safe-area-inset-left))] right-[max(12px,env(safe-area-inset-right))] z-20 flex items-center gap-2 min-w-0">
         <GlassSelect
           variant="pill"
           ariaLabel="Active Trip"
@@ -781,7 +815,7 @@ export const MapPage: React.FC = () => {
             value: String(trip.id ?? ''),
             label: trip.name,
           }))}
-          className="flex-1 min-w-0"
+          className="pointer-events-auto flex-1 min-w-0"
           menuMaxWidth={240}
         />
 
@@ -789,29 +823,30 @@ export const MapPage: React.FC = () => {
           variant="glass"
           startIcon={<List size={17} strokeWidth={2} />}
           onClick={() => navigate(`/trips/${activeTrip.id}`)}
+          className="pointer-events-auto shrink-0"
         >
           Stops
         </EL01Button>
       </div>
 
-      {/* Responsive Main Map Pane + Side Route Pane (Stacked <900px / 300px side pane 900-1100px / 380px side pane >1100px) */}
-      <div className="flex flex-col min-[700px]:grid min-[700px]:grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_300px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[700px]:gap-5 min-[1101px]:gap-7 min-[900px]:h-[calc(100dvh-124px)] min-[900px]:min-h-[540px] flex-1 min-w-0">
-        {/* Main Pane: Rounded Google Map Card (EL-05) with top-left Day Tabs & top-right Zoom/Locate */}
+      {/* Responsive Main Map Pane + Side Route Pane (Full-screen 100dvh <700px / Stacked 700-899px / Side pane >=900px) */}
+      <div className="flex flex-col max-[699px]:flex-1 max-[699px]:h-full min-[700px]:grid min-[700px]:grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_300px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[900px]:grid-rows-[minmax(0,1fr)] min-[700px]:gap-5 min-[1101px]:gap-7 min-[900px]:h-[calc(100dvh-124px)] min-[900px]:min-h-[540px] min-[900px]:flex-none min-w-0">
+        {/* Main Pane: Full-bleed Map on Phone, Rounded Google Map Card (EL-05) on Tablet/Desktop */}
         <EL05Card
           padding="none"
           className={[
-            'relative overflow-hidden min-h-[340px] transition-[height] duration-300',
-            mobileSheetExpanded ? 'h-[360px]' : 'h-[450px]',
-            'min-[700px]:h-[430px] min-[900px]:h-full',
+            'relative overflow-hidden min-h-[340px] flex flex-col',
+            'max-[699px]:flex-1 max-[699px]:h-full max-[699px]:w-full max-[699px]:!rounded-none max-[699px]:!shadow-none max-[699px]:!bg-transparent',
+            'min-[700px]:h-[430px] min-[900px]:h-full min-[900px]:min-h-0',
           ].join(' ')}
         >
           {/* Floating Day Tabs at Top-Left across Phone, Tablet, and Desktop */}
-          <div className="pointer-events-none absolute top-3.5 left-3.5 right-[64px] z-10 flex justify-start">
+          <div className="pointer-events-none absolute top-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+60px)] left-[max(12px,env(safe-area-inset-left))] right-[calc(58px+max(12px,env(safe-area-inset-right)))] min-[700px]:top-3.5 min-[700px]:left-3.5 min-[700px]:right-[64px] z-10 flex justify-start">
             <div className="pointer-events-auto max-w-full">{dayTabsContent}</div>
           </div>
 
           {placesLoading || isMapsChecking ? (
-            <div className="flex h-full min-h-[340px] items-center justify-center">
+            <div className="flex h-full min-h-[340px] items-center justify-center max-[699px]:pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+118px)] max-[699px]:pb-[calc(148px+env(safe-area-inset-bottom))]">
               <div
                 className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
                 role="status"
@@ -819,7 +854,7 @@ export const MapPage: React.FC = () => {
               />
             </div>
           ) : !isMapsConfigured ? (
-            <div className="flex h-full min-h-[340px] items-center justify-center p-6">
+            <div className="flex h-full min-h-[340px] items-center justify-center p-6 max-[699px]:pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+118px)] max-[699px]:pb-[calc(148px+env(safe-area-inset-bottom))]">
               <div
                 role="alert"
                 className="glass g-sec soft-shadow rounded-[var(--r-card)] max-w-[440px] p-4 flex items-start gap-3"
@@ -852,17 +887,17 @@ export const MapPage: React.FC = () => {
           )}
         </EL05Card>
 
-        {/* Phone (< 700px): Glass Route Sheet pulled over the bottom edge of the map */}
+        {/* Phone (< 700px): Docked full-screen Glass Route Sheet above floating bottom TabBar */}
         <section
           aria-label="Route stops sheet"
-          className="min-[700px]:hidden relative z-20 -mt-5 glass g-sheet soft-shadow rounded-[var(--r-sheet)] overflow-hidden flex flex-col"
+          className="min-[700px]:hidden fixed inset-x-0 bottom-0 z-20 glass g-sheet soft-shadow rounded-t-[var(--r-sheet)] rounded-b-none overflow-hidden flex flex-col pb-[calc(76px+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
         >
           <button
             type="button"
             onClick={() => setMobileSheetExpanded((prev) => !prev)}
             aria-expanded={mobileSheetExpanded}
             aria-label={mobileSheetExpanded ? 'Collapse route sheet' : 'Expand route sheet'}
-            className="w-full px-4 pt-2.5 pb-3 flex flex-col gap-2 cursor-pointer bg-transparent border-0 text-left"
+            className="w-full px-4 pt-2.5 pb-2.5 flex flex-col gap-2 cursor-pointer bg-transparent border-0 text-left"
           >
             <span className="w-9 h-1 rounded-full bg-[var(--ct3)] self-center" aria-hidden="true" />
 
@@ -916,7 +951,7 @@ export const MapPage: React.FC = () => {
           </button>
 
           {mobileSheetExpanded && (
-            <div className="max-h-[340px] flex flex-col min-h-0">{routeListBody}</div>
+            <div className="max-h-[30dvh] flex flex-col min-h-0">{routeListBody}</div>
           )}
         </section>
 

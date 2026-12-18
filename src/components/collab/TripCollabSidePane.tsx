@@ -370,7 +370,7 @@ export const TripCollabSidePane: React.FC<TripCollabSidePaneProps> = ({
                           aria-label="Delete comment"
                           disabled={deletingId === key}
                           onClick={() => void handleDeleteComment(comment)}
-                          className="p-1.5 rounded-full text-[var(--ct3)] hover:text-[var(--danger)] bg-transparent border-0 cursor-pointer shrink-0 transition-colors"
+                          className="touch-target-44 p-1.5 rounded-full text-[var(--ct3)] hover:text-[var(--danger)] bg-transparent border-0 cursor-pointer shrink-0 transition-colors"
                         >
                           <Trash2 size={13} strokeWidth={2} />
                         </button>

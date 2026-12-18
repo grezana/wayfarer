@@ -79,8 +79,16 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
       )}
       <div
         ref={inputBoxRef}
+        style={
+          dropdownOpen
+            ? {
+                borderColor: 'var(--accent)',
+                boxShadow: 'inset 0 0 0 1px var(--accent)',
+              }
+            : undefined
+        }
         className={[
-          'field flex items-center gap-1 transition-shadow focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]',
+          'field flex items-center gap-1 transition-shadow focus-within:shadow-[inset_0_0_0_1px_var(--accent)]',
           compact ? '!h-[var(--h-input)] !px-3' : '',
         ]
           .filter(Boolean)
@@ -109,7 +117,7 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
           tabIndex={-1}
           aria-label="Choose currency"
           onClick={() => setDropdownOpen((prev) => !prev)}
-          className="inline-flex items-center justify-center w-8 h-8 -mr-1.5 rounded-full bg-transparent border-0 text-[var(--ct2)] hover:text-[var(--ct)] cursor-pointer shrink-0"
+          className="touch-target-44 inline-flex items-center justify-center w-8 h-8 -mr-1.5 rounded-full bg-transparent border-0 text-[var(--ct2)] hover:text-[var(--ct)] cursor-pointer shrink-0"
         >
           <ChevronDown
             size={16}

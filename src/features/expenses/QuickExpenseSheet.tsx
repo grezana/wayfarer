@@ -401,8 +401,8 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
                     className={[
                       'chip gap-1.5 transition-transform duration-150 cursor-pointer active:scale-[0.96]',
                       selected
-                        ? ''
-                        : 'bg-[var(--field)] text-[var(--ct)] hover:bg-[var(--variant)]',
+                        ? 'border border-solid border-transparent'
+                        : 'border border-solid border-[var(--field-border)] bg-[var(--field)] text-[var(--ct)] hover:bg-[var(--variant)]',
                     ]
                       .filter(Boolean)
                       .join(' ')}
@@ -423,7 +423,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
             <div
               role="group"
               aria-label="Payment method"
-              className="rounded-[var(--r-field)] bg-[var(--field)] p-1 grid grid-cols-2 gap-1 min-h-[44px]"
+              className="rounded-[var(--r-field)] border border-solid border-[var(--field-border)] bg-[var(--field)] p-1 grid grid-cols-2 gap-1 min-h-[44px]"
             >
               <button
                 type="button"
@@ -456,7 +456,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
             </div>
 
             {/* Receipt Thumbnail Upload (IndexedDB) */}
-            <div className="rounded-[var(--r-field)] bg-[var(--field)] px-2.5 py-1.5 flex items-center justify-between gap-2 min-h-[44px] min-w-0">
+            <div className="rounded-[var(--r-field)] border border-solid border-[var(--field-border)] bg-[var(--field)] px-2.5 py-1.5 flex items-center justify-between gap-2 min-h-[44px] min-w-0">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -490,7 +490,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
                       type="button"
                       aria-label="Preview receipt photo"
                       onClick={() => setReceiptPreviewOpen(true)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--ct2)] hover:text-[var(--ct)] hover:bg-[var(--elevated)] transition-colors cursor-pointer"
+                      className="touch-target-44 w-8 h-8 rounded-full flex items-center justify-center text-[var(--ct2)] hover:text-[var(--ct)] hover:bg-[var(--elevated)] transition-colors cursor-pointer"
                     >
                       <Eye size={14} strokeWidth={2} />
                     </button>
@@ -498,7 +498,7 @@ export const QuickExpenseSheet: React.FC<QuickExpenseSheetProps> = ({
                       type="button"
                       aria-label="Remove receipt photo"
                       onClick={() => setReceipt(null)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--ct2)] hover:text-[var(--danger)] hover:bg-[var(--elevated)] transition-colors cursor-pointer"
+                      className="touch-target-44 w-8 h-8 rounded-full flex items-center justify-center text-[var(--ct2)] hover:text-[var(--danger)] hover:bg-[var(--elevated)] transition-colors cursor-pointer"
                     >
                       <X size={14} strokeWidth={2} />
                     </button>

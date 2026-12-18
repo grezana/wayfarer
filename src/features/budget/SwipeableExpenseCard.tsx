@@ -344,7 +344,7 @@ export const SwipeableExpenseCard: React.FC<SwipeableExpenseCardProps> = ({
                   e.stopPropagation();
                   onViewReceipt?.(receipt, expense);
                 }}
-                className="w-8 h-8 rounded-[8px] overflow-hidden shrink-0 bg-[var(--field)] ring-1 ring-[var(--divider)] cursor-pointer active:scale-95 transition-transform"
+                className="touch-target-44 w-8 h-8 rounded-[8px] overflow-hidden shrink-0 bg-[var(--field)] ring-1 ring-[var(--divider)] cursor-pointer active:scale-95 transition-transform"
               >
                 <img
                   src={receipt.dataUrl}

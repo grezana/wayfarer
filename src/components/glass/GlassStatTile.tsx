@@ -13,6 +13,7 @@ export interface GlassStatTileProps {
   icon?: React.ReactNode;
   size?: 'default' | 'hero';
   fitToWidth?: boolean;
+  active?: boolean;
   className?: string;
   onClick?: () => void;
 }
@@ -62,6 +63,7 @@ export const GlassStatTile: React.FC<GlassStatTileProps> = ({
   icon,
   size = 'default',
   fitToWidth = false,
+  active = false,
   className = '',
   onClick,
 }) => {
@@ -150,23 +152,46 @@ export const GlassStatTile: React.FC<GlassStatTileProps> = ({
   return (
     <Component
       type={onClick ? 'button' : undefined}
+      aria-pressed={onClick && active ? true : undefined}
       onClick={onClick}
       style={{
         containerType: 'inline-size',
-        ...(onClick ? { transition: 'transform .2s var(--spring-press)' } : {}),
+        ...(onClick ? { transition: 'transform .2s var(--spring-press), border-color .15s ease, background-color .15s ease' } : {}),
       }}
       className={[
-        'card soft-shadow text-left flex flex-col justify-between gap-2 min-w-0',
-        onClick ? 'cursor-pointer active:scale-[0.98]' : '',
+        'card text-left flex flex-col justify-between gap-2 min-w-0',
+        active
+          ? '!bg-[color-mix(in_srgb,var(--accent)_14%,var(--elevated))] !border-[1.5px] !border-solid !border-[var(--accent)] !shadow-[0_6px_18px_-6px_color-mix(in_srgb,var(--accent)_35%,transparent)]'
+          : 'soft-shadow',
+        onClick && !active
+          ? 'cursor-pointer active:scale-[0.98] hover:bg-[color-mix(in_srgb,var(--accent)_5%,var(--elevated))]'
+          : '',
+        onClick && active ? 'cursor-pointer active:scale-[0.98]' : '',
         className,
       ]
         .filter(Boolean)
         .join(' ')}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="caption font-bold uppercase tracking-wide truncate">{label}</span>
+        <span
+          className={[
+            'caption font-bold uppercase tracking-wide truncate',
+            active ? '!text-[var(--accent)]' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          {label}
+        </span>
         {icon && (
-          <span className="inline-flex items-center text-[var(--accent)] shrink-0">
+          <span
+            className={[
+              'inline-flex items-center shrink-0 transition-colors duration-150',
+              active
+                ? 'justify-center w-6 h-6 rounded-[8px] bg-[var(--accent)] text-[var(--on-accent)] shadow-xs'
+                : 'text-[var(--accent)]',
+            ].join(' ')}
+          >
             {icon}
           </span>
         )}

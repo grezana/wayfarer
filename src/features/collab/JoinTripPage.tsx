@@ -177,7 +177,7 @@ export const JoinTripPage: React.FC = () => {
           <EL14IconTile
             style={{
               background: isExpired ? '#F2A33A' : 'var(--danger)',
-              color: '#FFFFFF',
+              color: isExpired ? '#12151F' : '#FFFFFF',
             }}
           >
             {isExpired ? (

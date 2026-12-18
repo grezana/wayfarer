@@ -245,7 +245,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       <div
         ref={trackRef}
         style={{
-          height: isCompact ? '34px' : '44px',
+          height: '44px',
           transition: 'height 280ms var(--ease-decel)',
         }}
         className="relative flex flex-1 min-w-0 items-center"

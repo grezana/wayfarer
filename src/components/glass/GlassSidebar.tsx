@@ -182,7 +182,7 @@ export const GlassSidebar: React.FC<GlassSidebarProps> = ({
       aria-label="Sidebar navigation"
       className={[
         'glass g-bar soft-shadow rounded-[var(--r-card)] w-[240px] p-4 shrink-0 flex flex-col justify-between gap-6 select-none',
-        'sticky h-[calc(100dvh-56px)] top-[28px] self-start',
+        'sticky h-[calc(100dvh-max(28px,env(safe-area-inset-top))-max(28px,env(safe-area-inset-bottom)))] top-[max(28px,env(safe-area-inset-top))] self-start',
         className,
       ]
         .filter(Boolean)
@@ -296,7 +296,7 @@ export const GlassIconRail: React.FC<GlassIconRailProps> = ({
       aria-label="Rail navigation"
       className={[
         'glass g-bar soft-shadow rounded-[var(--r-card)] w-[88px] py-4 px-2.5 shrink-0 flex flex-col items-center justify-between gap-5 select-none',
-        'sticky h-[calc(100dvh-40px)] top-[20px] self-start',
+        'sticky h-[calc(100dvh-max(20px,env(safe-area-inset-top))-max(20px,env(safe-area-inset-bottom)))] top-[max(20px,env(safe-area-inset-top))] self-start',
         className,
       ]
         .filter(Boolean)

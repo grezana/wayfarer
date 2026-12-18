@@ -435,7 +435,7 @@ export const TripActivitySheet: React.FC<TripActivitySheetProps> = ({
                             aria-label="Delete comment"
                             disabled={deletingId === key}
                             onClick={() => void handleDeleteComment(comment)}
-                            className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--ct2)] hover:text-[var(--danger)] hover:bg-[var(--field)] bg-transparent border-0 cursor-pointer transition-colors"
+                            className="touch-target-44 inline-flex items-center justify-center w-6 h-6 rounded-full text-[var(--ct2)] hover:text-[var(--danger)] hover:bg-[var(--field)] bg-transparent border-0 cursor-pointer transition-colors"
                           >
                             <Trash2 size={12.5} strokeWidth={2} />
                           </button>

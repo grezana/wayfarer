@@ -260,10 +260,11 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       systemAccentHex,
       accentPaletteId
     );
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute('content', bgHex);
-    }
+    const metaThemes = document.querySelectorAll('meta[name="theme-color"]');
+    metaThemes.forEach((meta) => {
+      meta.removeAttribute('media');
+      meta.setAttribute('content', bgHex);
+    });
   }, [
     themeMode,
     resolvedMode,

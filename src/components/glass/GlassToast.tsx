@@ -43,26 +43,43 @@ export const GlassToast: React.FC<GlassToastProps> = ({
 
   const posClass =
     position === 'top-right'
-      ? 'top-[calc(16px+env(safe-area-inset-top))] min-[700px]:top-7 left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-7 min-[700px]:translate-x-0'
-      : 'bottom-[calc(88px+env(safe-area-inset-bottom))] min-[700px]:bottom-7 left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-7 min-[700px]:translate-x-0';
+      ? 'top-[calc(16px+env(safe-area-inset-top))] min-[700px]:top-[max(28px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-[max(28px,env(safe-area-inset-right))] min-[700px]:translate-x-0'
+      : 'bottom-[calc(88px+env(safe-area-inset-bottom))] min-[700px]:bottom-[max(28px,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-[max(28px,env(safe-area-inset-right))] min-[700px]:translate-x-0';
+
+  const hasAction = Boolean(action);
 
   return createPortal(
     <div
       role="status"
       aria-live="polite"
       style={{ zIndex: 1400 }}
-      className={`fixed ${posClass} w-[min(340px,calc(100vw-32px))]`}
+      className={`fixed ${posClass} ${
+        hasAction
+          ? 'w-[min(420px,calc(100vw-24px))]'
+          : 'w-[min(360px,calc(100vw-24px))]'
+      }`}
     >
-      <div className="glass g-popup soft-shadow rounded-[var(--r-pill)] px-4 py-2.5 flex items-center justify-between gap-3 w-full">
-        {icon && <span className="shrink-0 text-[var(--accent)]">{icon}</span>}
-        <span className="min-w-0 flex-1 text-[14px] font-medium text-[var(--ct)]">{message}</span>
-        {action && <span className="shrink-0">{action}</span>}
+      <div
+        className={[
+          'glass g-popup soft-shadow px-4 py-2.5 flex items-center justify-between gap-3 w-full',
+          hasAction ? 'rounded-[24px]' : 'rounded-[var(--r-pill)]',
+        ].join(' ')}
+      >
+        {icon && (
+          <span className="shrink-0 inline-flex items-center justify-center text-[var(--accent)]">
+            {icon}
+          </span>
+        )}
+        <span className="min-w-0 flex-1 text-[14px] font-medium leading-snug text-[var(--ct)]">
+          {message}
+        </span>
+        {action && <span className="shrink-0 inline-flex items-center">{action}</span>}
         {!action && (
           <GlassIconButton
             variant="ghost"
             aria-label="Dismiss notification"
             onClick={onClose}
-            className="-mr-1.5"
+            className="-mr-2 shrink-0"
           >
             <X size={16} strokeWidth={2} />
           </GlassIconButton>

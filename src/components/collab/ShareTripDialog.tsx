@@ -531,7 +531,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
                       type="button"
                       disabled={creatingInvite || revokingInvite}
                       onClick={() => void handleRegenerateInvite()}
-                      className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--accent)] hover:underline disabled:opacity-50 cursor-pointer min-h-[32px] px-2 rounded-[var(--r-small)] whitespace-nowrap"
+                      className="touch-target-44 inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--accent)] hover:underline disabled:opacity-50 cursor-pointer min-h-[32px] px-2 rounded-[var(--r-small)] whitespace-nowrap"
                     >
                       <RefreshCw
                         size={12}
@@ -544,7 +544,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
                       type="button"
                       disabled={creatingInvite || revokingInvite}
                       onClick={() => void handleRevokeInvite()}
-                      className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--danger)] hover:underline disabled:opacity-50 cursor-pointer min-h-[32px] px-2 rounded-[var(--r-small)] whitespace-nowrap"
+                      className="touch-target-44 inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--danger)] hover:underline disabled:opacity-50 cursor-pointer min-h-[32px] px-2 rounded-[var(--r-small)] whitespace-nowrap"
                     >
                       <Link2Off size={12} strokeWidth={2.2} />
                       <span>{revokingInvite ? 'Revoking...' : 'Revoke'}</span>
@@ -605,7 +605,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
                         )
                       }
                       onClick={() => void copyShareUrl()}
-                      className="!min-h-[34px] !h-[34px] !px-2.5 shrink-0"
+                      className="!px-3 shrink-0"
                     >
                       {copied ? 'Copied' : 'Copy'}
                     </EL01Button>

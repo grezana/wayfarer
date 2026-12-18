@@ -159,6 +159,9 @@ const ShellContent: React.FC = () => {
   const topBlurRafRef = useRef<number | null>(null);
 
   const isTripDetail = /^\/trips\/[^/]+$/.test(location.pathname);
+  const isMapPage =
+    location.pathname === '/map' || location.pathname.startsWith('/map/');
+  const isFullBleedHero = isTripDetail || isMapPage;
   const fallbackBackPath = getFallbackBackPath(location.pathname);
   const pageTitle = getPageTitle(location.pathname);
 
@@ -285,7 +288,12 @@ const ShellContent: React.FC = () => {
   return (
     <div
       id="tripmate-shell"
-      className="min-h-[100dvh] w-full bg-[var(--bg)] text-[var(--ct)] flex flex-col min-[700px]:flex-row min-[700px]:gap-5 min-[700px]:p-5 min-[1101px]:gap-[28px] min-[1101px]:p-[28px] max-w-[1680px] mx-auto"
+      className={[
+        'min-h-[100dvh] w-full bg-[var(--bg)] text-[var(--ct)] flex flex-col max-w-[1680px] mx-auto',
+        'min-[700px]:flex-row min-[700px]:gap-5 min-[1101px]:gap-[28px]',
+        'min-[700px]:pt-[max(20px,env(safe-area-inset-top))] min-[700px]:pb-[max(20px,env(safe-area-inset-bottom))] min-[700px]:pl-[max(20px,env(safe-area-inset-left))] min-[700px]:pr-[max(20px,env(safe-area-inset-right))]',
+        'min-[1101px]:pt-[max(28px,env(safe-area-inset-top))] min-[1101px]:pb-[max(28px,env(safe-area-inset-bottom))] min-[1101px]:pl-[max(28px,env(safe-area-inset-left))] min-[1101px]:pr-[max(28px,env(safe-area-inset-right))]',
+      ].join(' ')}
     >
       <PwaUpdatePrompt />
 
@@ -311,6 +319,19 @@ const ShellContent: React.FC = () => {
 
       {/* Main Content Column */}
       <div className="flex-1 min-w-0 flex flex-col">
+        {/* Subtle Overlay Status Bar Scrim on Full-Bleed Mobile Screens (Map / Trip Detail) */}
+        {isFullBleedHero && (
+          <div
+            aria-hidden="true"
+            style={{
+              opacity: Math.max(0, 1 - topBlurProgress),
+              background:
+                'linear-gradient(180deg, color-mix(in srgb, var(--bg) 52%, transparent) 0%, color-mix(in srgb, var(--bg) 18%, transparent) 62%, transparent 100%)',
+            }}
+            className="pointer-events-none fixed inset-x-0 top-0 z-20 min-[700px]:hidden h-[max(36px,calc(env(safe-area-inset-top)+20px))]"
+          />
+        )}
+
         {/* Progressive Liquid Glass Top Scroll Blur across all screens */}
         <div
           aria-hidden="true"
@@ -318,7 +339,7 @@ const ShellContent: React.FC = () => {
             opacity: topBlurProgress > 0.01 ? 1 : 0,
             transition: 'opacity 160ms ease',
           }}
-          className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+28px)] min-[700px]:h-[calc(var(--h-topbar)+40px)]"
+          className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+28px)] min-[700px]:h-[calc(var(--h-topbar)+max(20px,env(safe-area-inset-top))+24px)]"
         >
           <div
             className="absolute inset-0"
@@ -354,21 +375,24 @@ const ShellContent: React.FC = () => {
 
         {/* Top Bar (.topbar height --h-topbar) */}
         <header
-          style={{
-            paddingTop: 'max(10px, env(safe-area-inset-top))',
-          }}
           className={[
-            'sticky top-0 z-30 flex items-center justify-between gap-3 px-4 pb-2.5 min-h-[var(--h-topbar)]',
-            'min-[700px]:px-0 min-[700px]:pb-5',
-            isTripDetail
-              ? 'min-[700px]:sticky min-[700px]:top-0 max-[699px]:fixed max-[699px]:inset-x-0 max-[699px]:top-0'
-              : '',
-          ]
-            .filter(Boolean)
-            .join(' ')}
+            'sticky top-0 z-30 flex items-center justify-between gap-3 min-h-[var(--h-topbar)]',
+            'max-[699px]:fixed max-[699px]:inset-x-0 max-[699px]:top-0 max-[699px]:pointer-events-none',
+            'max-[699px]:min-h-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top)))]',
+            'max-[699px]:pt-[max(10px,env(safe-area-inset-top))] max-[699px]:pb-2.5',
+            'max-[699px]:pl-[max(16px,env(safe-area-inset-left))] max-[699px]:pr-[max(16px,env(safe-area-inset-right))]',
+            'min-[700px]:sticky min-[700px]:top-0 min-[700px]:pt-0 min-[700px]:pl-0 min-[700px]:pr-0 min-[700px]:pb-5',
+          ].join(' ')}
         >
           {/* Left Zone: Back button + Collapsing Top Bar Title / Large Title (>=700px) */}
-          <div className="flex items-center gap-3 min-w-0">
+          <div
+            className={[
+              'flex items-center gap-3 min-w-0',
+              fallbackBackPath ? 'max-[699px]:pointer-events-auto' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
             {fallbackBackPath && (
               <div className={location.pathname.startsWith('/settings/') ? 'min-[700px]:hidden' : ''}>
                 <EL08IconButton
@@ -411,7 +435,7 @@ const ShellContent: React.FC = () => {
           </div>
 
           {/* Right Zone: COL-08 Sync Chip, Install, Search (EL-03 .search), Bell, Profile */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0 max-[699px]:pointer-events-auto">
             {(user || !syncStatus.isOnline || syncStatus.queuedCount > 0) && (
               <EL02Chip
                 ariaLabel={`Sync status: ${syncStatus.label}`}
@@ -483,7 +507,7 @@ const ShellContent: React.FC = () => {
                       type="button"
                       aria-label="Clear search"
                       onClick={() => setSearchQuery('')}
-                      className="inline-flex items-center justify-center w-8 h-8 -mr-1.5 rounded-full bg-transparent border-0 text-[var(--ct2)] hover:text-[var(--ct)] cursor-pointer"
+                      className="touch-target-44 inline-flex items-center justify-center w-8 h-8 -mr-1.5 rounded-full bg-transparent border-0 text-[var(--ct2)] hover:text-[var(--ct)] cursor-pointer"
                     >
                       <X size={15} strokeWidth={2} />
                     </button>
@@ -500,9 +524,10 @@ const ShellContent: React.FC = () => {
                 maxHeight={260}
                 role="listbox"
                 ariaLabel="Matching trips"
+                className="!p-2 !gap-1"
               >
                 {matchingTrips.length === 0 ? (
-                  <div className="px-3 py-2 caption">
+                  <div className="!h-auto !py-2.5 !px-3 caption">
                     No trips matching &ldquo;{searchQuery.trim()}&rdquo;
                   </div>
                 ) : (
@@ -519,7 +544,7 @@ const ShellContent: React.FC = () => {
                           setSearchFocused(false);
                         }
                       }}
-                      className="!h-auto py-2 flex flex-col items-start text-left bg-transparent border-0 text-[var(--ct)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                      className="!h-auto !py-2 !px-3 !rounded-[14px] flex !flex-col !items-start !gap-0.5 w-full text-left bg-transparent border-0 text-[var(--ct)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
                     >
                       <span className="text-[13px] font-bold text-[var(--ct)] truncate w-full">
                         {trip.name}
@@ -553,12 +578,12 @@ const ShellContent: React.FC = () => {
                 anchorRef={bellContainerRef}
                 onClose={() => setBellOpen(false)}
                 align="right"
-                width={280}
-                maxHeight={340}
+                width={288}
+                maxHeight={360}
                 ariaLabel="Notifications and alerts"
-                className="!p-3 gap-2.5"
+                className="!p-3 !gap-2"
               >
-                <div className="!h-auto !p-0 flex items-center justify-between w-full">
+                <div className="!h-auto !py-0.5 !px-2 !rounded-none flex items-center justify-between !gap-2 w-full">
                   <span className="caption font-bold uppercase tracking-wide">
                     Activity &amp; Status
                   </span>
@@ -566,19 +591,19 @@ const ShellContent: React.FC = () => {
                     type="button"
                     aria-label="Close notifications"
                     onClick={() => setBellOpen(false)}
-                    className="inline-flex items-center justify-center px-2.5 h-8 rounded-[var(--r-pill)] text-[12px] font-bold text-[var(--accent)] bg-transparent border-0 hover:bg-[var(--surface)] cursor-pointer"
+                    className="touch-target-44 inline-flex items-center justify-center px-2.5 h-8 -mr-2 rounded-[var(--r-pill)] text-[12px] font-bold text-[var(--accent)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer shrink-0"
                   >
                     Close
                   </button>
                 </div>
 
                 {needRefresh && (
-                  <div className="!h-auto !p-3 card flex items-center justify-between gap-2 w-full">
-                    <div className="min-w-0">
+                  <div className="!h-auto !p-3 !rounded-[var(--r-field)] card flex items-center justify-between !gap-2.5 w-full">
+                    <div className="min-w-0 flex-1">
                       <div className="text-[13px] font-bold text-[var(--ct)]">
                         App update ready
                       </div>
-                      <div className="caption">
+                      <div className="caption leading-snug">
                         Reload to apply the latest version
                       </div>
                     </div>
@@ -594,8 +619,10 @@ const ShellContent: React.FC = () => {
                 )}
 
                 {upcomingTrips.length > 0 ? (
-                  <div className="!h-auto !p-0 flex flex-col items-stretch gap-1 w-full">
-                    <span className="caption font-bold uppercase px-1">Upcoming Trips</span>
+                  <div className="!h-auto !p-0 !rounded-none flex !flex-col !items-stretch !gap-1 w-full">
+                    <span className="caption font-bold uppercase tracking-wide px-2 pt-0.5">
+                      Upcoming Trips
+                    </span>
                     {upcomingTrips.map((trip) => (
                       <button
                         key={trip.id}
@@ -607,7 +634,7 @@ const ShellContent: React.FC = () => {
                             setBellOpen(false);
                           }
                         }}
-                        className="flex items-center gap-2.5 h-[var(--h-btn)] px-2 rounded-[14px] text-left bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                        className="flex items-center gap-2.5 w-full min-h-[52px] py-1.5 px-2 rounded-[14px] text-left bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
                       >
                         <EL14IconTile>
                           <Calendar size={14} strokeWidth={2} />
@@ -625,13 +652,13 @@ const ShellContent: React.FC = () => {
                   </div>
                 ) : (
                   !needRefresh && (
-                    <div className="!h-auto py-3 justify-center caption">
+                    <div className="!h-auto !py-4 !px-2 !rounded-none w-full justify-center text-center caption">
                       No upcoming alerts.
                     </div>
                   )
                 )}
 
-                <div className="!h-[1px] !p-0 divider w-full" />
+                <div className="!h-[1px] !p-0 !rounded-none divider w-full" />
 
                 <button
                   type="button"
@@ -640,7 +667,7 @@ const ShellContent: React.FC = () => {
                     setBellOpen(false);
                     navigate('/settings/reminders');
                   }}
-                  className="flex items-center gap-2.5 w-full h-[var(--h-btn)] px-2 rounded-[14px] text-left text-[13px] font-bold text-[var(--accent)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                  className="flex items-center !gap-2.5 w-full !h-[var(--h-btn)] !px-2 !rounded-[14px] text-left text-[13px] font-bold text-[var(--accent)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
                 >
                   <Bell size={15} strokeWidth={2} className="shrink-0" />
                   <span>Reminder settings</span>
@@ -654,7 +681,7 @@ const ShellContent: React.FC = () => {
                       setBellOpen(false);
                       triggerAppLockNow();
                     }}
-                    className="flex items-center gap-2.5 w-full h-[var(--h-btn)] px-2 rounded-[14px] text-left text-[13px] font-bold text-[var(--ct)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                    className="flex items-center !gap-2.5 w-full !h-[var(--h-btn)] !px-2 !rounded-[14px] text-left text-[13px] font-bold text-[var(--ct)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
                   >
                     <Lock size={15} strokeWidth={2} className="shrink-0 text-[var(--accent)]" />
                     <span>Lock App Now</span>
@@ -716,12 +743,12 @@ const ShellContent: React.FC = () => {
                   anchorRef={accountContainerRef}
                   onClose={() => setAccountOpen(false)}
                   align="right"
-                  width={232}
+                  width={236}
                   maxHeight={240}
                   ariaLabel="Account menu"
-                  className="!p-3 gap-2.5"
+                  className="!p-3 !gap-2"
                 >
-                  <div className="!h-auto !p-0 flex flex-col items-start gap-0.5 min-w-0 w-full">
+                  <div className="!h-auto !py-1 !px-2 !rounded-none flex !flex-col !items-start !gap-0.5 min-w-0 w-full">
                     <div className="text-[13px] font-bold text-[var(--ct)] truncate w-full">
                       {user.displayName || 'Tripmate Account'}
                     </div>
@@ -735,13 +762,13 @@ const ShellContent: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="!h-[1px] !p-0 divider w-full" />
+                  <div className="!h-[1px] !p-0 !rounded-none divider w-full" />
 
                   <button
                     type="button"
                     role="menuitem"
                     onClick={handleSignOutClick}
-                    className="flex items-center gap-2 w-full h-[var(--h-btn)] px-3 rounded-[14px] text-left text-[13px] font-bold text-[var(--danger)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                    className="flex items-center !gap-2.5 w-full !h-[var(--h-btn)] !px-2 !rounded-[14px] text-left text-[13px] font-bold text-[var(--danger)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
                   >
                     <LogOut size={15} strokeWidth={2} className="shrink-0" />
                     <span>Sign out</span>
@@ -756,14 +783,15 @@ const ShellContent: React.FC = () => {
         <main
           className={[
             'flex-1 min-w-0 flex flex-col w-full',
-            isTripDetail
-              ? 'px-4 min-[700px]:px-0'
-              : 'px-4 pt-1 min-[700px]:px-0 min-[700px]:pt-0',
-            'pb-[calc(96px+env(safe-area-inset-bottom))] min-[700px]:pb-0',
+            isMapPage
+              ? 'p-0 min-[700px]:pt-0 min-[700px]:pr-0 min-[700px]:pb-0 min-[700px]:pl-0'
+              : isTripDetail
+                ? 'pt-0 pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(96px+env(safe-area-inset-bottom))] min-[700px]:pt-0 min-[700px]:pr-0 min-[700px]:pb-0 min-[700px]:pl-0'
+                : 'pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+4px)] pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(96px+env(safe-area-inset-bottom))] min-[700px]:pt-0 min-[700px]:pr-0 min-[700px]:pb-0 min-[700px]:pl-0',
           ].join(' ')}
         >
           {/* Phone (<700px): Collapsing Large Title (32/38 w800) for root screens */}
-          {!isTripDetail && !fallbackBackPath && (
+          {!isTripDetail && !isMapPage && !fallbackBackPath && (
             <div
               className="min-[700px]:hidden pb-2.5"
               style={{

@@ -158,8 +158,8 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
         top: coords ? `${coords.top}px` : '-9999px',
         left: coords ? `${coords.left}px` : '-9999px',
         width: coords?.resolvedWidth ? `${coords.resolvedWidth}px` : width ? `${width}px` : undefined,
-        maxHeight: `min(${maxHeight}px, calc(100dvh - 24px))`,
-        maxWidth: 'calc(100vw - 24px)',
+        maxHeight: `min(${maxHeight}px, calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom) + 12px)))`,
+        maxWidth: 'calc(100vw - max(24px, env(safe-area-inset-left) + env(safe-area-inset-right) + 12px))',
         zIndex,
         transformOrigin: `${align === 'right' ? '100%' : '0%'} ${coords?.originY === 'bottom' ? '100%' : '0%'}`,
         transform: visible ? 'scale(1)' : 'scale(0.92)',
@@ -168,7 +168,8 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
           'transform var(--t-fade) var(--spring-press), opacity var(--t-fade) ease-out',
       }}
       className={[
-        'popup-menu glass g-popup soft-shadow overflow-y-auto flex flex-col gap-0.5',
+        'popup-menu glass g-popup soft-shadow overflow-y-auto flex flex-col items-stretch',
+        /\bgap-/.test(className) ? '' : 'gap-0.5',
         className,
       ]
         .filter(Boolean)

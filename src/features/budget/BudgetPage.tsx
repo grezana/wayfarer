@@ -65,8 +65,6 @@ import {
   EL16Toast,
   GlassMenuPortal,
   GlassSelect,
-  GroupedList,
-  GroupedListRow,
 } from '../../components/glass';
 import { formatCurrency, getTripDurationDays, splitFormattedCurrency } from '../trips/tripCovers';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
@@ -777,7 +775,7 @@ export const BudgetPage: React.FC = () => {
           role="status"
           className="glass g-sec soft-shadow rounded-[var(--r-card)] px-3 py-2.5 min-[700px]:px-4 min-[700px]:py-3 flex items-center gap-2.5 min-[700px]:gap-3 text-[12.5px] min-[700px]:text-[14px] text-[var(--ct)]"
         >
-          <EL14IconTile style={{ backgroundColor: '#F2A33A', color: '#FFFFFF' }}>
+          <EL14IconTile style={{ backgroundColor: '#F2A33A', color: '#12151F' }}>
             <AlertTriangle size={18} strokeWidth={2} />
           </EL14IconTile>
           <div className="min-w-0 flex-1 break-words leading-snug">
@@ -1014,99 +1012,6 @@ export const BudgetPage: React.FC = () => {
         categoryData={categoryData}
         dailyData={dailyData}
       />
-
-      {/* Row 2b: Interactive Category Grouped List (EL-13) */}
-      {categoryData.length > 0 && (
-        <section className="flex flex-col gap-2 min-w-0">
-          <div className="flex items-center justify-between gap-2 px-0.5 min-[700px]:px-1">
-            <span className="caption font-bold uppercase tracking-wide">
-              Spending by Category
-            </span>
-            {selectedCategory !== 'all' && (
-              <EL01Button
-                variant="tinted"
-                size="sm"
-                onClick={() => {
-                  setSelectedCategory('all');
-                  setSwipedExpenseId(null);
-                }}
-              >
-                Show All
-              </EL01Button>
-            )}
-          </div>
-
-          <GroupedList>
-            {categoryData.map((item) => {
-              const catKey = item.category as ExpenseCategory;
-              const count = categoryCounts[catKey] ?? 0;
-              const pct = totalSpent > 0 ? Math.round((item.value / totalSpent) * 100) : 0;
-              const isSelected = selectedCategory === catKey;
-
-              return (
-                <GroupedListRow
-                  key={item.category}
-                  onClick={() => {
-                    setSelectedCategory((prev) => (prev === catKey ? 'all' : catKey));
-                    setSwipedExpenseId(null);
-                  }}
-                  style={
-                    isSelected
-                      ? {
-                          backgroundColor: 'color-mix(in srgb, var(--accent) 10%, transparent)',
-                        }
-                      : undefined
-                  }
-                  leading={
-                    <EL14IconTile
-                      style={{
-                        backgroundColor: `color-mix(in srgb, ${item.color} 18%, transparent)`,
-                        color: item.color,
-                      }}
-                    >
-                      {getExpenseCategoryLucideIcon(catKey, 17)}
-                    </EL14IconTile>
-                  }
-                  title={
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className="truncate">{item.label}</span>
-                      {isSelected && (
-                        <EL02Chip
-                          tone="accent"
-                          className="!bg-[var(--tint)] !h-[22px] !px-2 !text-[10.5px]"
-                          icon={<Check size={11} strokeWidth={2.5} />}
-                          label="Filtered"
-                        />
-                      )}
-                    </span>
-                  }
-                  subtitle={
-                    <span className="flex flex-col gap-1 mt-0.5">
-                      <span className="tabular-nums">
-                        {count} {count === 1 ? 'expense' : 'expenses'} · {pct}% of spend
-                      </span>
-                      <span className="block h-1 w-full max-w-[180px] rounded-full bg-[var(--divider)] overflow-hidden">
-                        <span
-                          className="block h-full rounded-full"
-                          style={{
-                            width: `${Math.max(4, pct)}%`,
-                            backgroundColor: item.color,
-                          }}
-                        />
-                      </span>
-                    </span>
-                  }
-                  trailing={
-                    <span className="text-[14px] font-bold text-[var(--ct)] tabular-nums whitespace-nowrap">
-                      {maskMoney(formatCurrency(item.value, displayCurrency))}
-                    </span>
-                  }
-                />
-              );
-            })}
-          </GroupedList>
-        </section>
-      )}
 
       {/* Row 2b: COL-07 Split & Settle (Shared Trips Only) */}
       {activeTrip.cloudId && (
@@ -1388,9 +1293,20 @@ export const BudgetPage: React.FC = () => {
                       return (
                         <tr
                           key={expense.id}
+                          tabIndex={canEdit ? 0 : undefined}
                           onClick={canEdit ? () => handleOpenEditExpense(expense) : undefined}
+                          onKeyDown={
+                            canEdit
+                              ? (e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    handleOpenEditExpense(expense);
+                                  }
+                                }
+                              : undefined
+                          }
                           className={[
-                            'group',
+                            'group focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-[-2px]',
                             canEdit
                               ? 'hover:bg-[var(--surface)] transition-colors cursor-pointer'
                               : '',
@@ -1429,7 +1345,7 @@ export const BudgetPage: React.FC = () => {
                                       title: expense.note || meta.label,
                                     });
                                   }}
-                                  className="w-8 h-8 rounded-[8px] overflow-hidden shrink-0 bg-[var(--field)] ring-1 ring-[var(--divider)] hover:scale-105 transition-transform cursor-pointer"
+                                  className="touch-target-44 w-8 h-8 rounded-[8px] overflow-hidden shrink-0 bg-[var(--field)] ring-1 ring-[var(--divider)] hover:scale-105 transition-transform cursor-pointer"
                                 >
                                   <img
                                     src={extras.receipt.dataUrl}
@@ -1547,7 +1463,7 @@ export const BudgetPage: React.FC = () => {
 
       {/* Add New Expense FAB (EL-08) */}
       {canEdit && (
-        <div className="fixed right-[20px] bottom-[calc(108px+env(safe-area-inset-bottom))] min-[700px]:bottom-7 min-[700px]:right-[28px] z-30">
+        <div className="fixed right-[max(20px,env(safe-area-inset-right))] bottom-[calc(108px+env(safe-area-inset-bottom))] min-[700px]:bottom-[max(28px,env(safe-area-inset-bottom))] min-[700px]:right-[max(28px,env(safe-area-inset-right))] z-30">
           <EL08Fab
             aria-label="Add Expense"
             title="Add Expense"
