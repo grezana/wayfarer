@@ -31,6 +31,11 @@ interface ImportMeta {
 interface Window {
   __WAYFARER_FIREBASE_CONFIG__?: FirebaseRuntimeConfig;
   __WAYFARER_MAPS_API_KEY__?: string;
+  __TRIPMATE_NATIVE_SAVE_FILE__?: (blob: Blob, filename: string) => Promise<void>;
+  Capacitor?: {
+    isNativePlatform?: () => boolean;
+    getPlatform?: () => string;
+  };
 }
 
 declare const __APP_VERSION__: string;

@@ -106,6 +106,23 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     isMountedRef.current = true;
     let cancelled = false;
 
+    if (import.meta.env.DEV) {
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((registrations) => {
+            for (const registration of registrations) {
+              void registration.unregister();
+            }
+          })
+          .catch(() => {});
+      }
+      return () => {
+        cancelled = true;
+        isMountedRef.current = false;
+      };
+    }
+
     const updateSW = registerSW({
       immediate: true,
       onNeedRefresh() {
@@ -120,8 +137,11 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           window.clearInterval(updateIntervalRef.current);
         }
         updateIntervalRef.current = window.setInterval(() => {
-          void registration.update();
+          void registration.update().catch(() => {});
         }, 60 * 60 * 1000);
+      },
+      onRegisterError() {
+        // Ignore transient network/proxy errors when registering the service worker
       },
     });
     updateSwRef.current = updateSW;

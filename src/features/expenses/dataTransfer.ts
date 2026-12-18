@@ -22,6 +22,7 @@ import {
   type PublicUserProfile,
 } from '../../firebase/syncService';
 import { getLocalISODate } from '../../utils/localDate';
+import { saveBlobFile } from '../../utils/fileDownload';
 import {
   getExpensePayerUid,
   getExpenseSplitBetween,
@@ -44,15 +45,8 @@ export interface WayfarerBackupPayload {
   };
 }
 
-function triggerFileDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+async function triggerFileDownload(blob: Blob, filename: string): Promise<void> {
+  await saveBlobFile(blob, filename);
 }
 
 export async function buildWayfarerBackupPayload(): Promise<WayfarerBackupPayload> {
@@ -81,7 +75,7 @@ export async function exportWayfarerBackupJSON(
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json',
   });
-  triggerFileDownload(blob, `tripmate-backup-${dateStamp}.json`);
+  await triggerFileDownload(blob, `tripmate-backup-${dateStamp}.json`);
   try {
     await recordLastBackupTimestamp();
   } catch {
@@ -140,7 +134,7 @@ export async function downloadAutoBackupSnapshot(): Promise<boolean> {
   const blob = new Blob([snapshot.jsonText], {
     type: 'application/json',
   });
-  triggerFileDownload(blob, `tripmate-auto-backup-${dateStamp}.json`);
+  await triggerFileDownload(blob, `tripmate-auto-backup-${dateStamp}.json`);
   return true;
 }
 
@@ -484,6 +478,6 @@ export async function exportExpensesCSV(
     : 'all-trips';
 
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  triggerFileDownload(blob, `tripmate-expenses-${slug}-${dateStamp}.csv`);
+  await triggerFileDownload(blob, `tripmate-expenses-${slug}-${dateStamp}.csv`);
   return expenses.length;
 }

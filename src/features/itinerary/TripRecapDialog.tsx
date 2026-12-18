@@ -16,6 +16,7 @@ import {
   EL14IconTile,
   EL15GlassDialog,
 } from '../../components/glass';
+import { saveBlobFile } from '../../utils/fileDownload';
 import {
   buildTripRecapSummary,
   formatRecapShareText,
@@ -81,14 +82,7 @@ export const TripRecapDialog: React.FC<TripRecapDialogProps> = ({
         onNotify('Could not render recap image');
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `${slugifyFileName(summary.tripName)}-recap.png`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      document.body.removeChild(anchor);
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await saveBlobFile(blob, `${slugifyFileName(summary.tripName)}-recap.png`);
       onNotify('Saved trip recap image');
     } finally {
       setSavingImage(false);
