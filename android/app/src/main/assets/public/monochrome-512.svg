@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <mask id="tmMonoPlaneCutout">
+      <rect width="512" height="512" fill="#000000" />
+      <path
+        d="M256 96 C188 96 134 150 134 218 C134 300 256 414 256 414 C256 414 378 300 378 218 C378 150 324 96 256 96 Z"
+        fill="#FFFFFF"
+      />
+      <path
+        d="M312.2 167.2 C316.2 171.2 314.4 179.0 309.2 184.2 L283.8 209.6 L298.6 267.6 L287.4 278.8 L263.4 230.0 L240.4 253.0 L245.9 272.6 L237.3 281.2 L223.8 262.6 L205.2 249.1 L213.8 240.5 L233.4 246.0 L256.4 223.0 L207.6 199.0 L218.8 187.8 L276.8 202.6 L302.2 177.2 C307.4 172.0 308.2 163.2 312.2 167.2 Z"
+        fill="#000000"
+      />
+    </mask>
+  </defs>
+  <!-- Single-color glyph inside central safe zone (134..378 x 96..414) for Android themed icons -->
+  <rect width="512" height="512" fill="#FFFFFF" mask="url(#tmMonoPlaneCutout)" />
+</svg>

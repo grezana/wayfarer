@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import { isCapacitorNative, nativeShare } from '../../native/native';
 import {
   Check,
   Copy,
@@ -259,11 +260,23 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
 
   const handleNativeShare = async () => {
     if (!shareUrl || !trip) return;
+    const shareTitle = `Join "${trip.name}" on Tripmate`;
+    const shareText = `You're invited to join "${trip.name}" (${trip.destination}) as ${formatRoleLabel(inviteRole)}.`;
+
+    if (isCapacitorNative()) {
+      const result = await nativeShare({
+        title: shareTitle,
+        text: shareText,
+        url: shareUrl,
+      });
+      if (result === 'shared' || result === 'cancelled') return;
+    }
+
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
-          title: `Join "${trip.name}" on Tripmate`,
-          text: `You're invited to join "${trip.name}" (${trip.destination}) as ${formatRoleLabel(inviteRole)}.`,
+          title: shareTitle,
+          text: shareText,
           url: shareUrl,
         });
         return;

@@ -1,3 +1,36 @@
+import { Capacitor } from '@capacitor/core';
+import { Share } from '@capacitor/share';
+import { StatusBar, Style } from '@capacitor/status-bar';
+
+export function isCapacitorNative(): boolean {
+  try {
+    return typeof window !== 'undefined' && Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
+export async function nativeShare(options: {
+  title?: string;
+  text?: string;
+  url?: string;
+}): Promise<'shared' | 'cancelled' | 'unavailable'> {
+  if (!isCapacitorNative()) return 'unavailable';
+  try {
+    await Share.share({
+      title: options.title,
+      text: options.text,
+      url: options.url,
+      dialogTitle: options.title,
+    });
+    return 'shared';
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/cancel|abort/i.test(msg)) return 'cancelled';
+    return 'unavailable';
+  }
+}
+
 // D1. Keep a single <meta name="theme-color"> synced with the active theme (Auto/Light/Dark/AMOLED).
 export function setThemeColor(hex: string): void {
   if (typeof document === 'undefined') return;
@@ -6,6 +39,23 @@ export function setThemeColor(hex: string): void {
   meta.name = 'theme-color';
   meta.content = hex;
   document.head.appendChild(meta);
+
+  const clean = hex.trim().replace('#', '');
+  let isLight = false;
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    isLight = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55;
+  }
+
+  // Sync Capacitor native status bar icon contrast (Style.Light = dark icons on light bg).
+  if (isCapacitorNative()) {
+    void StatusBar.setStyle({ style: isLight ? Style.Light : Style.Dark }).catch(() => {});
+    if (Capacitor.getPlatform() === 'android') {
+      void StatusBar.setBackgroundColor({ color: hex }).catch(() => {});
+    }
+  }
 
   // Optional bridge for the iOS WKWebView wrap (Part 10): keeps status bar and backdrop synced.
   const win = window as Window & {
@@ -17,14 +67,6 @@ export function setThemeColor(hex: string): void {
   };
   const handler = win.webkit?.messageHandlers?.tripmateTheme;
   if (handler) {
-    const clean = hex.trim().replace('#', '');
-    let isLight = false;
-    if (clean.length === 6) {
-      const r = parseInt(clean.slice(0, 2), 16);
-      const g = parseInt(clean.slice(2, 4), 16);
-      const b = parseInt(clean.slice(4, 6), 16);
-      isLight = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55;
-    }
     handler.postMessage({ style: isLight ? 'dark' : 'light', color: hex });
   }
 }
@@ -163,6 +205,18 @@ export function openOverlay(id: string, close: () => void): () => void {
   };
 }
 
+export function tryCloseTopOverlay(): boolean {
+  if (overlayStack.length === 0) return false;
+  const top = overlayStack.pop();
+  const stateOverlay = (window.history.state as { overlay?: string } | null)?.overlay;
+  if (top && stateOverlay === top.id) {
+    pendingProgrammaticBack += 1;
+    window.history.back();
+  }
+  top?.close();
+  return true;
+}
+
 // D2. Platform and display-mode classes on <html> (ios, android, twa, standalone, is-native).
 export interface PlatformInfo {
   ios: boolean;
@@ -185,12 +239,15 @@ export function getPlatformInfo(): PlatformInfo {
     };
   }
   const ua = navigator.userAgent || '';
+  const capNative = isCapacitorNative();
+  const capPlatform = capNative ? Capacitor.getPlatform() : '';
   const ios =
+    capPlatform === 'ios' ||
     /iPad|iPhone|iPod/.test(ua) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const android = /Android/i.test(ua);
+  const android = capPlatform === 'android' || /Android/i.test(ua);
   const twa = typeof document !== 'undefined' && document.referrer.startsWith('android-app://');
-  const wrap = /TripmateApp/.test(ua); // set by the iOS WKWebView wrapper (Part 10)
+  const wrap = capNative || /TripmateApp/.test(ua); // Capacitor shell or iOS WKWebView wrapper
   const standalone =
     window.matchMedia?.('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;

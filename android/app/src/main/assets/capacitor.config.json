@@ -1,0 +1,28 @@
+{
+	"appId": "com.tripmate.app",
+	"appName": "Tripmate",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https",
+		"allowNavigation": [
+			"wayfarer-jh7ubg.fly.dev"
+		]
+	},
+	"plugins": {
+		"FirebaseAuthentication": {
+			"skipNativeAuth": true,
+			"providers": [
+				"google.com"
+			]
+		},
+		"SplashScreen": {
+			"launchShowDuration": 300,
+			"backgroundColor": "#000000",
+			"showSpinner": false
+		},
+		"StatusBar": {
+			"overlaysWebView": true,
+			"style": "DARK"
+		}
+	}
+}

@@ -1,7 +1,9 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { App as CapApp } from '@capacitor/app';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { Loader2 } from 'lucide-react';
+import { isCapacitorNative, tryCloseTopOverlay } from './native/native';
 import { getAppTheme } from './theme/theme';
 import {
   ThemePreferenceProvider,
@@ -88,6 +90,42 @@ const IndexRedirect: React.FC = () => {
   return <Navigate to={`/trips${search}`} replace />;
 };
 
+const CapacitorBridge: React.FC = () => {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isCapacitorNative()) return;
+
+    const backPromise = CapApp.addListener('backButton', ({ canGoBack }) => {
+      if (tryCloseTopOverlay()) return;
+      if (canGoBack && window.history.length > 1) {
+        navigate(-1);
+      } else {
+        void CapApp.exitApp();
+      }
+    });
+
+    const urlPromise = CapApp.addListener('appUrlOpen', ({ url }) => {
+      try {
+        const parsed = new URL(url);
+        const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+        if (path && path !== '/') {
+          navigate(path);
+        }
+      } catch {
+        // ignore malformed deep links
+      }
+    });
+
+    return () => {
+      void backPromise.then((h) => h.remove()).catch(() => {});
+      void urlPromise.then((h) => h.remove()).catch(() => {});
+    };
+  }, [navigate]);
+
+  return null;
+};
+
 const ThemedAppContent: React.FC = () => {
   const {
     resolvedMode,
@@ -148,6 +186,7 @@ const ThemedAppContent: React.FC = () => {
           <CurrencyPreferenceProvider>
             <GoogleMapsProvider>
               <BrowserRouter>
+                <CapacitorBridge />
                 <OnboardingAndRemindersProvider>
                   <Suspense fallback={<RouteFallback />}>
                     <Routes>

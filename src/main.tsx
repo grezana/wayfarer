@@ -2,9 +2,11 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import './native.css'; // native-feel foundation & input rules (Part 4)
+import { SplashScreen } from '@capacitor/splash-screen';
 import {
   initContextMenuGuard,
   initInstallPrompt,
+  isCapacitorNative,
   markPlatform,
   requestPersistentStorage,
   watchKeyboard,
@@ -30,7 +32,11 @@ console.error = (...args: unknown[]) => {
   }
 };
 
-if (import.meta.env.DEV && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+if (
+  (import.meta.env.DEV || isCapacitorNative()) &&
+  typeof navigator !== 'undefined' &&
+  'serviceWorker' in navigator
+) {
   navigator.serviceWorker
     .getRegistrations()
     .then((registrations) => {
@@ -39,6 +45,10 @@ if (import.meta.env.DEV && typeof navigator !== 'undefined' && 'serviceWorker' i
       }
     })
     .catch(() => {});
+}
+
+if (isCapacitorNative()) {
+  void SplashScreen.hide().catch(() => {});
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

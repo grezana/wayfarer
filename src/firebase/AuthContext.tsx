@@ -1,6 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithCredential,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { waitForPendingWrites } from 'firebase/firestore';
+import { isCapacitorNative } from '../native/native';
 import { auth, firestoreDb, googleProvider } from './config';
 import {
   shareLocalTripToCloud,
@@ -117,10 +126,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setSigningIn(true);
     setAuthError(null);
     try {
+      if (isCapacitorNative()) {
+        const result = await FirebaseAuthentication.signInWithGoogle();
+        const idToken = result.credential?.idToken;
+        if (!idToken) {
+          throw new Error('Google sign-in did not return an ID token.');
+        }
+        const credential = GoogleAuthProvider.credential(
+          idToken,
+          result.credential?.accessToken
+        );
+        const cred = await signInWithCredential(auth, credential);
+        return cred.user;
+      }
+
       const cred = await signInWithPopup(auth, googleProvider);
       return cred.user;
     } catch (err) {
       const code = (err as { code?: string }).code;
+      const message = err instanceof Error ? err.message : '';
       if (code === 'auth/unauthorized-domain') {
         const host =
           typeof window !== 'undefined' ? window.location.hostname : 'this domain';
@@ -129,9 +153,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         );
       } else if (
         code !== 'auth/popup-closed-by-user' &&
-        code !== 'auth/cancelled-popup-request'
+        code !== 'auth/cancelled-popup-request' &&
+        !/cancel|abort/i.test(message)
       ) {
-        setAuthError((err as Error).message || 'Unable to sign in with Google.');
+        setAuthError(message || 'Unable to sign in with Google.');
       }
       return null;
     } finally {
@@ -142,6 +167,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOutUser = useCallback(async () => {
     setAuthError(null);
     clearAllPendingOps();
+    if (isCapacitorNative()) {
+      await FirebaseAuthentication.signOut().catch(() => {});
+    }
     await signOut(auth);
   }, []);
 

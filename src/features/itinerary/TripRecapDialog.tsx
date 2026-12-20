@@ -8,6 +8,7 @@ import {
   Share2,
 } from 'lucide-react';
 import type { ChecklistItem, Expense, Place, Trip } from '../../db';
+import { isCapacitorNative, nativeShare } from '../../native/native';
 import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
@@ -101,6 +102,18 @@ export const TripRecapDialog: React.FC<TripRecapDialogProps> = ({
     try {
       const shareText = formatRecapShareText(summary);
       const blob = await renderTripRecapPngBlob(summary, resolvedMode);
+
+      if (isCapacitorNative()) {
+        const result = await nativeShare({
+          title: `${summary.tripName} — Trip Recap`,
+          text: shareText,
+        });
+        if (result === 'shared') {
+          onNotify('Shared trip recap');
+          return;
+        }
+        if (result === 'cancelled') return;
+      }
 
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         if (blob) {

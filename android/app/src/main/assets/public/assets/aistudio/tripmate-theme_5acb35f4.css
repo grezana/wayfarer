@@ -1,0 +1,104 @@
+/* Tripmate theme. IDs match the spec artifact (CLR, TYP, RAD, SPC, FX, EL, CON). */
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap");
+
+:root{
+  --font:"Plus Jakarta Sans",system-ui,sans-serif;
+  --r-card:32px;--r-tile:24px;--r-input:18px;--r-pill:999px;--r-dialog:44px;   /* RAD-01..05 */
+  --warn:#F2A33A;--danger:#D64545;                                              /* CLR-12,13 */
+  --cat-flights:#2E86C1;--cat-lodging:#8E6BD0;--cat-transit:#14A39A;--cat-food:#F08A24; /* CAT-01..04 */
+  --thm-1:#00796B;--thm-2:#C62828;--thm-3:#1565C0;--thm-4:#2E7D32;--thm-5:#EF6C00;--thm-6:#6A1B9A; /* THM-01..06 */
+  --blur:blur(36px) saturate(180%);--blur-dlg:blur(40px) saturate(190%);        /* FX-01,02 */
+  --shadow:0 14px 36px rgba(10,15,30,.12);--shadow-dlg:0 24px 60px rgba(0,0,0,.28); /* FX-03,04 */
+  --hi:inset 0 1px 0 rgba(255,255,255,.25);--hi-dlg:inset 0 1px 0 rgba(255,255,255,.35);
+}
+/* dark (default) */
+:root,[data-theme="dark"]{
+  --bg:#0E0F12;--glass:rgba(255,255,255,.06);--glass-b:rgba(255,255,255,.10);   /* CLR-01..03 */
+  --t:#F4F6FB;--t2:#AEB5C9;--a:#6FA3FF;--on-a:#06183D;--tint:rgba(111,163,255,.18); /* CLR-04..08 */
+  --dlg:rgba(60,66,84,.34);--dlg-b:rgba(255,255,255,.22);--scrim:rgba(0,0,0,.28);   /* CLR-09..11 */
+}
+[data-theme="amoled"]{--bg:#000000}
+[data-theme="light"]{
+  --bg:#E9ECF1;--glass:rgba(255,255,255,.78);--glass-b:#FFFFFF;
+  --t:#12151F;--t2:#475069;--a:#1F5FD6;--on-a:#FFFFFF;--tint:rgba(31,95,214,.10);
+  --dlg:rgba(255,255,255,.40);--dlg-b:rgba(255,255,255,.85);--scrim:rgba(40,50,80,.16);
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme]){
+    --bg:#E9ECF1;--glass:rgba(255,255,255,.78);--glass-b:#FFFFFF;
+    --t:#12151F;--t2:#475069;--a:#1F5FD6;--on-a:#FFFFFF;--tint:rgba(31,95,214,.10);
+    --dlg:rgba(255,255,255,.40);--dlg-b:rgba(255,255,255,.85);--scrim:rgba(40,50,80,.16);
+  }
+}
+/* Material You switch ON: override only --a / --on-a / --tint from the system palette. Backgrounds stay plain. */
+
+body{margin:0;background:var(--bg);color:var(--t);font-family:var(--font);font-weight:500;font-size:15px}
+
+/* TYP-01..07 */
+.num-xl{font-size:44px;font-weight:500;letter-spacing:-.03em}
+.title{font-size:30px;font-weight:800}.card-title{font-size:24px;font-weight:800}
+.section{font-size:20px;font-weight:700}
+.label{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--t2)}
+.mono{font:700 12px monospace}
+
+/* FX-01 glass, EL-05 card */
+.glass{background:var(--glass);border:1px solid var(--glass-b);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--hi),var(--shadow)}
+.card{background:var(--glass);border:1px solid var(--glass-b);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--hi),var(--shadow);border-radius:var(--r-card);padding:22px}
+.card--theme{background-image:linear-gradient(135deg,color-mix(in srgb,var(--theme) 35%,transparent),transparent 70%)}
+
+/* EL-06 stat tile */
+.tile{border-radius:var(--r-tile);padding:16px 18px}.tile b{font-size:24px;font-weight:600;letter-spacing:-.02em}
+
+/* EL-01 button */
+.btn{height:48px;padding:0 22px;border-radius:var(--r-pill);display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 15px var(--font);color:var(--t);cursor:pointer;border:1px solid var(--glass-b);background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.btn--primary{background:var(--a);color:var(--on-a);border-color:transparent}
+.btn--sm{height:40px}.btn:active{transform:scale(.98)}.btn:disabled{opacity:.6}
+
+/* EL-02 chip */
+.chip{padding:6px 12px;border-radius:var(--r-pill);font:700 12px var(--font);display:inline-flex;align-items:center;gap:6px;background:var(--glass);border:1px solid var(--glass-b)}
+.chip--status{color:#fff;border-color:transparent}.chip--price{color:var(--a)}.chip--on{background:var(--a);color:var(--on-a);border-color:transparent}
+
+/* EL-03 input */
+.input{height:56px;border-radius:var(--r-input);padding:0 16px;font:500 15px var(--font);color:var(--t);background:var(--glass);border:1px solid var(--glass-b);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.input::placeholder{color:var(--t2)}.input:focus{outline:2px solid var(--a)}
+
+/* EL-04 segmented */
+.seg{display:flex;gap:4px;padding:5px;border-radius:var(--r-pill);background:var(--glass);border:1px solid var(--glass-b);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.seg>*{flex:1;text-align:center;padding:11px 0;border-radius:var(--r-pill);font:700 14px var(--font);color:var(--t2)}
+.seg>.on{background:var(--tint);color:var(--a);box-shadow:var(--hi)}
+
+/* EL-07 progress */
+.bar{height:8px;border-radius:9px;background:var(--tint)}.bar>i{display:block;height:8px;border-radius:9px;background:var(--a)}
+.bar--warn>i{background:var(--warn)}.bar--over>i{background:var(--danger)}
+
+/* EL-08 FAB / icon button */
+.fab{width:56px;height:56px;border-radius:50%;color:var(--a)}.icon-btn{width:44px;height:44px;border-radius:50%}
+
+/* EL-09 floating tab bar (phone) */
+.tabbar{position:fixed;left:20px;right:20px;bottom:24px;height:68px;border-radius:34px;padding:8px;display:flex;gap:4px}
+.tabbar>*{flex:1;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:700 11px var(--font);color:var(--t2)}
+.tabbar>.on{background:var(--tint);color:var(--a);box-shadow:var(--hi)}
+
+/* EL-10 switch, EL-11 checkbox */
+.switch{width:52px;height:32px;border-radius:16px;background:var(--a);position:relative}
+.switch::after{content:"";position:absolute;right:3px;top:3px;width:26px;height:26px;border-radius:50%;background:var(--on-a)}
+.switch--off{background:var(--tint);border:1px solid var(--glass-b)}.switch--off::after{right:auto;left:3px;background:var(--t2)}
+.check{width:22px;height:22px;border-radius:7px;border:2px solid var(--t2)}.check--on{background:var(--a);border-color:var(--a);color:var(--on-a)}
+
+/* EL-13 list row, EL-14 icon tile */
+.row{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.icon-tile{width:40px;height:40px;border-radius:14px;background:var(--tint);color:var(--a);display:flex;align-items:center;justify-content:center}
+
+/* EL-12 rail (tablet 88) / sidebar (desktop 240) */
+.sidebar{width:240px;border-radius:var(--r-card);padding:20px 14px}.rail{width:88px}
+.nav-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;font-weight:700;color:var(--t2)}
+.nav-item.on{background:var(--tint);color:var(--a)}
+
+/* EL-15 dialog (+ backdrop FX-05) / EL-16 toast */
+.backdrop{position:fixed;inset:0;background:var(--scrim)}.behind{filter:blur(14px)}
+.dialog{position:fixed;left:14px;right:14px;bottom:28px;max-width:100%;border-radius:var(--r-dialog);padding:20px 22px 24px;background:var(--dlg);border:1px solid var(--dlg-b);-webkit-backdrop-filter:var(--blur-dlg);backdrop-filter:var(--blur-dlg);box-shadow:var(--hi-dlg),var(--shadow-dlg)}
+@media (min-width:700px){.dialog{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(520px,calc(100vw - 28px))}}
+.toast{width:340px;border-radius:26px;padding:14px 16px;display:flex;gap:12px;align-items:center}
+
+/* Responsive shell (CON-01..03): phone <700 tabbar; tablet 700-1100 rail 88; desktop >1100 sidebar 240, content padding 28 */
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
