@@ -1,0 +1,35 @@
+{
+  "host": "<my-domain>",
+  "name": "Tripmate",
+  "launcherName": "Tripmate",
+  "packageId": "app.tripmate.twa",
+  "startUrl": "/?source=twa",
+  "display": "standalone",
+  "orientation": "default",
+  "themeColor": "#000000",
+  "themeColorDark": "#000000",
+  "navigationColor": "#000000",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#000000",
+  "backgroundColor": "#000000",
+  "enableNotifications": true,
+  "fallbackType": "customtabs",
+  "iconUrl": "https://<my-domain>/pwa-512x512.png",
+  "maskableIconUrl": "https://<my-domain>/pwa-maskable-512x512.png",
+  "monochromeIconUrl": "https://<my-domain>/monochrome-512.svg",
+  "splashScreenFadeOutDuration": 300,
+  "shortcuts": [
+    {
+      "name": "Add expense",
+      "short_name": "Expense",
+      "url": "/?action=add-expense",
+      "chosenIconUrl": "https://<my-domain>/pwa-192x192.png"
+    },
+    {
+      "name": "New trip",
+      "short_name": "New trip",
+      "url": "/?action=new-trip",
+      "chosenIconUrl": "https://<my-domain>/pwa-192x192.png"
+    }
+  ]
+}

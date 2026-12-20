@@ -271,7 +271,7 @@ export const CommentThreadSheet: React.FC<CommentThreadSheetProps> = ({
                       )}
                     </div>
                   </div>
-                  <p className="mt-1 text-[13px] text-[var(--ct)] whitespace-pre-wrap break-words leading-relaxed">
+                  <p className="selectable mt-1 text-[13px] text-[var(--ct)] whitespace-pre-wrap break-words leading-relaxed">
                     {comment.text}
                   </p>
                 </div>

@@ -527,7 +527,7 @@ export const MapPage: React.FC = () => {
 
   if (tripsLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center max-[699px]:min-h-[100dvh] max-[699px]:pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+16px)] max-[699px]:pb-[calc(96px+env(safe-area-inset-bottom))] py-16">
+      <div className="flex flex-1 items-center justify-center max-[699px]:h-full max-[699px]:pt-[calc(var(--h-topbar)+max(10px,var(--sat))+16px)] max-[699px]:pb-[calc(var(--nav-h)+var(--sab)+32px)] py-16">
         <div
           className="h-9 w-9 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent"
           role="status"
@@ -539,7 +539,7 @@ export const MapPage: React.FC = () => {
 
   if (trips.length === 0 || !activeTrip) {
     return (
-      <div className="max-[699px]:px-[max(16px,env(safe-area-inset-left))] max-[699px]:pr-[max(16px,env(safe-area-inset-right))] max-[699px]:pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+12px)] max-[699px]:pb-[calc(96px+env(safe-area-inset-bottom))]">
+      <div className="max-[699px]:px-[max(16px,var(--sal))] max-[699px]:pr-[max(16px,var(--sar))] max-[699px]:pt-[calc(var(--h-topbar)+max(10px,var(--sat))+12px)] max-[699px]:pb-[calc(var(--nav-h)+var(--sab)+32px)]">
         <EL05Card className="mt-2 border-dashed border-2 border-[var(--divider)] text-center flex flex-col items-center gap-3">
           <EL14IconTile>
             <Compass size={22} strokeWidth={2} />
@@ -799,7 +799,7 @@ export const MapPage: React.FC = () => {
     );
 
   return (
-    <div className="relative flex flex-col min-w-0 w-full max-[699px]:h-[100dvh] max-[699px]:min-h-[100dvh] max-[699px]:overflow-hidden min-[700px]:flex-1 min-[700px]:gap-3">
+    <div className="relative flex flex-col min-w-0 w-full max-[699px]:h-full max-[699px]:min-h-0 max-[699px]:overflow-hidden min-[700px]:flex-1 min-[700px]:min-h-0 min-[700px]:gap-3">
       {/* Phone (< 700px): Floating Active Trip selector pill + Stops button below overlay header */}
       <div className="min-[700px]:hidden pointer-events-none fixed top-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+4px)] left-[max(12px,env(safe-area-inset-left))] right-[max(12px,env(safe-area-inset-right))] z-20 flex items-center gap-2 min-w-0">
         <GlassSelect
@@ -829,8 +829,8 @@ export const MapPage: React.FC = () => {
         </EL01Button>
       </div>
 
-      {/* Responsive Main Map Pane + Side Route Pane (Full-screen 100dvh <700px / Stacked 700-899px / Side pane >=900px) */}
-      <div className="flex flex-col max-[699px]:flex-1 max-[699px]:h-full min-[700px]:grid min-[700px]:grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_300px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[900px]:grid-rows-[minmax(0,1fr)] min-[700px]:gap-5 min-[1101px]:gap-7 min-[900px]:h-[calc(100dvh-124px)] min-[900px]:min-h-[540px] min-[900px]:flex-none min-w-0">
+      {/* Responsive Main Map Pane + Side Route Pane (Full-screen <700px / Stacked 700-899px / Side pane >=900px) */}
+      <div className="flex flex-col max-[699px]:flex-1 max-[699px]:h-full max-[699px]:min-h-0 min-[700px]:grid min-[700px]:grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_300px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] min-[900px]:grid-rows-[minmax(0,1fr)] min-[700px]:gap-5 min-[1101px]:gap-7 min-[900px]:flex-1 min-[900px]:min-h-[480px] min-w-0">
         {/* Main Pane: Full-bleed Map on Phone, Rounded Google Map Card (EL-05) on Tablet/Desktop */}
         <EL05Card
           padding="none"

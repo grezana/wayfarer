@@ -117,6 +117,10 @@ function getCacheControl(relPath) {
   ) {
     return 'no-cache';
   }
+  if (relPath === '.well-known/assetlinks.json') {
+    // Keep Digital Asset Links fresh when updating signing fingerprints
+    return 'public, max-age=300';
+  }
   return 'public, max-age=3600';
 }
 

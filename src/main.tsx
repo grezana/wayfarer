@@ -1,7 +1,21 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
+import './native.css'; // native-feel foundation & input rules (Part 4)
+import {
+  initContextMenuGuard,
+  initInstallPrompt,
+  markPlatform,
+  requestPersistentStorage,
+  watchKeyboard,
+} from './native/native';
 import App from './App';
+
+markPlatform();
+initInstallPrompt();
+watchKeyboard();
+initContextMenuGuard(); // D6: block context menus on UI chrome only
+void requestPersistentStorage(); // D7: keep IndexedDB trip data from eviction
 
 // Tier 1 Google Maps Platform quota & auth failure listeners
 (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () => {

@@ -1,4 +1,5 @@
 import React from 'react';
+import { haptic } from '../../native/native';
 
 /**
  * EL-08 FAB
@@ -12,25 +13,29 @@ export interface GlassFabProps extends React.ButtonHTMLAttributes<HTMLButtonElem
 }
 
 export const GlassFab = React.forwardRef<HTMLButtonElement, GlassFabProps>(
-  ({ icon, label, variant = 'accent', className = '', style, type = 'button', ...rest }, ref) => {
+  (
+    { icon, label, variant = 'accent', className = '', style, type = 'button', onClick, ...rest },
+    ref
+  ) => {
     const extraStyle: React.CSSProperties | undefined =
       variant === 'glass'
         ? {
             background: 'var(--g-sec)',
             color: 'var(--ct)',
-            transition: 'transform .2s var(--spring-press)',
           }
-        : {
-            transition: 'transform .2s var(--spring-press)',
-          };
+        : undefined;
 
     return (
       <button
         ref={ref}
         type={type}
+        onClick={(e) => {
+          haptic(10);
+          onClick?.(e);
+        }}
         style={{ ...extraStyle, ...style }}
         className={[
-          'fab inline-flex items-center justify-center border-0 cursor-pointer select-none active:scale-[0.96]',
+          'fab pressable inline-flex items-center justify-center border-0 cursor-pointer select-none',
           variant === 'glass' ? 'glass' : '',
           label ? '!w-auto !rounded-[var(--r-pill)] px-5 gap-2 font-bold text-[15px]' : '',
           className,

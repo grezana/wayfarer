@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { haptic } from '../../native/native';
 
 /**
  * EL-09 TabBar
@@ -16,6 +17,7 @@ export interface GlassTabBarProps {
   items: GlassTabItem[];
   activePath: string;
   onSelect: (path: string) => void;
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
   className?: string;
 }
 
@@ -23,6 +25,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
   items,
   activePath,
   onSelect,
+  scrollContainerRef,
   className = '',
 }) => {
   const currentIdx = items.findIndex((item) => activePath.startsWith(item.path));
@@ -48,28 +51,23 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
 
   useEffect(() => {
     setIsCompact(false);
-    if (typeof window !== 'undefined') {
-      lastScrollYRef.current = Math.max(
-        0,
-        window.scrollY || document.documentElement.scrollTop || 0
-      );
-    }
-  }, [activePath]);
+    const scrollEl =
+      scrollContainerRef?.current ??
+      (typeof document !== 'undefined' ? document.getElementById('app-scroll') : null);
+    lastScrollYRef.current = scrollEl ? Math.max(0, scrollEl.scrollTop) : 0;
+  }, [activePath, scrollContainerRef]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    const scrollEl =
+      scrollContainerRef?.current ??
+      (typeof document !== 'undefined' ? document.getElementById('app-scroll') : null);
+    if (!scrollEl) return;
 
-    lastScrollYRef.current = Math.max(
-      0,
-      window.scrollY || document.documentElement.scrollTop || 0
-    );
+    lastScrollYRef.current = Math.max(0, scrollEl.scrollTop);
 
     const updateScrollState = () => {
       scrollRafRef.current = null;
-      const y = Math.max(
-        0,
-        window.scrollY || document.documentElement.scrollTop || 0
-      );
+      const y = Math.max(0, scrollEl.scrollTop);
       const delta = y - lastScrollYRef.current;
       lastScrollYRef.current = y;
 
@@ -87,15 +85,15 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       scrollRafRef.current = window.requestAnimationFrame(updateScrollState);
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
+    scrollEl.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', handleScroll);
+      scrollEl.removeEventListener('scroll', handleScroll);
       if (scrollRafRef.current !== null) {
         window.cancelAnimationFrame(scrollRafRef.current);
         scrollRafRef.current = null;
       }
     };
-  }, []);
+  }, [scrollContainerRef]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -198,6 +196,7 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       setSwipeIndex(null);
 
       if (!cancelled && items[targetIdx] && targetIdx !== activeIndex) {
+        haptic(6);
         onSelect(items[targetIdx].path);
       }
     }
@@ -224,13 +223,11 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
       style={{
         touchAction: 'pan-y',
         width: isCompact
-          ? 'min(224px, calc(100vw - 96px))'
-          : 'min(420px, calc(100vw - 32px))',
-        height: isCompact ? '44px' : 'var(--h-navpill)',
+          ? 'min(224px, calc(100vw - max(96px, var(--sal) + var(--sar) + 32px)))'
+          : 'min(420px, calc(100vw - max(32px, var(--sal) + var(--sar) + 16px)))',
+        height: isCompact ? '44px' : 'var(--nav-h)',
         padding: isCompact ? '0 6px' : '0 10px',
-        bottom: isCompact
-          ? 'calc(12px + env(safe-area-inset-bottom))'
-          : 'calc(16px + env(safe-area-inset-bottom))',
+        bottom: 'calc(var(--sab) + 12px)',
         transition:
           'width 280ms var(--ease-decel), height 280ms var(--ease-decel), padding 280ms var(--ease-decel), bottom 280ms var(--ease-decel)',
       }}
@@ -279,7 +276,10 @@ export const GlassTabBar: React.FC<GlassTabBarProps> = ({
               aria-current={isCurrentRoute ? 'page' : undefined}
               onClick={() => {
                 if (suppressClickRef.current) return;
-                if (idx !== activeIndex) onSelect(item.path);
+                if (idx !== activeIndex) {
+                  haptic(6);
+                  onSelect(item.path);
+                }
               }}
               style={{
                 color: isHighlighted ? 'var(--on-accent)' : 'var(--ct2)',

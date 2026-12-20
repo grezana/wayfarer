@@ -1,5 +1,6 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
+import { haptic } from '../../native/native';
 
 /**
  * EL-01 Button
@@ -31,6 +32,7 @@ export const GlassButton = React.forwardRef<HTMLButtonElement, GlassButtonProps>
       children,
       type = 'button',
       style,
+      onClick,
       ...rest
     },
     ref
@@ -67,9 +69,15 @@ export const GlassButton = React.forwardRef<HTMLButtonElement, GlassButtonProps>
         ref={ref}
         type={type}
         disabled={isDisabled}
+        onClick={(e) => {
+          if (variant === 'primary' || variant === 'danger') {
+            haptic(8);
+          }
+          onClick?.(e);
+        }}
         style={{ ...extraStyle, ...style }}
         className={[
-          'btn whitespace-nowrap shrink-0 select-none',
+          'btn pressable whitespace-nowrap shrink-0 select-none',
           variantClass,
           sizeClass,
           fullWidth ? 'w-full' : '',

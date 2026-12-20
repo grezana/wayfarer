@@ -360,7 +360,7 @@ export const TripCollabSidePane: React.FC<TripCollabSidePaneProps> = ({
                             {formatRelativeTime(comment.createdAt, nowMs)}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[13px] text-[var(--ct)] break-words leading-snug">
+                        <p className="selectable mt-0.5 text-[13px] text-[var(--ct)] break-words leading-snug">
                           {comment.text}
                         </p>
                       </div>
@@ -390,7 +390,7 @@ export const TripCollabSidePane: React.FC<TripCollabSidePaneProps> = ({
                   placeholder="Write a trip comment..."
                   aria-label="Write a trip comment"
                   maxLength={500}
-                  className="message-input flex-1 min-w-0 px-4 border-0 text-[13.5px] font-medium text-[var(--ct)] placeholder:text-[var(--ct2)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                  className="message-input flex-1 min-w-0 px-4 border-0 text-[16px] font-medium text-[var(--ct)] placeholder:text-[var(--ct2)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
                 />
                 <button
                   type="submit"

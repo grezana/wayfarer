@@ -43,8 +43,8 @@ export const GlassToast: React.FC<GlassToastProps> = ({
 
   const posClass =
     position === 'top-right'
-      ? 'top-[calc(16px+env(safe-area-inset-top))] min-[700px]:top-[max(28px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-[max(28px,env(safe-area-inset-right))] min-[700px]:translate-x-0'
-      : 'bottom-[calc(88px+env(safe-area-inset-bottom))] min-[700px]:bottom-[max(28px,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-[max(28px,env(safe-area-inset-right))] min-[700px]:translate-x-0';
+      ? 'top-[calc(16px+var(--sat,0px))] min-[700px]:top-[max(28px,var(--sat,0px))] left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-[max(28px,var(--sar,0px))] min-[700px]:translate-x-0'
+      : 'bottom-[calc(88px+max(var(--sab,0px),var(--kb,0px)))] min-[700px]:bottom-[calc(28px+max(var(--sab,0px),var(--kb,0px)))] left-1/2 -translate-x-1/2 min-[700px]:left-auto min-[700px]:right-[max(28px,var(--sar,0px))] min-[700px]:translate-x-0';
 
   const hasAction = Boolean(action);
 

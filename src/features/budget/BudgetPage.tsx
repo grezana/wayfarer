@@ -225,6 +225,18 @@ export const BudgetPage: React.FC = () => {
     };
   }, [expenseSheetOpen, editingExpense?.cloudId]);
 
+  // Consume shortcut /?action=add-expense once trips finish loading
+  useEffect(() => {
+    if (searchParams.get('action') !== 'add-expense' || tripsLoading) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('action');
+    if (activeTrip && canEdit) {
+      setEditingExpense(null);
+      setExpenseSheetOpen(true);
+    }
+    setSearchParams(next, { replace: true });
+  }, [searchParams, tripsLoading, activeTrip, canEdit, setSearchParams]);
+
   const placeById = useMemo(() => {
     const map = new Map<number, Place>();
     places.forEach((place) => {
@@ -1463,7 +1475,7 @@ export const BudgetPage: React.FC = () => {
 
       {/* Add New Expense FAB (EL-08) */}
       {canEdit && (
-        <div className="fixed right-[max(20px,env(safe-area-inset-right))] bottom-[calc(108px+env(safe-area-inset-bottom))] min-[700px]:bottom-[max(28px,env(safe-area-inset-bottom))] min-[700px]:right-[max(28px,env(safe-area-inset-right))] z-30">
+        <div className="fab-slot">
           <EL08Fab
             aria-label="Add Expense"
             title="Add Expense"

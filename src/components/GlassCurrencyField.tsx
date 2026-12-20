@@ -110,7 +110,7 @@ export const GlassCurrencyField: React.FC<GlassCurrencyFieldProps> = ({
             onChange(normalize(e.target.value));
             setDropdownOpen(true);
           }}
-          className="w-full min-w-0 bg-transparent font-bold tracking-[0.02em] uppercase text-[var(--ct)] placeholder:text-[var(--ct2)] text-[15px] outline-none focus:outline-none focus-visible:outline-none"
+          className="w-full min-w-0 bg-transparent font-bold tracking-[0.02em] uppercase text-[var(--ct)] placeholder:text-[var(--ct2)] text-[16px] outline-none focus:outline-none focus-visible:outline-none" // 16px prevents iOS focus zoom
         />
         <button
           type="button"

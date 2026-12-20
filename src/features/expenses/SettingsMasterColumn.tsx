@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { navigateWithTransition } from '../../native/native';
 import {
   AlertCircle,
   Bell,
@@ -307,10 +309,12 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
               <button
                 key={item.id}
                 type="button"
-                onClick={() => navigate(item.path)}
+                onClick={() =>
+                  navigateWithTransition(() => flushSync(() => navigate(item.path)), false)
+                }
                 aria-current={isSelected ? 'page' : undefined}
                 className={[
-                  'list-item w-full min-h-[64px] !py-2.5 text-left border-0 bg-transparent transition-colors cursor-pointer',
+                  'list-item pressable w-full min-h-[64px] !py-2.5 text-left border-0 bg-transparent transition-colors cursor-pointer',
                   isSelected
                     ? 'min-[700px]:bg-[var(--tint)]'
                     : 'hover:bg-[var(--field)] dark:hover:bg-[var(--surface)]',

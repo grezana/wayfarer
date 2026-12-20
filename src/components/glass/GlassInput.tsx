@@ -78,7 +78,7 @@ export const GlassInput = React.forwardRef<HTMLInputElement, GlassInputProps>(
             ref={ref}
             id={inputId}
             className={[
-              'w-full min-w-0 bg-transparent text-[var(--ct)] placeholder:text-[var(--ct2)] font-medium text-[15px]',
+              'w-full min-w-0 bg-transparent text-[var(--ct)] placeholder:text-[var(--ct2)] font-medium text-[16px]', // 16px prevents iOS focus zoom
               'outline-none focus:outline-none focus-visible:outline-none disabled:opacity-40',
               className,
             ].join(' ')}

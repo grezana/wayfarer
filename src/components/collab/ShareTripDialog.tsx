@@ -591,7 +591,7 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
                 <>
                   {/* URL bar + Copy */}
                   <div className="flex items-center gap-2 px-3 py-2 rounded-[var(--r-field)] bg-[var(--field)]">
-                    <span className="flex-1 min-w-0 truncate text-[12.5px] font-mono text-[var(--ct)] select-all">
+                    <span className="selectable flex-1 min-w-0 truncate text-[12.5px] font-mono text-[var(--ct)] select-all">
                       {shareUrl}
                     </span>
                     <EL01Button

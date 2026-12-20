@@ -442,7 +442,7 @@ export const TripActivitySheet: React.FC<TripActivitySheetProps> = ({
                         )}
                       </div>
                     </div>
-                    <p className="mt-0.5 text-[13px] text-[var(--ct)] whitespace-pre-wrap break-words leading-snug">
+                    <p className="selectable mt-0.5 text-[13px] text-[var(--ct)] whitespace-pre-wrap break-words leading-snug">
                       {comment.text}
                     </p>
                   </div>

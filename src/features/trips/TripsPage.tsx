@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { navigateWithTransition } from '../../native/native';
 import {
   Cloud,
   Compass,
@@ -279,7 +281,7 @@ export const TripsPage: React.FC = () => {
 
   const handleSelectTrip = (trip: Trip) => {
     if (trip.id !== undefined) {
-      navigate(`/trips/${trip.id}`);
+      navigateWithTransition(() => flushSync(() => navigate(`/trips/${trip.id}`)), false);
     }
   };
 
@@ -507,7 +509,12 @@ export const TripsPage: React.FC = () => {
                   onDelete={handleDeleteTrip}
                   onShare={handleShareTrip}
                   onManageMembers={(t) => {
-                    if (t.id !== undefined) navigate(`/trips/${t.id}/members`);
+                    if (t.id !== undefined) {
+                      navigateWithTransition(
+                        () => flushSync(() => navigate(`/trips/${t.id}/members`)),
+                        false
+                      );
+                    }
                   }}
                 />
               ))}
@@ -543,7 +550,7 @@ export const TripsPage: React.FC = () => {
       )}
 
       {/* Floating Action Button (EL-08) */}
-      <div className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] right-[max(16px,env(safe-area-inset-right))] min-[700px]:bottom-[max(28px,env(safe-area-inset-bottom))] min-[700px]:right-[max(28px,env(safe-area-inset-right))] z-30">
+      <div className="fab-slot">
         <EL08Fab
           aria-label="New Trip"
           title="New Trip"

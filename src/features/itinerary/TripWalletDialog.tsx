@@ -494,11 +494,11 @@ export const TripWalletDialog: React.FC<TripWalletDialogProps> = ({
                 <span className="caption font-bold uppercase tracking-widest">
                   {focusedPass.codeLabel || 'BOOKING CODE'}
                 </span>
-                <div className="text-[32px] min-[700px]:text-[38px] leading-tight font-extrabold font-mono tracking-[0.14em] text-[var(--ct)] select-all break-all tabular-nums">
+                <div className="selectable text-[32px] min-[700px]:text-[38px] leading-tight font-extrabold font-mono tracking-[0.14em] text-[var(--ct)] select-all break-all tabular-nums">
                   {focusedPass.code}
                 </div>
                 {focusedPass.secondaryCode && (
-                  <span className="caption font-mono">{focusedPass.secondaryCode}</span>
+                  <span className="selectable caption font-mono">{focusedPass.secondaryCode}</span>
                 )}
                 <EL01Button
                   variant="tinted"
@@ -540,7 +540,7 @@ export const TripWalletDialog: React.FC<TripWalletDialogProps> = ({
                 <div className="caption font-bold uppercase tracking-wide mb-0.5">
                   DETAILS
                 </div>
-                <p className="text-[13px] text-[var(--ct)] whitespace-pre-line break-words">
+                <p className="selectable text-[13px] text-[var(--ct)] whitespace-pre-line break-words">
                   {focusedPass.notes}
                 </p>
               </div>
@@ -737,7 +737,7 @@ export const TripWalletDialog: React.FC<TripWalletDialogProps> = ({
                         <div className="caption font-bold uppercase tracking-wide">
                           {pass.codeLabel || 'REF'}
                         </div>
-                        <div className="text-[24px] sm:text-[26px] font-extrabold font-mono tracking-[0.1em] text-[var(--ct)] leading-tight truncate select-all tabular-nums">
+                        <div className="selectable text-[24px] sm:text-[26px] font-extrabold font-mono tracking-[0.1em] text-[var(--ct)] leading-tight truncate select-all tabular-nums">
                           {pass.code}
                         </div>
                       </div>
@@ -770,7 +770,7 @@ export const TripWalletDialog: React.FC<TripWalletDialogProps> = ({
                   )}
 
                   {pass.notes && !pass.code && (
-                    <p className="text-[12.5px] text-[var(--ct2)] line-clamp-2 break-words">
+                    <p className="selectable text-[12.5px] text-[var(--ct2)] line-clamp-2 break-words">
                       {pass.notes}
                     </p>
                   )}

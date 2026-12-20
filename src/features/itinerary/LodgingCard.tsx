@@ -223,7 +223,7 @@ export const LodgingCard: React.FC<LodgingCardProps> = ({
       )}
 
       {place.notes && (
-        <p className="mt-2.5 min-[700px]:mt-3 text-[13px] text-[var(--ct2)] line-clamp-2">
+        <p className="selectable mt-2.5 min-[700px]:mt-3 text-[13px] text-[var(--ct2)] line-clamp-2">
           {place.notes}
         </p>
       )}

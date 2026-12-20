@@ -1,4 +1,5 @@
 import React from 'react';
+import { haptic } from '../../native/native';
 
 /**
  * EL-10 Switch
@@ -33,8 +34,11 @@ export const GlassSwitch: React.FC<GlassSwitchProps> = ({
       aria-checked={checked}
       aria-label={ariaLabel ?? (label ? undefined : 'Toggle switch')}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className="inline-flex items-center justify-center min-w-[var(--sw-w)] min-h-[var(--h-btn)] shrink-0 bg-transparent border-0 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+      onClick={() => {
+        haptic(8);
+        onChange(!checked);
+      }}
+      className="pressable inline-flex items-center justify-center min-w-[var(--sw-w)] min-h-[var(--h-btn)] shrink-0 bg-transparent border-0 cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
     >
       <span
         aria-hidden="true"

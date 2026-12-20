@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { GlassIconButton } from './GlassIconButton';
+import { openOverlay } from '../../native/native';
 
 /**
  * EL-15 GlassDialog
@@ -124,6 +125,9 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
   useEffect(() => {
     if (!open) return;
     const releaseOverlayLock = acquireDialogOverlayLock();
+    const releaseHistoryOverlay = openOverlay(`dialog-${titleId}`, () => {
+      onCloseRef.current();
+    });
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onCloseRef.current();
@@ -131,10 +135,11 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      releaseHistoryOverlay();
       releaseOverlayLock();
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open]);
+  }, [open, titleId]);
 
   if (!rendered || typeof document === 'undefined') {
     return null;
@@ -219,8 +224,8 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
       : undefined;
 
   const maxHeightValue = useSheetLayout
-    ? 'calc(100dvh - max(24px, env(safe-area-inset-top) + 12px) - 8px)'
-    : 'calc(100dvh - max(16px, env(safe-area-inset-top) + 8px) - max(16px, env(safe-area-inset-bottom) + 8px))';
+    ? 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - var(--kb, 0px) - 24px)'
+    : 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - var(--kb, 0px) - 32px)';
 
   const transformStyle = useSheetLayout
     ? dragY > 0
@@ -264,14 +269,14 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
             ? {
                 left: 0,
                 right: 0,
-                bottom: 0,
-                paddingBottom: 'calc(22px + env(safe-area-inset-bottom))',
-                paddingLeft: 'max(22px, calc(14px + env(safe-area-inset-left)))',
-                paddingRight: 'max(22px, calc(14px + env(safe-area-inset-right)))',
+                bottom: 'var(--kb, 0px)',
+                paddingBottom: 'calc(22px + max(0px, var(--sab, 0px) - var(--kb, 0px)))',
+                paddingLeft: 'max(22px, calc(14px + var(--sal, 0px)))',
+                paddingRight: 'max(22px, calc(14px + var(--sar, 0px)))',
               }
             : {
                 left: '50%',
-                top: '50%',
+                top: 'calc(50% - var(--kb, 0px) / 2)',
               }),
           maxHeight: maxHeightValue,
           display: 'flex',

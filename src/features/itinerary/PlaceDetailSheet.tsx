@@ -177,14 +177,14 @@ export const PlaceDetailSheet: React.FC<PlaceDetailSheetProps> = ({
           {place.notes && (
             <div className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5">
               <div className="caption font-bold uppercase tracking-wide mb-1">Notes</div>
-              <p className="text-[13px] text-[var(--ct)] whitespace-pre-line">{place.notes}</p>
+              <p className="selectable text-[13px] text-[var(--ct)] whitespace-pre-line">{place.notes}</p>
             </div>
           )}
 
           <div className="flex items-center justify-between gap-2 text-[var(--ct2)] px-1 flex-wrap">
             <span className="inline-flex items-center gap-1.5">
               <MapPin size={15} strokeWidth={2} className="text-[var(--accent)]" />
-              <span className="caption font-semibold tabular-nums">
+              <span className="selectable caption font-semibold tabular-nums">
                 {place.lat.toFixed(5)}, {place.lng.toFixed(5)}
               </span>
             </span>

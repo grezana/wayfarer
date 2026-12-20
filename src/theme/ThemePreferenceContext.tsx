@@ -15,6 +15,7 @@ import {
   type TextSizePreference,
   type ThemeModePreference,
 } from './tokens';
+import { setThemeColor } from '../native/native';
 
 const MODE_STORAGE_KEY = 'tripmate_theme_mode';
 const LEGACY_MODE_STORAGE_KEY = 'wayfarer_theme_mode';
@@ -260,11 +261,7 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       systemAccentHex,
       accentPaletteId
     );
-    const metaThemes = document.querySelectorAll('meta[name="theme-color"]');
-    metaThemes.forEach((meta) => {
-      meta.removeAttribute('media');
-      meta.setAttribute('content', bgHex);
-    });
+    setThemeColor(bgHex); // D1: replace media-scoped meta tags with one active color
   }, [
     themeMode,
     resolvedMode,

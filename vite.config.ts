@@ -86,26 +86,27 @@ export default defineConfig(({ mode }) => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'monochrome-512.svg',
           'pwa-192x192.svg',
           'pwa-512x512.svg',
           'pwa-maskable-512x512.svg',
+          'offline.html',
         ],
         manifest: {
           id: '/',
-          name: 'Tripmate — Trip & Expense Planner',
+          name: 'Tripmate',
           short_name: 'Tripmate',
           description:
-            'Offline-first personal trip planning, interactive itinerary mapping, and multi-currency expense tracker.',
+            'Trip planner, itinerary map and multi-currency budget tracker',
           lang: 'en',
           dir: 'ltr',
-          theme_color: '#FFFFFF',
-          background_color: '#FFFFFF',
+          start_url: '/?source=pwa',
+          scope: '/',
           display: 'standalone',
           display_override: ['standalone', 'minimal-ui'],
           orientation: 'any',
-          scope: '/',
-          start_url: '/',
-          prefer_related_applications: false,
+          background_color: '#000000',
+          theme_color: '#000000',
           categories: ['travel', 'finance', 'productivity'],
           icons: [
             {
@@ -127,73 +128,13 @@ export default defineConfig(({ mode }) => {
               purpose: 'maskable',
             },
             {
-              src: '/pwa-192x192.svg',
-              sizes: '192x192',
-              type: 'image/svg+xml',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-512x512.svg',
+              src: '/monochrome-512.svg',
               sizes: '512x512',
               type: 'image/svg+xml',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.svg',
-              sizes: '512x512',
-              type: 'image/svg+xml',
-              purpose: 'maskable',
-            },
-          ],
-          shortcuts: [
-            {
-              name: 'My Trips',
-              short_name: 'Trips',
-              description: 'View upcoming and past trips',
-              url: '/trips',
-              icons: [
-                {
-                  src: '/pwa-192x192.png',
-                  sizes: '192x192',
-                  type: 'image/png',
-                },
-              ],
-            },
-            {
-              name: 'Trip Map',
-              short_name: 'Map',
-              description: 'Explore itinerary stops on the interactive map',
-              url: '/map',
-              icons: [
-                {
-                  src: '/pwa-192x192.png',
-                  sizes: '192x192',
-                  type: 'image/png',
-                },
-              ],
-            },
-            {
-              name: 'Trip Budget',
-              short_name: 'Budget',
-              description: 'Track travel expenses and exchange rates',
-              url: '/budget',
-              icons: [
-                {
-                  src: '/pwa-192x192.png',
-                  sizes: '192x192',
-                  type: 'image/png',
-                },
-              ],
+              purpose: 'monochrome',
             },
           ],
           screenshots: [
-            {
-              src: '/screenshot-wide.png',
-              sizes: '1280x720',
-              type: 'image/png',
-              form_factor: 'wide',
-              label: 'Tripmate desktop trip and budget overview',
-            },
             {
               src: '/screenshot-mobile.png',
               sizes: '540x960',
@@ -201,7 +142,44 @@ export default defineConfig(({ mode }) => {
               form_factor: 'narrow',
               label: 'Tripmate mobile day-by-day itinerary',
             },
+            {
+              src: '/screenshot-wide.png',
+              sizes: '1280x720',
+              type: 'image/png',
+              form_factor: 'wide',
+              label: 'Tripmate desktop trip and budget overview',
+            },
           ],
+          shortcuts: [
+            {
+              name: 'Add expense',
+              short_name: 'Expense',
+              url: '/?action=add-expense',
+              icons: [
+                {
+                  src: '/pwa-192x192.png',
+                  sizes: '192x192',
+                  type: 'image/png',
+                },
+              ],
+            },
+            {
+              name: 'New trip',
+              short_name: 'New trip',
+              url: '/?action=new-trip',
+              icons: [
+                {
+                  src: '/pwa-192x192.png',
+                  sizes: '192x192',
+                  type: 'image/png',
+                },
+              ],
+            },
+          ],
+          launch_handler: {
+            client_mode: 'navigate-existing',
+          },
+          prefer_related_applications: false,
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
@@ -209,11 +187,65 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/__/, /^\/runtime-config\.json$/],
+          navigateFallbackDenylist: [
+            /^\/__/,
+            /^\/runtime-config\.json$/,
+            /^\/\.well-known\//, // keep Digital Asset Links served live from the server
+          ],
           runtimeCaching: [
             {
               urlPattern: /\/runtime-config\.json$/,
               handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /\/\.well-known\/.*/,
+              handler: 'NetworkOnly',
+            },
+            {
+              // Network-first for app API routes with quick fallback to cache when offline
+              urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'tripmate-api-cache',
+                networkTimeoutSeconds: 5,
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              // Cache-first for same-origin images, icons, and fonts
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin && /\.(?:png|jpg|jpeg|webp|svg|ico|woff2?)$/i.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'tripmate-assets-cache',
+                expiration: {
+                  maxEntries: 80,
+                  maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'tripmate-fonts-cache',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 365, // 1 year
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
             },
           ],
         },

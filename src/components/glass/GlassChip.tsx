@@ -81,7 +81,7 @@ export const GlassChip: React.FC<GlassChipProps> = ({
         aria-label={ariaLabel}
         style={style}
         className={[
-          'chip gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border-0 transition-transform duration-150 active:scale-[0.96]',
+          'chip pressable gap-1.5 whitespace-nowrap shrink-0 cursor-pointer border-0',
           glassClass,
           className,
         ]

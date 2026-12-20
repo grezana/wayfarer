@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { flushSync } from 'react-dom';
+import { Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { navigateWithTransition } from '../native/native';
 import {
   AlertCircle,
   Bell,
@@ -22,13 +24,14 @@ import {
   X,
 } from 'lucide-react';
 import {
+  InstallBanner,
   IosInstallHelpDialog,
+  IosStandaloneStorageNotice,
   PwaUpdatePrompt,
   PwaUpdateProvider,
   usePwaInstall,
   usePwaUpdate,
 } from './PwaPrompts';
-import { AndroidBackExitGuard } from './AndroidBackExitGuard';
 import { useAuth } from '../firebase/AuthContext';
 import {
   subscribeCollabConflicts,
@@ -123,6 +126,7 @@ function getPageTitle(pathname: string): string {
 
 const ShellContent: React.FC = () => {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const navigate = useNavigate();
   const { canInstall, promptInstall } = usePwaInstall();
   const { needRefresh, updateServiceWorker } = usePwaUpdate();
@@ -156,6 +160,8 @@ const ShellContent: React.FC = () => {
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
   const bellContainerRef = useRef<HTMLDivElement | null>(null);
   const accountContainerRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLElement | null>(null);
+  const scrollPositionsRef = useRef<Map<string, number>>(new Map());
   const topBlurRafRef = useRef<number | null>(null);
 
   const isTripDetail = /^\/trips\/[^/]+$/.test(location.pathname);
@@ -177,15 +183,54 @@ const ShellContent: React.FC = () => {
     setAccountOpen(false);
   }, [location.pathname]);
 
+  // Handle manifest shortcut actions (/?action=new-trip, /?action=add-expense)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(location.search);
+    const action = params.get('action');
+    if (!action) return;
+
+    if (action === 'new-trip') {
+      params.delete('action');
+      const nextSearch = params.toString();
+      setNewTripOpen(true);
+      navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ''}`, {
+        replace: true,
+      });
+    } else if (action === 'add-expense' && !location.pathname.startsWith('/budget')) {
+      navigate('/budget?action=add-expense', { replace: true });
+    }
+  }, [location.pathname, location.search, navigate]);
+
+  useEffect(() => {
+    const scrollEl = scrollContainerRef.current;
+    if (!scrollEl) return;
+
+    const routeKey = location.key || location.pathname;
+    const savedTop =
+      navigationType === 'POP'
+        ? scrollPositionsRef.current.get(routeKey) ??
+          scrollPositionsRef.current.get(location.pathname) ??
+          0
+        : 0;
+
+    let cancelled = false;
+    const applyScrollTop = () => {
+      if (cancelled) return;
+      scrollEl.scrollTop = savedTop;
+    };
+
+    applyScrollTop();
+    // Retry briefly on POP so async/lazy content heights settle before restoring scroll
+    const rafId =
+      savedTop > 0 ? window.requestAnimationFrame(applyScrollTop) : null;
+    const timerId =
+      savedTop > 0 ? window.setTimeout(applyScrollTop, 120) : null;
 
     const syncTopBlur = () => {
       topBlurRafRef.current = null;
-      const y = Math.max(
-        0,
-        window.scrollY || document.documentElement.scrollTop || 0
-      );
+      const y = Math.max(0, scrollEl.scrollTop);
+      scrollPositionsRef.current.set(routeKey, y);
+      scrollPositionsRef.current.set(location.pathname, y);
       const next = Math.round(Math.min(1, y / 48) * 100) / 100;
       setTopBlurProgress((prev) => (prev === next ? prev : next));
     };
@@ -197,15 +242,20 @@ const ShellContent: React.FC = () => {
       topBlurRafRef.current = window.requestAnimationFrame(syncTopBlur);
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
+    scrollEl.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
-      window.removeEventListener('scroll', handleScroll);
+      cancelled = true;
+      scrollPositionsRef.current.set(routeKey, Math.max(0, scrollEl.scrollTop));
+      scrollPositionsRef.current.set(location.pathname, Math.max(0, scrollEl.scrollTop));
+      scrollEl.removeEventListener('scroll', handleScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (timerId !== null) window.clearTimeout(timerId);
       if (topBlurRafRef.current !== null) {
         window.cancelAnimationFrame(topBlurRafRef.current);
         topBlurRafRef.current = null;
       }
     };
-  }, [location.pathname]);
+  }, [location.pathname, location.key, navigationType]);
 
   const matchingTrips = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -260,21 +310,21 @@ const ShellContent: React.FC = () => {
   const handleBack = () => {
     if (!fallbackBackPath) return;
     if (location.pathname.startsWith('/settings/')) {
-      navigate('/settings');
+      navigateWithTransition(() => flushSync(() => navigate('/settings')), true);
       return;
     }
     const historyIdx = (window.history.state as { idx?: number } | null)?.idx;
     if (typeof historyIdx === 'number' && historyIdx > 0) {
-      navigate(-1);
+      navigateWithTransition(() => flushSync(() => navigate(-1)), true);
     } else {
-      navigate(fallbackBackPath);
+      navigateWithTransition(() => flushSync(() => navigate(fallbackBackPath)), true);
     }
   };
 
   const handleCreateTripFromShell = async (data: NewTrip) => {
     const id = await addTrip(data);
     setNewTripOpen(false);
-    navigate(`/trips/${id}`);
+    navigateWithTransition(() => flushSync(() => navigate(`/trips/${id}`)), false);
   };
 
   const handleRootTabSelect = (path: string) => {
@@ -282,23 +332,27 @@ const ShellContent: React.FC = () => {
       typeof window !== 'undefined' &&
       (/Android/i.test(navigator.userAgent) ||
         window.matchMedia('(max-width: 1100px)').matches);
-    navigate(path, isAndroidOrCompact ? { replace: true } : undefined);
+    navigateWithTransition(
+      () => flushSync(() => navigate(path, isAndroidOrCompact ? { replace: true } : undefined)),
+      false
+    );
   };
 
   return (
-    <div
-      id="tripmate-shell"
-      className={[
-        'min-h-[100dvh] w-full bg-[var(--bg)] text-[var(--ct)] flex flex-col max-w-[1680px] mx-auto',
-        'min-[700px]:flex-row min-[700px]:gap-5 min-[1101px]:gap-[28px]',
-        'min-[700px]:pt-[max(20px,env(safe-area-inset-top))] min-[700px]:pb-[max(20px,env(safe-area-inset-bottom))] min-[700px]:pl-[max(20px,env(safe-area-inset-left))] min-[700px]:pr-[max(20px,env(safe-area-inset-right))]',
-        'min-[1101px]:pt-[max(28px,env(safe-area-inset-top))] min-[1101px]:pb-[max(28px,env(safe-area-inset-bottom))] min-[1101px]:pl-[max(28px,env(safe-area-inset-left))] min-[1101px]:pr-[max(28px,env(safe-area-inset-right))]',
-      ].join(' ')}
-    >
+    <div id="app">
+      <div
+        id="tripmate-shell"
+        className={[
+          'w-full h-full min-h-0 flex-1 bg-[var(--bg)] text-[var(--ct)] flex flex-col max-w-[1680px] mx-auto',
+          'min-[700px]:flex-row min-[700px]:gap-5 min-[1101px]:gap-[28px]',
+          'min-[700px]:pt-[max(20px,env(safe-area-inset-top))] min-[700px]:pb-[max(20px,env(safe-area-inset-bottom))] min-[700px]:pl-[max(20px,env(safe-area-inset-left))] min-[700px]:pr-[max(20px,env(safe-area-inset-right))]',
+          'min-[1101px]:pt-[max(28px,env(safe-area-inset-top))] min-[1101px]:pb-[max(28px,env(safe-area-inset-bottom))] min-[1101px]:pl-[max(28px,env(safe-area-inset-left))] min-[1101px]:pr-[max(28px,env(safe-area-inset-right))]',
+        ].join(' ')}
+      >
       <PwaUpdatePrompt />
 
       {/* CON-02 Tablet (700-1100px): 88px rail (EL-12) */}
-      <div className="hidden min-[700px]:flex min-[1101px]:hidden relative z-30">
+      <div className="hidden min-[700px]:flex min-[1101px]:hidden relative z-30 h-full min-h-0 shrink-0">
         <EL12Rail
           items={NAV_ITEMS}
           activePath={location.pathname}
@@ -308,7 +362,7 @@ const ShellContent: React.FC = () => {
       </div>
 
       {/* CON-03 Desktop (> 1100px): 240px sidebar (EL-12) */}
-      <div className="hidden min-[1101px]:flex relative z-30">
+      <div className="hidden min-[1101px]:flex relative z-30 h-full min-h-0 shrink-0">
         <EL12Sidebar
           items={NAV_ITEMS}
           activePath={location.pathname}
@@ -318,7 +372,7 @@ const ShellContent: React.FC = () => {
       </div>
 
       {/* Main Content Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col relative">
         {/* Subtle Overlay Status Bar Scrim on Full-Bleed Mobile Screens (Map / Trip Detail) */}
         {isFullBleedHero && (
           <div
@@ -332,56 +386,57 @@ const ShellContent: React.FC = () => {
           />
         )}
 
-        {/* Progressive Liquid Glass Top Scroll Blur across all screens */}
-        <div
-          aria-hidden="true"
-          style={{
-            opacity: topBlurProgress > 0.01 ? 1 : 0,
-            transition: 'opacity 160ms ease',
-          }}
-          className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+28px)] min-[700px]:h-[calc(var(--h-topbar)+max(20px,env(safe-area-inset-top))+24px)]"
-        >
+        {/* Progressive Liquid Glass Top Scroll Blur on Full-Bleed Mobile Screens */}
+        {isFullBleedHero && (
           <div
-            className="absolute inset-0"
+            aria-hidden="true"
             style={{
-              backdropFilter: `blur(${(14 * topBlurProgress).toFixed(2)}px) saturate(${(1 + 0.55 * topBlurProgress).toFixed(2)})`,
-              WebkitBackdropFilter: `blur(${(14 * topBlurProgress).toFixed(2)}px) saturate(${(1 + 0.55 * topBlurProgress).toFixed(2)})`,
-              maskImage:
-                'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.88) 48%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0) 100%)',
-              WebkitMaskImage:
-                'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.88) 48%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0) 100%)',
+              opacity: topBlurProgress > 0.01 ? 1 : 0,
+              transition: 'opacity 160ms ease',
             }}
-          />
-          <div
-            className="absolute inset-x-0 top-0 h-[76%]"
-            style={{
-              backdropFilter: `blur(calc(var(--blur-bar) * ${topBlurProgress.toFixed(3)})) saturate(${(1 + 0.75 * topBlurProgress).toFixed(2)})`,
-              WebkitBackdropFilter: `blur(calc(var(--blur-bar) * ${topBlurProgress.toFixed(3)})) saturate(${(1 + 0.75 * topBlurProgress).toFixed(2)})`,
-              maskImage:
-                'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 52%, rgba(0,0,0,0) 100%)',
-              WebkitMaskImage:
-                'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 52%, rgba(0,0,0,0) 100%)',
-            }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              opacity: topBlurProgress,
-              background:
-                'linear-gradient(180deg, color-mix(in srgb, var(--bg) 76%, transparent) 0%, color-mix(in srgb, var(--bg) 48%, transparent) 54%, color-mix(in srgb, var(--bg) 16%, transparent) 80%, transparent 100%)',
-            }}
-          />
-        </div>
+            className="pointer-events-none fixed inset-x-0 top-0 z-20 min-[700px]:hidden h-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+28px)]"
+          >
+            <div
+              className="absolute inset-0"
+              style={{
+                backdropFilter: `blur(${(14 * topBlurProgress).toFixed(2)}px) saturate(${(1 + 0.55 * topBlurProgress).toFixed(2)})`,
+                WebkitBackdropFilter: `blur(${(14 * topBlurProgress).toFixed(2)}px) saturate(${(1 + 0.55 * topBlurProgress).toFixed(2)})`,
+                maskImage:
+                  'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.88) 48%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0) 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.88) 48%, rgba(0,0,0,0.38) 78%, rgba(0,0,0,0) 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-x-0 top-0 h-[76%]"
+              style={{
+                backdropFilter: `blur(calc(var(--blur-bar) * ${topBlurProgress.toFixed(3)})) saturate(${(1 + 0.75 * topBlurProgress).toFixed(2)})`,
+                WebkitBackdropFilter: `blur(calc(var(--blur-bar) * ${topBlurProgress.toFixed(3)})) saturate(${(1 + 0.75 * topBlurProgress).toFixed(2)})`,
+                maskImage:
+                  'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 52%, rgba(0,0,0,0) 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 52%, rgba(0,0,0,0) 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                opacity: topBlurProgress,
+                background:
+                  'linear-gradient(180deg, color-mix(in srgb, var(--bg) 76%, transparent) 0%, color-mix(in srgb, var(--bg) 48%, transparent) 54%, color-mix(in srgb, var(--bg) 16%, transparent) 80%, transparent 100%)',
+              }}
+            />
+          </div>
+        )}
 
-        {/* Top Bar (.topbar height --h-topbar) */}
+        {/* Top Bar (.topbar height --h-topbar; overlays hero/map on phone, solid --bg elsewhere) */}
         <header
           className={[
-            'sticky top-0 z-30 flex items-center justify-between gap-3 min-h-[var(--h-topbar)]',
-            'max-[699px]:fixed max-[699px]:inset-x-0 max-[699px]:top-0 max-[699px]:pointer-events-none',
-            'max-[699px]:min-h-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top)))]',
-            'max-[699px]:pt-[max(10px,env(safe-area-inset-top))] max-[699px]:pb-2.5',
-            'max-[699px]:pl-[max(16px,env(safe-area-inset-left))] max-[699px]:pr-[max(16px,env(safe-area-inset-right))]',
-            'min-[700px]:sticky min-[700px]:top-0 min-[700px]:pt-0 min-[700px]:pl-0 min-[700px]:pr-0 min-[700px]:pb-5',
+            'topbar shrink-0 z-30 flex items-center justify-between gap-3',
+            isFullBleedHero
+              ? 'topbar--overlay max-[699px]:fixed max-[699px]:inset-x-0 max-[699px]:top-0 max-[699px]:pointer-events-none max-[699px]:pb-2.5 min-[700px]:relative'
+              : 'relative max-[699px]:pb-2',
+            'min-[700px]:relative',
           ].join(' ')}
         >
           {/* Left Zone: Back button + Collapsing Top Bar Title / Large Title (>=700px) */}
@@ -466,7 +521,7 @@ const ShellContent: React.FC = () => {
                 size="sm"
                 startIcon={<Download size={15} strokeWidth={2} />}
                 onClick={handleInstallClick}
-                className="hidden sm:inline-flex"
+                className="only-browser hidden sm:inline-flex"
               >
                 Install
               </EL01Button>
@@ -779,15 +834,17 @@ const ShellContent: React.FC = () => {
           </div>
         </header>
 
-        {/* Main Screen Container */}
+        {/* Main Scrollable Screen Container (.scroll) */}
         <main
+          id="app-scroll"
+          ref={scrollContainerRef}
           className={[
-            'flex-1 min-w-0 flex flex-col w-full',
+            'scroll flex-1 min-w-0 min-h-0 flex flex-col w-full',
             isMapPage
-              ? 'p-0 min-[700px]:pt-0 min-[700px]:pr-0 min-[700px]:pb-0 min-[700px]:pl-0'
+              ? 'scroll--map'
               : isTripDetail
-                ? 'pt-0 pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(96px+env(safe-area-inset-bottom))] min-[700px]:pt-0 min-[700px]:pr-0 min-[700px]:pb-0 min-[700px]:pl-0'
-                : 'pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+4px)] pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(96px+env(safe-area-inset-bottom))] min-[700px]:pt-0 min-[700px]:pr-0 min-[700px]:pb-0 min-[700px]:pl-0',
+                ? 'scroll--hero'
+                : 'max-[699px]:pt-1',
           ].join(' ')}
         >
           {/* Phone (<700px): Collapsing Large Title (32/38 w800) for root screens */}
@@ -805,6 +862,31 @@ const ShellContent: React.FC = () => {
             </div>
           )}
 
+          {!isMapPage && !isTripDetail && !location.pathname.startsWith('/settings/backup') && (
+            <>
+              <IosStandaloneStorageNotice
+                hasUser={Boolean(user)}
+                tripCount={trips.length}
+                onSignIn={() => void signInWithGoogle()}
+                onRestoreBackup={() =>
+                  navigateWithTransition(
+                    () => flushSync(() => navigate('/settings/backup')),
+                    false
+                  )
+                }
+              />
+              <InstallBanner
+                onInstallClick={() => void handleInstallClick()}
+                onRestoreBackup={() =>
+                  navigateWithTransition(
+                    () => flushSync(() => navigate('/settings/backup')),
+                    false
+                  )
+                }
+              />
+            </>
+          )}
+
           <Outlet />
         </main>
       </div>
@@ -815,6 +897,7 @@ const ShellContent: React.FC = () => {
           items={NAV_ITEMS}
           activePath={location.pathname}
           onSelect={handleRootTabSelect}
+          scrollContainerRef={scrollContainerRef}
         />
       </div>
 
@@ -829,6 +912,12 @@ const ShellContent: React.FC = () => {
       <IosInstallHelpDialog
         open={iosGuideOpen}
         onClose={() => setIosGuideOpen(false)}
+        onRestoreBackup={() =>
+          navigateWithTransition(
+            () => flushSync(() => navigate('/settings/backup')),
+            false
+          )
+        }
       />
 
       <EL16Toast
@@ -867,7 +956,7 @@ const ShellContent: React.FC = () => {
         message={authError ?? ''}
       />
 
-      <AndroidBackExitGuard />
+      </div>
     </div>
   );
 };

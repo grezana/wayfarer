@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
+import { haptic } from '../../native/native';
 
 /**
  * EL-04 Segmented
@@ -234,6 +235,7 @@ export function GlassSegmentedControl<T extends string>({
       setSwipeIndex(null);
 
       if (!cancelled && options[targetIdx] && targetIdx !== activeIndex) {
+        haptic(6);
         onChange(options[targetIdx].value);
       }
     }
@@ -356,7 +358,10 @@ export function GlassSegmentedControl<T extends string>({
               aria-label={option.ariaLabel}
               onClick={() => {
                 if (suppressClickRef.current) return;
-                if (idx !== activeIndex) onChange(option.value);
+                if (idx !== activeIndex) {
+                  haptic(6);
+                  onChange(option.value);
+                }
               }}
               style={{
                 color: isHighlighted ? 'var(--on-accent)' : 'var(--ct2)',

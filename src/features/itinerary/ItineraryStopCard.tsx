@@ -195,7 +195,7 @@ export const ItineraryStopCard: React.FC<ItineraryStopCardProps> = ({
         </div>
 
         {place.notes && (
-          <p className="mt-1.5 text-[13px] text-[var(--ct2)] line-clamp-2">
+          <p className="selectable mt-1.5 text-[13px] text-[var(--ct2)] line-clamp-2">
             {place.notes}
           </p>
         )}

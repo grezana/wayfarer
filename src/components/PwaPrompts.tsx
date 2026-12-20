@@ -1,75 +1,93 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Share, PlusSquare, Smartphone } from 'lucide-react';
+import { Download, FolderUp, PlusSquare, Share, Smartphone, X } from 'lucide-react';
 import { registerSW } from 'virtual:pwa-register';
 import {
+  getDeferredInstallPrompt,
+  getPlatformInfo,
+  promptNativeInstall,
+  subscribeInstallPrompt,
+  type DeferredInstallPromptEvent,
+} from '../native/native';
+import {
   EL01Button,
+  EL08IconButton,
   EL14IconTile,
   EL15GlassDialog,
   EL16Toast,
 } from './glass';
 
-interface BeforeInstallPromptEvent extends Event {
-  readonly platforms: string[];
-  readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
-  prompt(): Promise<void>;
+const INSTALL_BANNER_DISMISSED_KEY = 'tripmate_install_banner_dismissed_v1';
+const IOS_STORAGE_NOTICE_DISMISSED_KEY = 'tripmate_ios_storage_notice_dismissed_v1';
+
+function readDismissedFlag(key: string): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeDismissedFlag(key: string): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(key, '1');
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export function usePwaInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return (
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-    );
-  });
-
-  const isIosSafari =
-    typeof window !== 'undefined' &&
-    /iPad|iPhone|iPod/.test(window.navigator.userAgent) &&
-    !(window as Window & { MSStream?: unknown }).MSStream;
+  const [deferredPrompt, setDeferredPrompt] = useState<DeferredInstallPromptEvent | null>(() =>
+    getDeferredInstallPrompt()
+  );
+  const [platform, setPlatform] = useState(() => getPlatformInfo());
 
   useEffect(() => {
-    const handleBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-
+    setPlatform(getPlatformInfo());
+    const unsubscribe = subscribeInstallPrompt((evt) => {
+      setDeferredPrompt(evt);
+      setPlatform(getPlatformInfo());
+    });
     const handleAppInstalled = () => {
-      setIsInstalled(true);
+      setPlatform(getPlatformInfo());
       setDeferredPrompt(null);
     };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     window.addEventListener('appinstalled', handleAppInstalled);
-
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      unsubscribe();
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
   }, []);
 
-  const promptInstall = async (): Promise<'accepted' | 'dismissed' | 'ios-guide' | 'unavailable'> => {
+  const isNative = platform.isNative;
+  const isIosBrowser = platform.ios && !isNative;
+  const hasNativePrompt = Boolean(deferredPrompt) && !isNative;
+
+  const promptInstall = useCallback(async (): Promise<
+    'accepted' | 'dismissed' | 'ios-guide' | 'unavailable'
+  > => {
+    if (isNative) return 'unavailable';
     if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === 'accepted') {
-        setDeferredPrompt(null);
-        setIsInstalled(true);
+      const outcome = await promptNativeInstall();
+      if (outcome === 'accepted') {
+        setPlatform(getPlatformInfo());
       }
-      return choice.outcome;
+      return outcome;
     }
-    if (isIosSafari && !isInstalled) {
+    if (isIosBrowser) {
       return 'ios-guide';
     }
     return 'unavailable';
-  };
+  }, [deferredPrompt, isIosBrowser, isNative]);
 
   return {
-    canInstall: !isInstalled && (Boolean(deferredPrompt) || isIosSafari),
-    hasNativePrompt: Boolean(deferredPrompt),
-    isIosSafari,
-    isInstalled,
+    canInstall: !isNative && (hasNativePrompt || isIosBrowser),
+    hasNativePrompt,
+    isIosSafari: isIosBrowser,
+    isInstalled: isNative,
+    isNative,
+    platform,
     promptInstall,
   };
 }
@@ -174,6 +192,7 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         await reg.update();
         if (reg.waiting || reg.installing) {
           if (isMountedRef.current) {
+            if (reg.waiting) setNeedRefresh(true); // reopen toast if previously dismissed
             setLastCheckedAt(new Date());
             setUpdateStatus('available');
           }
@@ -269,28 +288,289 @@ export const PwaUpdatePrompt: React.FC = () => {
   );
 };
 
+// Lightweight inline SVG illustrating Safari's Share -> Add to Home Screen flow
+const IosShareToHomeIllustration: React.FC = () => (
+  <svg
+    viewBox="0 0 220 64"
+    width="220"
+    height="64"
+    fill="none"
+    aria-hidden="true"
+    className="w-full max-w-[220px] h-auto shrink-0"
+  >
+    <rect
+      x="2"
+      y="6"
+      width="92"
+      height="52"
+      rx="16"
+      fill="var(--surface)"
+      stroke="var(--rim)"
+    />
+    <path
+      d="M48 40V22M48 22L41 29M48 22L55 29"
+      stroke="var(--accent)"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M36 33V43C36 44.6569 37.3431 46 39 46H57C58.6569 46 60 44.6569 60 43V33"
+      stroke="var(--accent)"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+    />
+    <path
+      d="M102 32H118M118 32L112 26M118 32L112 38"
+      stroke="var(--ct2)"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <rect
+      x="126"
+      y="6"
+      width="92"
+      height="52"
+      rx="16"
+      fill="var(--surface)"
+      stroke="var(--rim)"
+    />
+    <rect
+      x="159"
+      y="19"
+      width="26"
+      height="26"
+      rx="7"
+      stroke="var(--accent)"
+      strokeWidth="2.4"
+    />
+    <path
+      d="M172 26V38M166 32H178"
+      stroke="var(--accent)"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+interface InstallBannerProps {
+  onInstallClick: () => void;
+  onRestoreBackup: () => void;
+}
+
+export const InstallBanner: React.FC<InstallBannerProps> = ({
+  onInstallClick,
+  onRestoreBackup,
+}) => {
+  const { canInstall, hasNativePrompt, isIosSafari, isNative } = usePwaInstall();
+  const [dismissed, setDismissed] = useState(() =>
+    readDismissedFlag(INSTALL_BANNER_DISMISSED_KEY)
+  );
+
+  if (isNative || !canInstall || dismissed) {
+    return null;
+  }
+
+  const handleDismiss = () => {
+    writeDismissedFlag(INSTALL_BANNER_DISMISSED_KEY);
+    setDismissed(true);
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label={isIosSafari ? 'Add Tripmate to Home Screen' : 'Install Tripmate'}
+      className="only-browser mb-3"
+    >
+      <div className="glass g-sec soft-shadow rounded-[var(--r-card)] px-3.5 py-3 flex flex-col gap-2.5">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <EL14IconTile>
+              {isIosSafari ? (
+                <Share size={18} strokeWidth={2} />
+              ) : (
+                <Download size={18} strokeWidth={2} />
+              )}
+            </EL14IconTile>
+            <div className="min-w-0 flex-1">
+              <div className="text-[14px] font-bold text-[var(--ct)] leading-snug">
+                {isIosSafari ? 'Add Tripmate to Home Screen' : 'Install Tripmate'}
+              </div>
+              <p className="caption mt-0.5 leading-snug">
+                {isIosSafari
+                  ? 'Tap Share, then Add to Home Screen for full-screen offline use. iOS keeps separate storage from Safari — you may need to sign in again or restore a JSON backup.'
+                  : 'Get a full-screen offline app experience with quick home-screen shortcuts.'}
+              </p>
+            </div>
+          </div>
+          <EL08IconButton
+            variant="ghost"
+            aria-label="Dismiss install hint"
+            onClick={handleDismiss}
+            className="-mt-1 -mr-1 shrink-0"
+          >
+            <X size={16} strokeWidth={2} />
+          </EL08IconButton>
+        </div>
+
+        {isIosSafari && (
+          <div className="flex justify-center py-0.5">
+            <IosShareToHomeIllustration />
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {hasNativePrompt && (
+            <EL01Button
+              variant="primary"
+              size="sm"
+              startIcon={<Download size={14} strokeWidth={2} />}
+              onClick={onInstallClick}
+            >
+              Install
+            </EL01Button>
+          )}
+          {isIosSafari && (
+            <>
+              <EL01Button
+                variant="primary"
+                size="sm"
+                startIcon={<PlusSquare size={14} strokeWidth={2} />}
+                onClick={onInstallClick}
+              >
+                How to install
+              </EL01Button>
+              <EL01Button
+                variant="glass"
+                size="sm"
+                startIcon={<FolderUp size={14} strokeWidth={2} />}
+                onClick={onRestoreBackup}
+              >
+                Restore JSON
+              </EL01Button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface IosStandaloneStorageNoticeProps {
+  hasUser: boolean;
+  tripCount: number;
+  onSignIn: () => void;
+  onRestoreBackup: () => void;
+}
+
+export const IosStandaloneStorageNotice: React.FC<IosStandaloneStorageNoticeProps> = ({
+  hasUser,
+  tripCount,
+  onSignIn,
+  onRestoreBackup,
+}) => {
+  const { platform } = usePwaInstall();
+  const [dismissed, setDismissed] = useState(() =>
+    readDismissedFlag(IOS_STORAGE_NOTICE_DISMISSED_KEY)
+  );
+
+  // Only show inside a fresh iOS Home Screen web app where separate storage is empty
+  if (!platform.ios || !platform.standalone || hasUser || tripCount > 0 || dismissed) {
+    return null;
+  }
+
+  const handleDismiss = () => {
+    writeDismissedFlag(IOS_STORAGE_NOTICE_DISMISSED_KEY);
+    setDismissed(true);
+  };
+
+  return (
+    <div
+      role="region"
+      aria-label="iOS Home Screen storage notice"
+      className="mb-3"
+    >
+      <div className="card soft-shadow flex flex-col gap-2.5">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] font-bold text-[var(--ct)] leading-snug">
+              Fresh Home Screen storage
+            </div>
+            <p className="caption mt-0.5 leading-snug">
+              iOS Home Screen web apps keep separate storage from Safari. Sign in again to
+              sync shared trips, or restore a JSON backup saved from Safari.
+            </p>
+          </div>
+          <EL08IconButton
+            variant="ghost"
+            aria-label="Dismiss storage notice"
+            onClick={handleDismiss}
+            className="-mt-1 -mr-1 shrink-0"
+          >
+            <X size={16} strokeWidth={2} />
+          </EL08IconButton>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <EL01Button variant="primary" size="sm" onClick={onSignIn}>
+            Sign in again
+          </EL01Button>
+          <EL01Button
+            variant="glass"
+            size="sm"
+            startIcon={<FolderUp size={14} strokeWidth={2} />}
+            onClick={onRestoreBackup}
+          >
+            Restore JSON
+          </EL01Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 interface IosInstallHelpDialogProps {
   open: boolean;
   onClose: () => void;
+  onRestoreBackup?: () => void;
 }
 
 export const IosInstallHelpDialog: React.FC<IosInstallHelpDialogProps> = ({
   open,
   onClose,
+  onRestoreBackup,
 }) => {
   return (
     <EL15GlassDialog
       open={open}
       onClose={onClose}
       title="Install Tripmate on iOS"
-      subtitle="Install Tripmate to your Home Screen for full-screen offline access."
+      subtitle="Add Tripmate to your Home Screen for full-screen offline access."
       footer={
-        <EL01Button variant="primary" onClick={onClose}>
-          Got it
-        </EL01Button>
+        <div className="flex items-center gap-2 flex-wrap justify-end w-full">
+          {onRestoreBackup && (
+            <EL01Button
+              variant="glass"
+              startIcon={<FolderUp size={15} strokeWidth={2} />}
+              onClick={() => {
+                onClose();
+                onRestoreBackup();
+              }}
+            >
+              Restore JSON
+            </EL01Button>
+          )}
+          <EL01Button variant="primary" onClick={onClose}>
+            Got it
+          </EL01Button>
+        </div>
       }
     >
       <div className="flex flex-col gap-3 py-2">
+        <div className="flex justify-center py-1">
+          <IosShareToHomeIllustration />
+        </div>
+
         <div className="card flex items-center gap-3.5">
           <EL14IconTile>
             <Share size={18} strokeWidth={2} />
@@ -306,6 +586,15 @@ export const IosInstallHelpDialog: React.FC<IosInstallHelpDialogProps> = ({
           </EL14IconTile>
           <p className="text-[14px] text-[var(--ct)] leading-snug">
             2. Scroll down and tap <strong>Add to Home Screen</strong>.
+          </p>
+        </div>
+
+        <div className="rounded-[var(--r-field)] bg-[var(--field)] px-3.5 py-2.5">
+          <p className="caption leading-relaxed">
+            <strong className="text-[var(--ct)]">Separate storage on iOS:</strong> The Home
+            Screen app does not share Safari&apos;s sign-in or local data. After installing,{' '}
+            <strong>sign in again</strong> to sync shared trips, or export a JSON backup from
+            Safari and restore it in Settings → Backup &amp; Restore.
           </p>
         </div>
       </div>

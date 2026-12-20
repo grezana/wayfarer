@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { Loader2 } from 'lucide-react';
 import { getAppTheme } from './theme/theme';
@@ -82,6 +82,12 @@ const RouteFallback: React.FC = () => (
   </div>
 );
 
+// Preserve ?action= and ?source= query params when redirecting from / to /trips
+const IndexRedirect: React.FC = () => {
+  const { search } = useLocation();
+  return <Navigate to={`/trips${search}`} replace />;
+};
+
 const ThemedAppContent: React.FC = () => {
   const {
     resolvedMode,
@@ -121,7 +127,7 @@ const ThemedAppContent: React.FC = () => {
               borderBottom: '1px solid #F2A33A',
               color: 'var(--ct)',
             }}
-            className="glass g-popup pt-[max(12px,env(safe-area-inset-top))] pb-3 pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] text-[12px] min-[700px]:text-[13px] text-center sticky top-0 z-[1400]"
+            className="glass g-popup pt-[max(12px,env(safe-area-inset-top))] pb-3 pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] text-[12px] min-[700px]:text-[13px] text-center fixed inset-x-0 top-0 z-[1400]"
           >
             <span>
               Google Maps Platform quota reached. If you are the app owner, visit{' '}
@@ -146,7 +152,7 @@ const ThemedAppContent: React.FC = () => {
                   <Suspense fallback={<RouteFallback />}>
                     <Routes>
                       <Route element={<AppLayout />}>
-                        <Route index element={<Navigate to="/trips" replace />} />
+                        <Route index element={<IndexRedirect />} />
                         <Route path="/trips" element={<TripsPage />} />
                         <Route path="/trips/:tripId" element={<TripDetailPage />} />
                         <Route path="/trips/:tripId/members" element={<TripMembersPage />} />

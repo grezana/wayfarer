@@ -257,7 +257,7 @@ export const TripNotesDocsSection: React.FC<TripNotesDocsSectionProps> = ({
                     )}
 
                     {doc.details && (
-                      <p className="mt-2 text-[13px] text-[var(--ct2)] whitespace-pre-line break-words">
+                      <p className="selectable mt-2 text-[13px] text-[var(--ct2)] whitespace-pre-line break-words">
                         {doc.details}
                       </p>
                     )}

@@ -942,7 +942,7 @@ export const TripMembersPage: React.FC = () => {
         </div>
 
         {/* Right Column: Role-Permission Grid + Invite-Link Card */}
-        <aside className="flex flex-col gap-4 min-w-0 min-[700px]:sticky min-[700px]:top-7">
+        <aside className="flex flex-col gap-4 min-w-0 min-[700px]:sticky min-[700px]:top-2">
           {/* Role-Permission Grid (View, Edit, Budget, Invite) */}
           <EL05Card>
             <div className="flex items-center gap-2.5 mb-3.5">
@@ -1093,7 +1093,7 @@ export const TripMembersPage: React.FC = () => {
                       </span>
                     </div>
 
-                    <div className="px-2.5 py-2 rounded-[var(--r-small)] bg-[var(--field)] text-[12px] font-mono text-[var(--ct)] truncate select-all">
+                    <div className="selectable px-2.5 py-2 rounded-[var(--r-small)] bg-[var(--field)] text-[12px] font-mono text-[var(--ct)] truncate select-all">
                       {inviteLinkUrl}
                     </div>
 

@@ -118,7 +118,6 @@ html {
   background-color: var(--bg);
 }
 
-html,
 body {
   background-color: var(--bg);
   color: var(--ct);
@@ -127,11 +126,6 @@ body {
   line-height: calc(19px * var(--text-scale, 1));
   min-height: 100dvh;
   width: 100%;
-  overflow-x: clip;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-tap-highlight-color: transparent;
-  overscroll-behavior-y: none;
 }
 
 #root {

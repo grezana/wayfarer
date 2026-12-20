@@ -396,8 +396,8 @@ export const OnboardingOverlay: React.FC<OnboardingOverlayProps> = ({
       style={{
         backgroundColor: 'var(--bg)',
         color: 'var(--ct)',
-        paddingTop: 'max(16px, env(safe-area-inset-top))',
-        paddingBottom: 'max(24px, env(safe-area-inset-bottom))',
+        paddingTop: 'max(16px, var(--sat, 0px))',
+        paddingBottom: 'calc(max(24px, var(--sab, 0px)) + var(--kb, 0px))',
       }}
       className="fixed inset-0 z-[1350] flex flex-col overflow-y-auto pl-[max(20px,env(safe-area-inset-left))] pr-[max(20px,env(safe-area-inset-right))] min-[700px]:pl-[max(32px,env(safe-area-inset-left))] min-[700px]:pr-[max(32px,env(safe-area-inset-right))]"
     >

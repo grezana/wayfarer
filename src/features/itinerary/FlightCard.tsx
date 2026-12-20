@@ -406,7 +406,11 @@ export const FlightCard: React.FC<FlightCardProps> = ({
                 className="rounded-[var(--r-field)] bg-[var(--field)] px-3 py-2 min-w-0"
               >
                 <div className="caption font-bold uppercase tracking-wide mb-0.5">{item.label}</div>
-                <div className="text-[14px] font-bold text-[var(--ct)] truncate tabular-nums">
+                <div
+                  className={`text-[14px] font-bold text-[var(--ct)] truncate tabular-nums${
+                    item.label === 'PNR' || item.label === 'BOOKING' ? ' selectable' : ''
+                  }`}
+                >
                   {item.value}
                 </div>
               </div>
@@ -416,7 +420,7 @@ export const FlightCard: React.FC<FlightCardProps> = ({
           {place.notes && (
             <div className="rounded-[var(--r-field)] bg-[var(--field)] px-3.5 py-2.5">
               <div className="caption font-bold uppercase tracking-wide mb-0.5">NOTES</div>
-              <p className="text-[13px] text-[var(--ct)] whitespace-pre-line">{place.notes}</p>
+              <p className="selectable text-[13px] text-[var(--ct)] whitespace-pre-line">{place.notes}</p>
             </div>
           )}
         </div>

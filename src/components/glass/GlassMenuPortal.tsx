@@ -1,5 +1,6 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { openOverlay } from '../../native/native';
 
 /**
  * Floating popup menu anchored to trigger using Iris `.popup-menu`, `.glass`, `.g-popup`, `.soft-shadow`.
@@ -35,6 +36,7 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
   zIndex = 1450,
   className = '',
 }) => {
+  const menuId = useId();
   const menuRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -126,6 +128,10 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
 
     const handleReposition = () => updatePosition();
 
+    const releaseHistoryOverlay = openOverlay(`menu-${menuId}`, () => {
+      onCloseRef.current();
+    });
+
     document.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('resize', handleReposition);
@@ -133,6 +139,7 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
     window.addEventListener('scroll', handleReposition, true);
 
     return () => {
+      releaseHistoryOverlay();
       document.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', handleReposition);
@@ -140,7 +147,7 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
       window.removeEventListener('scroll', handleReposition, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, menuId]);
 
   if (!open || typeof document === 'undefined') {
     return null;
@@ -158,8 +165,8 @@ export const GlassMenuPortal: React.FC<GlassMenuPortalProps> = ({
         top: coords ? `${coords.top}px` : '-9999px',
         left: coords ? `${coords.left}px` : '-9999px',
         width: coords?.resolvedWidth ? `${coords.resolvedWidth}px` : width ? `${width}px` : undefined,
-        maxHeight: `min(${maxHeight}px, calc(100dvh - max(24px, env(safe-area-inset-top) + env(safe-area-inset-bottom) + 12px)))`,
-        maxWidth: 'calc(100vw - max(24px, env(safe-area-inset-left) + env(safe-area-inset-right) + 12px))',
+        maxHeight: `min(${maxHeight}px, calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - var(--kb, 0px) - 24px))`,
+        maxWidth: 'calc(100vw - max(24px, var(--sal, 0px) + var(--sar, 0px) + 12px))',
         zIndex,
         transformOrigin: `${align === 'right' ? '100%' : '0%'} ${coords?.originY === 'bottom' ? '100%' : '0%'}`,
         transform: visible ? 'scale(1)' : 'scale(0.92)',

@@ -450,7 +450,11 @@ export async function dispatchLocalNotification(
   }
 
   try {
-    const notification = new Notification(title, { body, tag });
+    const notification = new Notification(title, {
+      body,
+      tag,
+      icon: '/pwa-192x192.png',
+    });
     if (onClick) {
       notification.onclick = () => {
         window.focus();
@@ -463,7 +467,12 @@ export async function dispatchLocalNotification(
     try {
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.ready;
-        await reg.showNotification(title, { body, tag });
+        // Android Chrome/TWA delegates SW notifications under the TWA app name
+        await reg.showNotification(title, {
+          body,
+          tag,
+          icon: '/pwa-192x192.png',
+        });
         return true;
       }
     } catch {

@@ -28,9 +28,6 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
     const mergedStyle: React.CSSProperties = {
       ...(themeColor ? ({ '--theme': themeColor } as React.CSSProperties) : {}),
       ...(padding === 'none' ? { padding: 0 } : {}),
-      ...(interactive
-        ? { transition: 'transform .2s var(--spring-press)' }
-        : {}),
       ...style,
     };
 
@@ -42,7 +39,7 @@ export const GlassCard = React.forwardRef<HTMLDivElement, GlassCardProps>(
           variant === 'glass'
             ? 'glass g-sec rounded-[var(--r-card)] p-4'
             : 'card soft-shadow',
-          interactive ? 'cursor-pointer active:scale-[0.985]' : '',
+          interactive ? 'pressable cursor-pointer' : '',
           className,
         ]
           .filter(Boolean)

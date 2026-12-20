@@ -153,10 +153,10 @@ export const AppLockGate: React.FC = () => {
       style={{
         zIndex: 1550,
         backgroundColor: 'var(--bg)',
-        paddingTop: 'max(12px, env(safe-area-inset-top))',
-        paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
-        paddingLeft: 'max(12px, env(safe-area-inset-left))',
-        paddingRight: 'max(12px, env(safe-area-inset-right))',
+        paddingTop: 'max(12px, var(--sat, 0px))',
+        paddingBottom: 'calc(max(12px, var(--sab, 0px)) + var(--kb, 0px))',
+        paddingLeft: 'max(12px, var(--sal, 0px))',
+        paddingRight: 'max(12px, var(--sar, 0px))',
       }}
     >
       <div

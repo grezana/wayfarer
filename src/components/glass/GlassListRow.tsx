@@ -98,7 +98,7 @@ export const GlassListRow: React.FC<GlassListRowProps> = ({
         disabled={disabled}
         onClick={onClick}
         className={[
-          'list-item w-full bg-transparent border-0 text-left cursor-pointer transition-colors hover:bg-[var(--surface)] active:bg-[var(--press)] disabled:opacity-40 disabled:pointer-events-none',
+          'list-item pressable w-full bg-transparent border-0 text-left cursor-pointer transition-colors hover:bg-[var(--surface)] active:bg-[var(--press)] disabled:opacity-40 disabled:pointer-events-none',
           className,
         ]
           .filter(Boolean)

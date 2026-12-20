@@ -45,14 +45,13 @@ export const GlassIconButton = React.forwardRef<HTMLButtonElement, GlassIconButt
         ref={ref}
         type={type}
         style={{
-          transition: 'transform .2s var(--spring-press)',
           ...extraStyle,
           ...style,
         }}
         className={[
-          'icon-btn relative shrink-0 border-0 cursor-pointer',
+          'icon-btn pressable relative shrink-0 border-0 cursor-pointer',
           variantClass,
-          'active:scale-[0.95] disabled:opacity-40 disabled:pointer-events-none',
+          'disabled:opacity-40 disabled:pointer-events-none',
           variant === 'ghost' ? 'hover:bg-[var(--surface)]' : '',
           className,
         ]

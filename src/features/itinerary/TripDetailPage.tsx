@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { navigateWithTransition } from '../../native/native';
 import {
   Award,
   Calendar,
@@ -1031,7 +1033,12 @@ export const TripDetailPage: React.FC = () => {
                     activeUids={activeUids}
                     maxVisible={4}
                     size={24}
-                    onClick={() => navigate(`/trips/${trip.id}/members`)}
+                    onClick={() =>
+                      navigateWithTransition(
+                        () => flushSync(() => navigate(`/trips/${trip.id}/members`)),
+                        false
+                      )
+                    }
                     ariaLabel="Open trip members and roles"
                   />
                 </>
@@ -1264,7 +1271,12 @@ export const TripDetailPage: React.FC = () => {
                           activeUids={activeUids}
                           maxVisible={4}
                           size={28}
-                          onClick={() => navigate(`/trips/${trip.id}/members`)}
+                          onClick={() =>
+                            navigateWithTransition(
+                              () => flushSync(() => navigate(`/trips/${trip.id}/members`)),
+                              false
+                            )
+                          }
                           ariaLabel="Open trip members and roles"
                         />
                       </>
@@ -1396,7 +1408,7 @@ export const TripDetailPage: React.FC = () => {
         </div>
 
         {/* Side Pane (300px tablet landscape / 380px desktop) */}
-        <aside className="min-w-0 grid grid-cols-1 min-[700px]:grid-cols-2 min-[900px]:flex min-[900px]:flex-col gap-5 min-[900px]:sticky min-[900px]:top-7">
+        <aside className="min-w-0 grid grid-cols-1 min-[700px]:grid-cols-2 min-[900px]:flex min-[900px]:flex-col gap-5 min-[900px]:sticky min-[900px]:top-2">
           <div className="min-[700px]:col-span-2 min-[900px]:col-span-1">
             <TripCollabSidePane
               trip={trip}
@@ -1406,7 +1418,12 @@ export const TripDetailPage: React.FC = () => {
               activeUids={activeUids}
               syncing={syncing}
               onShare={() => void handleShareClick()}
-              onManageMembers={() => navigate(`/trips/${trip.id}/members`)}
+              onManageMembers={() =>
+                navigateWithTransition(
+                  () => flushSync(() => navigate(`/trips/${trip.id}/members`)),
+                  false
+                )
+              }
               onNotify={(msg) => setToastMessage(msg)}
             />
           </div>
