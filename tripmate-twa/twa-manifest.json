@@ -1,6 +1,6 @@
 {
   "packageId": "app.tripmate.twa",
-  "host": "wayfarer-jh7ubg.fly.dev/",
+  "host": "wayfarer-jh7ubg.fly.dev",
   "name": "Tripmate",
   "launcherName": "tripmate",
   "display": "standalone",

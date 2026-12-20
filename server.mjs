@@ -133,7 +133,9 @@ const server = http.createServer((req, res) => {
 
   let pathname = '/';
   try {
-    pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    // Prevent protocol-relative paths like //?source=pwa from failing new URL() with 400 Bad Request
+    const normalizedUrl = req.url.replace(/^\/+/, '/');
+    pathname = decodeURIComponent(new URL(normalizedUrl, 'http://localhost').pathname);
   } catch {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Bad Request');

@@ -46,7 +46,7 @@
         \"relation\": [\"delegate_permission/common.handle_all_urls\"],
         \"target\": {
             \"namespace\": \"web\",
-            \"site\": \"https://wayfarer-jh7ubg.fly.dev/\"
+            \"site\": \"https://wayfarer-jh7ubg.fly.dev\"
         }
     }]
     

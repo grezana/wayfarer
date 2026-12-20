@@ -22,7 +22,7 @@ plugins {
 
 def twaManifest = [
     applicationId: 'app.tripmate.twa',
-    hostName: 'wayfarer-jh7ubg.fly.dev/', // The domain being opened in the TWA.
+    hostName: 'wayfarer-jh7ubg.fly.dev', // The domain being opened in the TWA.
     launchUrl: '/?source=pwa', // The start path for the TWA. Must be relative to the domain.
     name: 'Tripmate', // The application name.
     launcherName: 'tripmate', // The name shown on the Android Launcher.
