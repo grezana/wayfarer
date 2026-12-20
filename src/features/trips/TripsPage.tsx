@@ -19,6 +19,7 @@ import {
   canViewTripBudget,
   db,
   useAllExpenses,
+  useAllPlaces,
   useTrips,
   type ChecklistItem,
   type Expense,
@@ -75,6 +76,15 @@ export const TripsPage: React.FC = () => {
   const { defaultCurrency } = useCurrencyPreference();
   const { trips, isLoading, addTrip, updateTrip, deleteTrip, restoreDeletedTrip } = useTrips();
   const { expenses: allExpenses } = useAllExpenses(trips);
+  const { places: allPlaces } = useAllPlaces(trips);
+
+  const placeCountByTripId = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const place of allPlaces) {
+      counts.set(place.tripId, (counts.get(place.tripId) ?? 0) + 1);
+    }
+    return counts;
+  }, [allPlaces]);
 
   const [dateFilter, setDateFilter] = useState<TripDateFilter>('upcoming');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -504,6 +514,7 @@ export const TripsPage: React.FC = () => {
                 <TripCard
                   key={trip.id}
                   trip={trip}
+                  placeCount={trip.id !== undefined ? placeCountByTripId.get(trip.id) ?? 0 : 0}
                   onSelect={handleSelectTrip}
                   onEdit={handleOpenEdit}
                   onDelete={handleDeleteTrip}
@@ -524,7 +535,7 @@ export const TripsPage: React.FC = () => {
                 type="button"
                 onClick={handleOpenCreate}
                 style={{ borderRadius: 'var(--r-card)', borderColor: 'var(--divider)' }}
-                className="hidden min-[700px]:flex flex-col items-center justify-center gap-3 min-h-[208px] border-2 border-dashed p-5 text-center bg-transparent cursor-pointer transition-all duration-150 hover:bg-[var(--surface)] active:scale-[0.98]"
+                className="hidden min-[700px]:flex flex-col items-center justify-center gap-3 min-h-[268px] border-2 border-dashed p-5 text-center bg-transparent cursor-pointer transition-all duration-150 hover:bg-[var(--surface)] active:scale-[0.98]"
               >
                 <span
                   className="inline-flex items-center justify-center w-12 h-12 rounded-full"

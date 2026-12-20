@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Compass, ImagePlus, Loader2, RefreshCw } from 'lucide-react';
+import { Compass, ImagePlus, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
 import type { NewTrip, Trip } from '../../db';
 import {
-  COVER_PRESETS,
-  PICKER_COVER_PRESETS,
   fetchDestinationCoverImages,
   isCustomCoverImage,
 } from './tripCovers';
@@ -45,7 +43,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   const [endDate, setEndDate] = useState(getPlusDaysISO(4));
   const [currency, setCurrency] = useState(defaultCurrency);
   const [budget, setBudget] = useState('');
-  const [cover, setCover] = useState(COVER_PRESETS[0].id);
+  const [cover, setCover] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const [loadingImage, setLoadingImage] = useState(false);
@@ -68,7 +66,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       setEndDate(initialTrip.endDate);
       setCurrency(initialTrip.currency || defaultCurrency);
       setBudget(String(initialTrip.budget));
-      setCover(initialTrip.cover ?? COVER_PRESETS[0].id);
+      setCover(isCustomCoverImage(initialTrip.cover) ? initialTrip.cover ?? '' : '');
     } else {
       setName('');
       setDestination('');
@@ -76,7 +74,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       setEndDate(getPlusDaysISO(4));
       setCurrency(defaultCurrency);
       setBudget('');
-      setCover(COVER_PRESETS[0].id);
+      setCover('');
     }
     setLoadingImage(false);
     setCoverPromptError(null);
@@ -109,7 +107,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
 
     if (!trimmedDest) {
       setDestinationRequiredError(true);
-      setCoverPromptError('Please enter a Destination first to load a cover photo.');
+      setCoverPromptError('Enter a destination first to generate a matching cover photo.');
       destinationInputRef.current?.focus();
       return;
     }
@@ -149,7 +147,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       setCover(urls[0]);
     } catch {
       setCoverPromptError(
-        'Could not load an online photo right now. Check your connection and try again.'
+        'Could not load a destination photo right now. Check your connection and try again.'
       );
     } finally {
       setLoadingImage(false);
@@ -170,7 +168,7 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
           endDate,
           currency: normalizedCurrency,
           budget: Number(budget) || 0,
-          cover,
+          cover: hasCustomImage ? cover : undefined,
         },
         initialTrip?.id
       );
@@ -181,7 +179,6 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
   };
 
   const formId = 'trip-form-dialog';
-  const selectedPreset = COVER_PRESETS.find((preset) => preset.id === cover);
 
   return (
     <EL15GlassDialog
@@ -190,17 +187,14 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       compact
       maxWidth={460}
       headerIcon={
-        <EL14IconTile
-          bgColor={selectedPreset?.themeColor ?? 'var(--accent)'}
-          fgColor="#FFFFFF"
-        >
+        <EL14IconTile bgColor="var(--accent)" fgColor="var(--on-accent)">
           <Compass size={17} strokeWidth={2} />
         </EL14IconTile>
       }
       title={initialTrip ? 'Edit Trip' : 'Plan a New Trip'}
       subtitle={
         initialTrip
-          ? 'Update trip details & cover'
+          ? 'Update trip details & destination photo'
           : 'Set destination, dates, and budget'
       }
       footer={
@@ -222,99 +216,128 @@ export const TripFormDialog: React.FC<TripFormDialogProps> = ({
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-2.5 py-0.5">
-        {/* 5 Card Theme Swatches + 6th Online Destination Image Button */}
+        {/* Expanded Destination Photo row with AI button and tips */}
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="caption font-bold uppercase tracking-wide">Card Theme</span>
+            <span className="caption font-bold uppercase tracking-wide">
+              Destination Photo
+            </span>
             {hasCustomImage && !coverPromptError && (
-              <span className="caption">
-                {loadedImageMeta && loadedImageMeta.urls.length > 1
-                  ? 'Destination photo · tap to switch'
-                  : 'Destination photo applied'}
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCover('');
+                  setLoadedImageMeta(null);
+                  setCoverPromptError(null);
+                }}
+                aria-label="Remove cover photo"
+                className="inline-flex items-center gap-1 caption font-bold text-[var(--ct2)] hover:text-[var(--danger)] bg-transparent border-0 p-0 cursor-pointer transition-colors"
+              >
+                <X size={12} strokeWidth={2.2} />
+                <span>Remove</span>
+              </button>
             )}
           </div>
-          <div className="grid grid-cols-6 gap-2">
-            {PICKER_COVER_PRESETS.map((preset) => {
-              const selected = cover === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => {
-                    setCover(preset.id);
-                    setCoverPromptError(null);
-                    setDestinationRequiredError(false);
-                  }}
-                  aria-label={preset.label}
-                  aria-pressed={selected}
-                  style={{
-                    background: preset.gradient,
-                    borderRadius: 'var(--r-small)',
-                    boxShadow: selected ? '0 0 0 2px var(--accent)' : undefined,
-                  }}
+
+          <div
+            style={
+              hasCustomImage
+                ? {
+                    backgroundImage: `url("${cover}")`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                  }
+                : undefined
+            }
+            className={[
+              'relative overflow-hidden rounded-[var(--r-field)] border border-[var(--divider)] bg-[var(--field)]',
+              'px-3.5 py-3 flex items-center justify-between gap-3 min-h-[76px] transition-all duration-200',
+            ].join(' ')}
+          >
+            {hasCustomImage && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/70 via-black/48 to-black/32"
+              />
+            )}
+
+            <div className="relative z-10 flex items-center gap-2.5 min-w-0 flex-1">
+              <span
+                aria-hidden="true"
+                className={[
+                  'inline-flex items-center justify-center w-9 h-9 rounded-[12px] shrink-0',
+                  hasCustomImage
+                    ? 'bg-white/18 text-white backdrop-blur-sm border border-white/25'
+                    : 'bg-[var(--tint)] text-[var(--accent)]',
+                ].join(' ')}
+              >
+                {loadingImage ? (
+                  <Loader2 size={17} strokeWidth={2.2} className="animate-spin" />
+                ) : hasCustomImage ? (
+                  <Sparkles size={16} strokeWidth={2.1} />
+                ) : (
+                  <ImagePlus size={17} strokeWidth={2.1} />
+                )}
+              </span>
+
+              <div className="min-w-0">
+                <div
                   className={[
-                    'h-10 w-full flex items-center justify-center border-0 transition-transform duration-150 cursor-pointer',
-                    selected ? 'scale-[1.03]' : 'opacity-85 hover:opacity-100',
+                    'text-[13px] font-bold leading-snug truncate',
+                    hasCustomImage ? 'text-white' : 'text-[var(--ct)]',
                   ].join(' ')}
                 >
-                  {selected && <Check size={18} strokeWidth={2.5} className="text-white" />}
-                </button>
-              );
-            })}
+                  {hasCustomImage
+                    ? destination.trim()
+                      ? `${destination.trim()} cover`
+                      : 'Cover photo ready'
+                    : 'Auto-match destination photo'}
+                </div>
+                <div
+                  className={[
+                    'caption leading-snug',
+                    hasCustomImage ? 'text-white/80' : 'text-[var(--ct2)]',
+                  ].join(' ')}
+                >
+                  {hasCustomImage
+                    ? loadedImageMeta && loadedImageMeta.urls.length > 1
+                      ? 'Tip: Tap to cycle another matching view.'
+                      : 'Tip: Enter a city or landmark to refresh.'
+                    : 'Tip: Enter a city or landmark below, then tap AI Photo.'}
+                </div>
+              </div>
+            </div>
 
-            {/* 6th card: Load popular destination image online */}
             <button
               type="button"
               onClick={() => void handleLoadDestinationImage()}
               disabled={loadingImage}
               aria-label={
                 hasCustomImage
-                  ? 'Load another destination photo'
-                  : 'Load popular destination photo'
+                  ? 'Generate another destination photo'
+                  : 'Generate destination photo with AI'
               }
-              title={
-                hasCustomImage
-                  ? 'Tap to try another destination photo'
-                  : 'Load popular destination photo online'
-              }
-              aria-pressed={hasCustomImage}
-              style={{
-                borderRadius: 'var(--r-small)',
-                boxShadow: hasCustomImage ? '0 0 0 2px var(--accent)' : undefined,
-                ...(hasCustomImage
-                  ? {
-                      backgroundImage: `url("${cover}")`,
-                      backgroundSize: 'cover',
-                      backgroundPosition: 'center',
-                    }
-                  : {}),
-              }}
               className={[
-                'relative overflow-hidden h-10 w-full flex items-center justify-center transition-transform duration-150 cursor-pointer',
-                'border border-[var(--divider)] bg-[var(--field)] text-[var(--ct)]',
-                hasCustomImage ? 'scale-[1.03]' : 'hover:border-[var(--accent)] hover:text-[var(--accent)]',
-                loadingImage ? 'opacity-80 cursor-wait' : '',
+                'relative z-10 inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[var(--r-pill)] shrink-0',
+                'text-[12.5px] font-bold whitespace-nowrap border-0 cursor-pointer transition-transform duration-150 active:scale-95',
+                'bg-[var(--accent)] text-[var(--on-accent)] disabled:opacity-60 disabled:cursor-wait',
               ].join(' ')}
             >
-              {hasCustomImage && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/25 to-black/15"
-                />
+              {loadingImage ? (
+                <Loader2 size={14} strokeWidth={2.2} className="animate-spin" />
+              ) : hasCustomImage && loadedImageMeta && loadedImageMeta.urls.length > 1 ? (
+                <RefreshCw size={14} strokeWidth={2.2} />
+              ) : (
+                <Sparkles size={14} strokeWidth={2.2} />
               )}
-              <span className="relative z-10 inline-flex items-center justify-center">
-                {loadingImage ? (
-                  <Loader2 size={17} strokeWidth={2.2} className="animate-spin text-[var(--accent)]" />
-                ) : hasCustomImage ? (
-                  loadedImageMeta && loadedImageMeta.urls.length > 1 ? (
-                    <RefreshCw size={15} strokeWidth={2.4} className="text-white drop-shadow" />
-                  ) : (
-                    <Check size={17} strokeWidth={2.5} className="text-white drop-shadow" />
-                  )
-                ) : (
-                  <ImagePlus size={17} strokeWidth={2.1} />
-                )}
+              <span>
+                {loadingImage
+                  ? 'Matching…'
+                  : hasCustomImage
+                    ? loadedImageMeta && loadedImageMeta.urls.length > 1
+                      ? 'Next'
+                      : 'AI Photo'
+                    : 'AI Photo'}
               </span>
             </button>
           </div>

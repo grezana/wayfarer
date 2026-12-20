@@ -577,12 +577,14 @@ export const TripMembersPage: React.FC = () => {
           <div className="min-w-0 flex flex-col gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="label text-[var(--ct)] truncate">{trip.name}</h2>
-              <EL02Chip
-                tone="accent"
-                className="!bg-[var(--tint)]"
-                icon={<Cloud size={12} strokeWidth={2} />}
-                label="Shared"
-              />
+              <span
+                role="img"
+                aria-label="Shared trip"
+                title="Shared trip"
+                className="inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 bg-[var(--tint)] text-[var(--accent)]"
+              >
+                <Cloud size={12} strokeWidth={2.1} aria-hidden="true" />
+              </span>
               <EL02Chip
                 tone={
                   role === 'owner'

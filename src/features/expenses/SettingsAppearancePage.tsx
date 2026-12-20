@@ -34,11 +34,11 @@ const TEXT_SIZE_LABELS: Record<TextSizePreference, string> = {
   xl: 'Extra large (116%)',
 };
 
-const GLASS_PRESETS: Array<{ value: number; label: string }> = [
-  { value: 0, label: 'Off' },
-  { value: 60, label: 'Subtle' },
-  { value: 100, label: 'Iris' },
-  { value: 140, label: 'Strong' },
+const GLASS_PRESETS: Array<{ label: string; blur: number; opacity: number }> = [
+  { label: 'Off', blur: 0, opacity: 100 },
+  { label: 'Default', blur: 30, opacity: 70 },
+  { label: 'Iris', blur: 100, opacity: 70 },
+  { label: 'Strong', blur: 140, opacity: 85 },
 ];
 
 export const SettingsAppearanceContent: React.FC = () => {
@@ -53,6 +53,8 @@ export const SettingsAppearanceContent: React.FC = () => {
     setMaterialYouEnabled,
     glassIntensity,
     setGlassIntensity,
+    glassOpacity,
+    setGlassOpacity,
     textSize,
     setTextSize,
     reduceMotion,
@@ -251,7 +253,7 @@ export const SettingsAppearanceContent: React.FC = () => {
         </div>
       </EL05Card>
 
-      {/* Card 3: Glass Intensity / Blur Strength (EL-05) */}
+      {/* Card 3: Glass Intensity / Blur Strength & Opacity (EL-05) */}
       <EL05Card padding="lg" className="flex flex-col gap-5 min-w-0">
         <div className="flex items-center gap-3">
           <EL14IconTile
@@ -266,79 +268,152 @@ export const SettingsAppearanceContent: React.FC = () => {
             <h2 className="label text-[var(--ct)] leading-tight">Glass Intensity</h2>
             <p className="caption mt-0.5 tabular-nums truncate">
               {glassIntensity === 0
-                ? 'Frosted blur off (0px)'
-                : `${glassIntensity}% blur strength (${barBlurPx}px bars)`}
+                ? `Blur off (0px) · ${glassOpacity}% opacity`
+                : `${glassIntensity}% blur (${barBlurPx}px) · ${glassOpacity}% opacity`}
             </p>
           </div>
         </div>
 
-        {/* Interactive Frosted Preview */}
-        <div
-          className="relative overflow-hidden rounded-[var(--r-field)] p-3.5 border border-[var(--divider)]"
-          style={{
-            background:
-              'linear-gradient(125deg, color-mix(in srgb, var(--accent) 42%, transparent) 0%, color-mix(in srgb, var(--thm-6, #6A1B9A) 36%, transparent) 55%, color-mix(in srgb, var(--cat-transit, #14A39A) 38%, transparent) 100%)',
-          }}
-        >
-          <div className="glass g-bar rounded-[18px] px-4 py-3 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[13px] font-bold text-[var(--ct)] truncate">
-                Liquid Glass Preview
-              </div>
-              <div className="caption tabular-nums truncate">
-                Surface blur {Math.round(22 * (glassIntensity / 100))}px · Sheet{' '}
-                {Math.round(40 * (glassIntensity / 100))}px
-              </div>
+        {/* Live Readout + Interactive Frosted Preview */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3 px-0.5">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="caption font-bold uppercase tracking-wide">Blur</span>
+              <span className="text-[13px] font-extrabold text-[var(--accent)] tabular-nums">
+                {glassIntensity}%
+              </span>
+              <span className="caption tabular-nums">({barBlurPx}px)</span>
             </div>
-            <span className="text-[14px] font-extrabold text-[var(--accent)] tabular-nums shrink-0">
-              {glassIntensity}%
-            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="caption font-bold uppercase tracking-wide">Opacity</span>
+              <span className="text-[13px] font-extrabold text-[var(--accent)] tabular-nums">
+                {glassOpacity}%
+              </span>
+            </div>
+          </div>
+
+          <div
+            className="relative overflow-hidden rounded-[var(--r-field)] p-3.5 border border-[var(--divider)]"
+            style={{
+              background:
+                'linear-gradient(125deg, color-mix(in srgb, var(--accent) 52%, transparent) 0%, color-mix(in srgb, var(--thm-6, #6A1B9A) 44%, transparent) 52%, color-mix(in srgb, var(--cat-transit, #14A39A) 48%, transparent) 100%)',
+            }}
+          >
+            {/* Subtle layered shapes behind glass so blur and opacity respond vividly */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-4 -top-5 w-24 h-24 rounded-full"
+              style={{ background: 'color-mix(in srgb, var(--accent) 75%, transparent)' }}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute right-6 -bottom-6 w-20 h-20 rounded-full"
+              style={{ background: 'color-mix(in srgb, var(--cat-food, #F08A24) 70%, transparent)' }}
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-2.5 -rotate-12 rounded-full opacity-65"
+              style={{ background: 'var(--bg)' }}
+            />
+
+            <div className="relative z-10 glass g-bar rounded-[18px] px-4 py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[13px] font-bold text-[var(--ct)] truncate">
+                  Liquid Glass Preview
+                </div>
+                <div className="caption tabular-nums truncate">
+                  Surface {Math.round(22 * (glassIntensity / 100))}px · Sheet{' '}
+                  {Math.round(40 * (glassIntensity / 100))}px
+                </div>
+              </div>
+              <span className="text-[13px] font-extrabold text-[var(--accent)] tabular-nums shrink-0">
+                {glassIntensity}% · {glassOpacity}%
+              </span>
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor="glass-intensity-slider"
-              className="caption font-bold uppercase tracking-wide"
-            >
-              Blur Strength
-            </label>
-            <span className="text-[13px] font-extrabold text-[var(--ct)] tabular-nums">
-              {glassIntensity}%
-            </span>
+        <div className="flex flex-col gap-3.5">
+          {/* Blur Strength Scrubber */}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="glass-intensity-slider"
+                className="caption font-bold uppercase tracking-wide"
+              >
+                Blur Strength
+              </label>
+              <span className="text-[13px] font-extrabold text-[var(--ct)] tabular-nums">
+                {glassIntensity}%
+              </span>
+            </div>
+            <input
+              id="glass-intensity-slider"
+              type="range"
+              min={0}
+              max={150}
+              step={5}
+              value={glassIntensity}
+              onChange={(e) => setGlassIntensity(Number(e.target.value))}
+              aria-label="Glass blur intensity percentage"
+              className="w-full h-7 cursor-pointer accent-[var(--accent)]"
+            />
           </div>
-          <input
-            id="glass-intensity-slider"
-            type="range"
-            min={0}
-            max={150}
-            step={5}
-            value={glassIntensity}
-            onChange={(e) => setGlassIntensity(Number(e.target.value))}
-            aria-label="Glass blur intensity percentage"
-            className="w-full h-7 cursor-pointer accent-[var(--accent)]"
-          />
-          <div className="grid grid-cols-4 gap-2">
+
+          {/* Opacity Scrubber */}
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="glass-opacity-slider"
+                className="caption font-bold uppercase tracking-wide"
+              >
+                Opacity
+              </label>
+              <span className="text-[13px] font-extrabold text-[var(--ct)] tabular-nums">
+                {glassOpacity}%
+              </span>
+            </div>
+            <input
+              id="glass-opacity-slider"
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={glassOpacity}
+              onChange={(e) => setGlassOpacity(Number(e.target.value))}
+              aria-label="Glass surface opacity percentage"
+              className="w-full h-7 cursor-pointer accent-[var(--accent)]"
+            />
+          </div>
+
+          <div className="grid grid-cols-4 gap-2 pt-0.5">
             {GLASS_PRESETS.map((preset) => {
-              const selected = glassIntensity === preset.value;
+              const selected =
+                glassIntensity === preset.blur && glassOpacity === preset.opacity;
               return (
                 <button
-                  key={preset.value}
+                  key={preset.label}
                   type="button"
-                  onClick={() => setGlassIntensity(preset.value)}
+                  onClick={() => {
+                    setGlassIntensity(preset.blur);
+                    setGlassOpacity(preset.opacity);
+                  }}
                   aria-pressed={selected}
+                  aria-label={`${preset.label}: ${preset.blur}% blur, ${preset.opacity}% opacity`}
                   style={
                     selected
                       ? { boxShadow: 'inset 0 0 0 1.5px var(--accent)' }
                       : undefined
                   }
                   className={[
-                    'rounded-[var(--r-field)] bg-[var(--field)] px-2 py-2 min-h-[var(--h-btn)] text-[12px] font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap',
+                    'rounded-[var(--r-field)] bg-[var(--field)] px-1.5 py-2 min-h-[var(--h-btn)] flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer whitespace-nowrap',
                     selected ? 'text-[var(--accent)]' : 'text-[var(--ct2)] hover:text-[var(--ct)]',
                   ].join(' ')}
                 >
-                  {preset.label}
+                  <span className="text-[12px] font-bold leading-tight">{preset.label}</span>
+                  <span className="text-[10px] font-medium tabular-nums opacity-75 leading-tight">
+                    {preset.blur}/{preset.opacity}
+                  </span>
                 </button>
               );
             })}

@@ -55,7 +55,7 @@ export const PICKER_COVER_PRESETS: CoverPreset[] = COVER_PRESETS.filter(
 );
 
 export function isCustomCoverImage(cover?: string): boolean {
-  return Boolean(cover && /^https?:\/\//i.test(cover.trim()));
+  return Boolean(cover && /^(https?:\/\/|data:image\/)/i.test(cover.trim()));
 }
 
 const NON_PHOTO_IMAGE_PATTERN =

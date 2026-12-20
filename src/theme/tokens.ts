@@ -469,12 +469,19 @@ export const TEXT_SIZE_SCALES: Record<TextSizePreference, number> = {
   xl: 1.16,
 };
 
-export const DEFAULT_GLASS_INTENSITY = 100;
+export const DEFAULT_GLASS_INTENSITY = 30;
+export const DEFAULT_GLASS_OPACITY = 70;
 
 export function clampGlassIntensity(value: unknown): number {
   const num = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(num)) return DEFAULT_GLASS_INTENSITY;
   return Math.max(0, Math.min(150, Math.round(num)));
+}
+
+export function clampGlassOpacity(value: unknown): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num)) return DEFAULT_GLASS_OPACITY;
+  return Math.max(0, Math.min(100, Math.round(num)));
 }
 
 export function applyThemeCssVariables(options: {
@@ -485,6 +492,7 @@ export function applyThemeCssVariables(options: {
   systemAccentHex: string;
   accentPaletteId?: AccentPaletteId;
   glassIntensity?: number;
+  glassOpacity?: number;
   textSize?: TextSizePreference;
   reduceMotion?: boolean;
 }): void {
@@ -498,6 +506,7 @@ export function applyThemeCssVariables(options: {
     systemAccentHex,
     accentPaletteId = 'ocean',
     glassIntensity = DEFAULT_GLASS_INTENSITY,
+    glassOpacity = DEFAULT_GLASS_OPACITY,
     textSize = 'md',
     reduceMotion = false,
   } = options;
@@ -537,7 +546,7 @@ export function applyThemeCssVariables(options: {
     root.style.removeProperty('--on-accent');
   }
 
-  // Glass blur intensity (100% = Iris catalog default 25px / 40px / 22px)
+  // Glass blur intensity (100% = Iris catalog default 25px / 40px / 22px; app default = 30%)
   const clampedGlass = clampGlassIntensity(glassIntensity);
   if (clampedGlass === 100) {
     root.style.removeProperty('--blur-bar');
@@ -554,6 +563,26 @@ export function applyThemeCssVariables(options: {
     root.style.setProperty('--blur-sheet', `${sheetPx}px`);
     root.style.setProperty('--blur-surface', `${surfacePx}px`);
     root.style.setProperty('--glass-saturate', String(saturate));
+  }
+
+  // Glass surface opacity (0% = fully clear blur, 70% = default frosted glass, 100% = solid tint)
+  const clampedOpacity = clampGlassOpacity(glassOpacity);
+  const alpha = Number((clampedOpacity / 100).toFixed(3));
+  root.style.setProperty('--glass-opacity', String(alpha));
+  if (isLight) {
+    root.style.setProperty('--g-bar', `rgba(255, 255, 255, ${alpha})`);
+    root.style.setProperty('--g-popup', `rgba(255, 255, 255, ${alpha})`);
+    root.style.setProperty('--g-dialog', `rgba(255, 255, 255, ${alpha})`);
+    root.style.setProperty('--g-sheet', `rgba(255, 255, 255, ${alpha})`);
+    root.style.setProperty('--g-sec', `rgba(255, 255, 255, ${alpha})`);
+    root.style.setProperty('--g-seg', `rgba(15, 23, 42, ${(alpha * 0.12).toFixed(3)})`);
+  } else {
+    root.style.setProperty('--g-bar', `rgba(46, 46, 46, ${alpha})`);
+    root.style.setProperty('--g-popup', `rgba(40, 40, 40, ${alpha})`);
+    root.style.setProperty('--g-dialog', `rgba(34, 36, 44, ${alpha})`);
+    root.style.setProperty('--g-sheet', `rgba(28, 30, 38, ${alpha})`);
+    root.style.setProperty('--g-sec', `rgba(255, 255, 255, ${(alpha * 0.28).toFixed(3)})`);
+    root.style.setProperty('--g-seg', `rgba(255, 255, 255, ${(alpha * 0.14).toFixed(3)})`);
   }
 
   // Text size scaling

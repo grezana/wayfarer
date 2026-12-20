@@ -205,7 +205,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
     }
   };
 
-  const centeredWidthStyle = !useSheetLayout
+  const centeredMaxWidthStyle = !useSheetLayout
     ? isWideViewport
       ? {
           width: '100%',
@@ -213,7 +213,7 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
         }
       : {
           width: '100%',
-          maxWidth: `min(${Math.min(maxWidth ?? 420, 420)}px, calc(100vw - max(24px, env(safe-area-inset-left) + env(safe-area-inset-right) + 16px)))`,
+          maxWidth: `min(${Math.min(maxWidth ?? 420, 420)}px, calc(100vw - max(32px, env(safe-area-inset-left) + env(safe-area-inset-right) + 16px)))`,
         }
     : isWideViewport
       ? {
@@ -234,68 +234,49 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
         ? 'translate3d(0, 0, 0)'
         : 'translate3d(0, 32px, 0)'
     : visible
-      ? 'translate3d(-50%, -50%, 0) scale(1)'
-      : 'translate3d(-50%, -50%, 0) scale(0.92)';
+      ? 'scale(1)'
+      : 'scale(0.94)';
 
-  return createPortal(
-    <>
-      {/* Iris Scrim Backdrop (.scrim + 14px blur) */}
-      <div
-        aria-hidden="true"
-        onClick={() => {
-          if (closeOnScrimClick) onClose();
-        }}
-        style={{
-          zIndex: 1300,
-          opacity: visible ? 1 : 0,
-          backdropFilter: visible ? 'blur(14px)' : 'blur(0px)',
-          WebkitBackdropFilter: visible ? 'blur(14px)' : 'blur(0px)',
-          transition:
-            'opacity var(--t-fade) ease-out, backdrop-filter var(--t-fade) ease-out, -webkit-backdrop-filter var(--t-fade) ease-out',
-        }}
-        className="scrim"
-      />
-
-      {/* Iris Sheet (phone) or Dialog (tablet/desktop) */}
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
-        aria-label={!title ? ariaLabel : undefined}
-        style={{
-          zIndex: 1301,
-          position: 'fixed',
-          ...(useSheetLayout
-            ? {
-                left: 0,
-                right: 0,
-                bottom: 'var(--kb, 0px)',
-                paddingBottom: 'calc(22px + max(0px, var(--sab, 0px) - var(--kb, 0px)))',
-                paddingLeft: 'max(22px, calc(14px + var(--sal, 0px)))',
-                paddingRight: 'max(22px, calc(14px + var(--sar, 0px)))',
-              }
-            : {
-                left: '50%',
-                top: 'calc(50% - var(--kb, 0px) / 2)',
-              }),
-          maxHeight: maxHeightValue,
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          transform: transformStyle,
-          ...centeredWidthStyle,
-          opacity: visible ? Math.max(0.25, 1 - dragY / 260) : 0,
-          transition: isDragging
-            ? 'none'
-            : 'opacity var(--t-fade) ease-out, transform var(--t-page) var(--spring-press)',
-        }}
-        className={[
-          useSheetLayout ? 'bottom-sheet glass g-sheet soft-shadow' : 'dialog glass g-dialog soft-shadow',
-          compact && useSheetLayout ? '!pt-3' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
+  const dialogCard = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={title ? titleId : undefined}
+      aria-label={!title ? ariaLabel : undefined}
+      style={{
+        ...(useSheetLayout
+          ? {
+              zIndex: 1301,
+              position: 'fixed',
+              left: 0,
+              right: 0,
+              bottom: 'var(--kb, 0px)',
+              paddingBottom: 'calc(22px + max(0px, var(--sab, 0px) - var(--kb, 0px)))',
+              paddingLeft: 'max(22px, calc(14px + var(--sal, 0px)))',
+              paddingRight: 'max(22px, calc(14px + var(--sar, 0px)))',
+            }
+          : {
+              position: 'relative',
+              pointerEvents: 'auto',
+            }),
+        maxHeight: maxHeightValue,
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        transform: transformStyle,
+        ...centeredMaxWidthStyle,
+        opacity: visible ? Math.max(0.25, 1 - dragY / 260) : 0,
+        transition: isDragging
+          ? 'none'
+          : 'opacity var(--t-fade) ease-out, transform var(--t-page) var(--spring-press)',
+      }}
+      className={[
+        useSheetLayout ? 'bottom-sheet glass g-sheet soft-shadow' : 'dialog glass g-dialog soft-shadow',
+        compact && useSheetLayout ? '!pt-3' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
         {/* Header / Phone swipe-down handle (::before pill provided by .bottom-sheet) */}
         <div
           onPointerDown={handlePointerDown}
@@ -378,6 +359,43 @@ export const GlassDialog: React.FC<GlassDialogProps> = ({
           </div>
         )}
       </div>
+  );
+
+  return createPortal(
+    <>
+      {/* Iris Scrim Backdrop (.scrim + 14px blur) */}
+      <div
+        aria-hidden="true"
+        onClick={() => {
+          if (closeOnScrimClick) onClose();
+        }}
+        style={{
+          zIndex: 1300,
+          opacity: visible ? 1 : 0,
+          backdropFilter: visible ? 'blur(14px)' : 'blur(0px)',
+          WebkitBackdropFilter: visible ? 'blur(14px)' : 'blur(0px)',
+          transition:
+            'opacity var(--t-fade) ease-out, backdrop-filter var(--t-fade) ease-out, -webkit-backdrop-filter var(--t-fade) ease-out',
+        }}
+        className="scrim"
+      />
+
+      {useSheetLayout ? (
+        dialogCard
+      ) : (
+        <div
+          className="fixed inset-0 flex items-center justify-center pointer-events-none"
+          style={{
+            zIndex: 1301,
+            paddingTop: 'max(16px, var(--sat, 0px))',
+            paddingBottom: 'calc(max(16px, var(--sab, 0px)) + var(--kb, 0px))',
+            paddingLeft: 'max(16px, var(--sal, 0px))',
+            paddingRight: 'max(16px, var(--sar, 0px))',
+          }}
+        >
+          {dialogCard}
+        </div>
+      )}
     </>,
     document.body
   );

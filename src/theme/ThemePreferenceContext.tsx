@@ -4,10 +4,12 @@ import {
   ACCENT_PALETTES,
   DARK_THEME_STYLES,
   DEFAULT_GLASS_INTENSITY,
+  DEFAULT_GLASS_OPACITY,
   DEFAULT_SYSTEM_ACCENT_HEX,
   TEXT_SIZE_SCALES,
   applyThemeCssVariables,
   clampGlassIntensity,
+  clampGlassOpacity,
   detectSystemAccentColor,
   getBackgroundColorForMode,
   type AccentPaletteId,
@@ -23,6 +25,7 @@ const DARK_STYLE_STORAGE_KEY = 'tripmate_dark_style';
 const ACCENT_PALETTE_STORAGE_KEY = 'tripmate_accent_palette';
 const MATERIAL_YOU_STORAGE_KEY = 'tripmate_material_you_accent';
 const GLASS_INTENSITY_STORAGE_KEY = 'tripmate_glass_intensity';
+const GLASS_OPACITY_STORAGE_KEY = 'tripmate_glass_opacity';
 const TEXT_SIZE_STORAGE_KEY = 'tripmate_text_size';
 const REDUCE_MOTION_STORAGE_KEY = 'tripmate_reduce_motion';
 
@@ -37,6 +40,8 @@ interface ThemePreferenceContextValue {
   setMaterialYouEnabled: (enabled: boolean) => void;
   glassIntensity: number;
   setGlassIntensity: (intensity: number) => void;
+  glassOpacity: number;
+  setGlassOpacity: (opacity: number) => void;
   textSize: TextSizePreference;
   setTextSize: (size: TextSizePreference) => void;
   reduceMotion: boolean;
@@ -109,6 +114,18 @@ function readStoredGlassIntensity(): number {
   return DEFAULT_GLASS_INTENSITY;
 }
 
+function readStoredGlassOpacity(): number {
+  try {
+    const val = localStorage.getItem(GLASS_OPACITY_STORAGE_KEY);
+    if (val !== null) {
+      return clampGlassOpacity(Number(val));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_GLASS_OPACITY;
+}
+
 function readStoredTextSize(): TextSizePreference {
   try {
     const val = localStorage.getItem(TEXT_SIZE_STORAGE_KEY);
@@ -144,6 +161,8 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     useState<boolean>(readStoredMaterialYou);
   const [glassIntensity, setGlassIntensityState] =
     useState<number>(readStoredGlassIntensity);
+  const [glassOpacity, setGlassOpacityState] =
+    useState<number>(readStoredGlassOpacity);
   const [textSize, setTextSizeState] =
     useState<TextSizePreference>(readStoredTextSize);
   const [reduceMotion, setReduceMotionState] =
@@ -191,6 +210,16 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     setGlassIntensityState(clamped);
     try {
       localStorage.setItem(GLASS_INTENSITY_STORAGE_KEY, String(clamped));
+    } catch {
+      // ignore
+    }
+  };
+
+  const setGlassOpacity = (opacity: number) => {
+    const clamped = clampGlassOpacity(opacity);
+    setGlassOpacityState(clamped);
+    try {
+      localStorage.setItem(GLASS_OPACITY_STORAGE_KEY, String(clamped));
     } catch {
       // ignore
     }
@@ -250,6 +279,7 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       systemAccentHex,
       accentPaletteId,
       glassIntensity,
+      glassOpacity,
       textSize,
       reduceMotion,
     });
@@ -270,6 +300,7 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
     systemAccentHex,
     accentPaletteId,
     glassIntensity,
+    glassOpacity,
     textSize,
     reduceMotion,
   ]);
@@ -286,6 +317,8 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       setMaterialYouEnabled,
       glassIntensity,
       setGlassIntensity,
+      glassOpacity,
+      setGlassOpacity,
       textSize,
       setTextSize,
       reduceMotion,
@@ -301,6 +334,7 @@ export const ThemePreferenceProvider: React.FC<{ children: React.ReactNode }> = 
       accentPaletteId,
       materialYouEnabled,
       glassIntensity,
+      glassOpacity,
       textSize,
       reduceMotion,
       effectiveReduceMotion,

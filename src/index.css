@@ -92,8 +92,9 @@
   --divider: rgba(15, 23, 42, 0.14);
   --ct2: rgba(15, 23, 42, 0.64);
   --ct3: rgba(15, 23, 42, 0.34);
-  --g-dialog: rgba(250, 251, 253, 0.92);
-  --g-sheet: rgba(250, 251, 253, 0.92);
+  --g-popup: rgba(255, 255, 255, 0.70);
+  --g-dialog: rgba(255, 255, 255, 0.70);
+  --g-sheet: rgba(255, 255, 255, 0.70);
   --g-seg: rgba(15, 23, 42, 0.085);
 }
 
@@ -106,8 +107,9 @@
   --divider: rgba(255, 255, 255, 0.17);
   --ct2: rgba(255, 255, 255, 0.68);
   --ct3: rgba(255, 255, 255, 0.38);
-  --g-dialog: rgba(34, 36, 44, 0.88);
-  --g-sheet: rgba(28, 30, 38, 0.90);
+  --g-popup: rgba(40, 40, 40, 0.70);
+  --g-dialog: rgba(34, 36, 44, 0.70);
+  --g-sheet: rgba(28, 30, 38, 0.70);
   --g-seg: rgba(255, 255, 255, 0.10);
 }
 
@@ -159,7 +161,9 @@ body {
   font-size: calc(12px * var(--text-scale, 1));
 }
 
-.glass {
+.glass,
+.g-popup,
+.g-dialog {
   -webkit-backdrop-filter: blur(var(--blur-bar)) saturate(var(--glass-saturate, 1.7));
   backdrop-filter: blur(var(--blur-bar)) saturate(var(--glass-saturate, 1.7));
 }

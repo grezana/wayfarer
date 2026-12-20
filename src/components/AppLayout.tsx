@@ -194,6 +194,14 @@ const ShellContent: React.FC = () => {
   const topBlurRafRef = useRef<number | null>(null);
 
   const isTripDetail = /^\/trips\/[^/]+$/.test(location.pathname);
+  const tripDetailId = useMemo(() => {
+    const match = location.pathname.match(/^\/trips\/([^/]+)$/);
+    return match ? Number(match[1]) : undefined;
+  }, [location.pathname]);
+  const activeTripName = useMemo(() => {
+    if (!tripDetailId || Number.isNaN(tripDetailId)) return '';
+    return trips.find((t) => t.id === tripDetailId)?.name ?? '';
+  }, [trips, tripDetailId]);
   const isMapPage =
     location.pathname === '/map' || location.pathname.startsWith('/map/');
   const isFullBleedHero = isTripDetail || isMapPage;
@@ -532,7 +540,21 @@ const ShellContent: React.FC = () => {
               </div>
             )}
 
-            {!isTripDetail && (
+            {isTripDetail ? (
+              activeTripName ? (
+                <span
+                  aria-hidden={topBlurProgress < 0.25}
+                  style={{
+                    opacity: topBlurProgress,
+                    transform: `translateY(${((1 - topBlurProgress) * 5).toFixed(2)}px)`,
+                    transition: 'opacity 160ms ease, transform 180ms var(--ease-decel)',
+                  }}
+                  className="label text-[var(--ct)] truncate pointer-events-none"
+                >
+                  {activeTripName}
+                </span>
+              ) : null
+            ) : (
               <>
                 {fallbackBackPath ? (
                   <h1 className="label text-[var(--ct)] truncate">{pageTitle}</h1>
@@ -563,29 +585,40 @@ const ShellContent: React.FC = () => {
 
           {/* Right Zone: COL-08 Sync Chip, Install, Search (EL-03 .search), Bell, Profile */}
           <div className="flex items-center gap-2.5 shrink-0 max-[699px]:pointer-events-auto">
-            {(user || !syncStatus.isOnline || syncStatus.queuedCount > 0) && (
-              <EL02Chip
-                ariaLabel={`Sync status: ${syncStatus.label}`}
-                tone={
-                  syncStatus.state === 'offline'
-                    ? 'warning'
-                    : syncStatus.state === 'syncing'
-                      ? 'accent'
-                      : 'success'
-                }
-                icon={
-                  syncStatus.state === 'offline' ? (
-                    <CloudOff size={13} strokeWidth={2.2} />
-                  ) : syncStatus.state === 'syncing' ? (
-                    <RefreshCw size={13} strokeWidth={2.2} className="animate-spin" />
+            {(() => {
+              const isSyncOffline = syncStatus.state === 'offline';
+              const isSyncActive = Boolean(user) && !isSyncOffline;
+              const isSyncingNow = isSyncActive && syncStatus.state === 'syncing';
+              const syncLabel = !user
+                ? isSyncOffline
+                  ? `Sync status: ${syncStatus.label}`
+                  : 'Cloud sync inactive'
+                : `Sync status: ${syncStatus.label}`;
+
+              return (
+                <span
+                  role="status"
+                  aria-label={syncLabel}
+                  title={syncLabel}
+                  className={[
+                    'w-7 h-7 rounded-full shrink-0 inline-flex items-center justify-center transition-colors',
+                    isSyncActive
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:bg-emerald-400/20 dark:text-emerald-400 shadow-[inset_0_0_0_1px_rgba(22,163,74,0.32)] dark:shadow-[inset_0_0_0_1px_rgba(74,222,128,0.32)]'
+                      : 'bg-[var(--surface)] text-[var(--ct3)] shadow-[inset_0_0_0_1px_var(--field-border)]',
+                  ].join(' ')}
+                >
+                  {isSyncOffline ? (
+                    <CloudOff size={14} strokeWidth={2.2} />
+                  ) : !user ? (
+                    <Cloud size={14} strokeWidth={2.2} />
+                  ) : isSyncingNow ? (
+                    <RefreshCw size={14} strokeWidth={2.2} className="animate-spin" />
                   ) : (
-                    <CheckCircle2 size={13} strokeWidth={2.2} />
-                  )
-                }
-                label={syncStatus.label}
-                className="max-[699px]:!px-2.5 max-[699px]:!text-[11px]"
-              />
-            )}
+                    <CheckCircle2 size={14} strokeWidth={2.2} />
+                  )}
+                </span>
+              );
+            })()}
 
             {canInstall && (
               <EL01Button
@@ -950,6 +983,49 @@ const ShellContent: React.FC = () => {
                 </GlassMenuPortal>
               </div>
             )}
+          </div>
+          {/* Progressive Liquid Glass Scroll Blur Edge under Title Bar (all screens) */}
+          <div
+            aria-hidden="true"
+            style={{
+              opacity: topBlurProgress > 0.01 ? 1 : 0,
+              transition: 'opacity 160ms ease',
+            }}
+            className={[
+              'pointer-events-none absolute inset-x-0 min-[700px]:-inset-x-3 top-full h-11 z-20',
+              isFullBleedHero ? 'hidden min-[700px]:block' : 'block',
+            ].join(' ')}
+          >
+            <div
+              className="absolute inset-0"
+              style={{
+                backdropFilter: `blur(${(14 * topBlurProgress).toFixed(2)}px) saturate(${(1 + 0.55 * topBlurProgress).toFixed(2)})`,
+                WebkitBackdropFilter: `blur(${(14 * topBlurProgress).toFixed(2)}px) saturate(${(1 + 0.55 * topBlurProgress).toFixed(2)})`,
+                maskImage:
+                  'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 48%, rgba(0,0,0,0.28) 80%, rgba(0,0,0,0) 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 48%, rgba(0,0,0,0.28) 80%, rgba(0,0,0,0) 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-x-0 top-0 h-[72%]"
+              style={{
+                backdropFilter: `blur(calc(var(--blur-bar) * ${topBlurProgress.toFixed(3)})) saturate(${(1 + 0.75 * topBlurProgress).toFixed(2)})`,
+                WebkitBackdropFilter: `blur(calc(var(--blur-bar) * ${topBlurProgress.toFixed(3)})) saturate(${(1 + 0.75 * topBlurProgress).toFixed(2)})`,
+                maskImage:
+                  'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 52%, rgba(0,0,0,0) 100%)',
+                WebkitMaskImage:
+                  'linear-gradient(180deg, #000 0%, rgba(0,0,0,0.82) 52%, rgba(0,0,0,0) 100%)',
+              }}
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                opacity: topBlurProgress,
+                background:
+                  'linear-gradient(180deg, color-mix(in srgb, var(--bg) 78%, transparent) 0%, color-mix(in srgb, var(--bg) 36%, transparent) 58%, transparent 100%)',
+              }}
+            />
           </div>
         </header>
 

@@ -11,6 +11,7 @@ import {
   Eye,
   Footprints,
   History,
+  Loader2,
   Map as MapIcon,
   MapPin,
   Plane,
@@ -156,6 +157,33 @@ function resolveHeroTheme(cover?: string): {
     return { themeVar: 'var(--thm-3)', customGradient: null, imageUrl: cover };
   }
   return { themeVar: 'var(--thm-1)', customGradient: null, imageUrl: null };
+}
+
+function getFittedTripTitleStyle(name: string, isWide: boolean): React.CSSProperties {
+  const len = (name ?? '').trim().length;
+  let fontSize: string;
+  if (isWide) {
+    if (len <= 14) fontSize = 'clamp(26px, 2.6vw, 32px)';
+    else if (len <= 28) fontSize = 'clamp(22px, 2.2vw, 27px)';
+    else if (len <= 44) fontSize = 'clamp(19px, 1.85vw, 23px)';
+    else fontSize = 'clamp(17px, 1.65vw, 20px)';
+  } else {
+    if (len <= 12) fontSize = 'clamp(24px, 6.8vw, 30px)';
+    else if (len <= 24) fontSize = 'clamp(21px, 5.6vw, 26px)';
+    else if (len <= 40) fontSize = 'clamp(18px, 4.6vw, 22px)';
+    else fontSize = 'clamp(16px, 4.1vw, 19px)';
+  }
+
+  return {
+    fontSize,
+    lineHeight: 1.18,
+    fontWeight: 800,
+    display: '-webkit-box',
+    WebkitLineClamp: 2,
+    WebkitBoxOrient: 'vertical',
+    overflow: 'hidden',
+    overflowWrap: 'anywhere',
+  };
 }
 
 type TripSection = 'itinerary' | 'checklist' | 'notes';
@@ -995,24 +1023,20 @@ export const TripDetailPage: React.FC = () => {
 
       {/* Phone (< 700px): Single column layout; section switches via highlighted top summary cards */}
       <div className="relative z-10 flex flex-col gap-4 min-[700px]:hidden">
-        <div
-          className={
-            trip.cloudId
-              ? 'flex flex-wrap items-start justify-between gap-3'
-              : 'flex items-start justify-between gap-3'
-          }
-        >
-          <div className={trip.cloudId ? 'min-w-[min(100%,220px)] flex-1' : 'min-w-0'}>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="title text-[var(--ct)] min-w-0 break-words">{trip.name}</h1>
+        <div className="flex flex-col gap-2">
+          {/* Fitted 1-2 line Trip Name */}
+          <h1
+            className="text-[var(--ct)] min-w-0"
+            style={getFittedTripTitleStyle(trip.name, false)}
+          >
+            {trip.name}
+          </h1>
+
+          {/* Uniform row for both shared & unshared: meta bottom-aligned on left, vertical Share/Map/Activity on right */}
+          <div className="flex items-stretch justify-between gap-3">
+            <div className="min-w-0 flex-1 flex flex-col gap-1.5">
               {trip.cloudId && (
-                <>
-                  <EL02Chip
-                    tone="accent"
-                    className="!bg-[var(--tint)]"
-                    icon={<Cloud size={11} strokeWidth={2} />}
-                    label="Shared"
-                  />
+                <div className="flex items-center gap-2 flex-wrap">
                   {(role === 'viewer' || role === 'editor') && (
                     <EL02Chip
                       tone={role === 'editor' ? 'accent' : 'neutral'}
@@ -1041,63 +1065,108 @@ export const TripDetailPage: React.FC = () => {
                     }
                     ariaLabel="Open trip members and roles"
                   />
-                </>
+                </div>
+              )}
+
+              {(heroMeta.destinationText || heroMeta.dateText || timeZoneInfo) && (
+                <div className="mt-auto pb-0.5 flex flex-col gap-1.5 text-[13px] font-medium text-[var(--ct2)]">
+                  {heroMeta.destinationText && (
+                    <p className="flex items-center gap-1.5 min-w-0 leading-snug">
+                      <MapPin
+                        size={14}
+                        strokeWidth={2.1}
+                        className="shrink-0 text-[var(--accent)]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{heroMeta.destinationText}</span>
+                    </p>
+                  )}
+                  {heroMeta.dateText && (
+                    <p className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums">
+                      <Calendar
+                        size={14}
+                        strokeWidth={2.1}
+                        className="shrink-0 text-[var(--accent)]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{heroMeta.dateText}</span>
+                    </p>
+                  )}
+                  {timeZoneInfo && (
+                    <p
+                      className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums"
+                      title={timeZoneInfo.ianaZone ?? undefined}
+                    >
+                      <Clock
+                        size={14}
+                        strokeWidth={2.1}
+                        className="shrink-0 text-[var(--accent)]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{timeZoneInfo.fullLabel}</span>
+                    </p>
+                  )}
+                </div>
               )}
             </div>
-            {(heroMeta.destinationText || heroMeta.dateText || timeZoneInfo) && (
-              <div className="mt-1.5 flex flex-col gap-1 text-[13px] font-medium text-[var(--ct2)]">
-                {heroMeta.destinationText && (
-                  <p className="flex items-center gap-1.5 min-w-0 leading-snug">
-                    <MapPin
-                      size={13.5}
-                      strokeWidth={2.1}
-                      className="shrink-0 text-[var(--accent)]"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{heroMeta.destinationText}</span>
-                  </p>
-                )}
-                {heroMeta.dateText && (
-                  <p className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums">
-                    <Calendar
-                      size={13.5}
-                      strokeWidth={2.1}
-                      className="shrink-0 text-[var(--accent)]"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{heroMeta.dateText}</span>
-                  </p>
-                )}
-                {timeZoneInfo && (
-                  <p
-                    className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums"
-                    title={timeZoneInfo.ianaZone ?? undefined}
-                  >
-                    <Clock
-                      size={13.5}
-                      strokeWidth={2.1}
-                      className="shrink-0 text-[var(--accent)]"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{timeZoneInfo.fullLabel}</span>
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap shrink-0 max-w-full">
-            {trip.cloudId && (
-              <EL01Button
-                variant="glass"
-                size="sm"
-                aria-label="Activity and comments"
-                startIcon={<History size={14} strokeWidth={2} />}
-                onClick={() => setActivitySheetOpen(true)}
+            {/* Vertical right-aligned action stack: Share, Map, Activity (uniform for shared & unshared) */}
+            <div className="flex flex-col items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                aria-label={trip.cloudId ? 'Shared trip — manage sharing' : 'Share trip'}
+                title={trip.cloudId ? 'Shared trip — manage sharing' : 'Share trip'}
+                disabled={syncing}
+                onClick={() => void handleShareClick()}
+                className={[
+                  'touch-target-44 inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer disabled:opacity-50',
+                  trip.cloudId
+                    ? 'bg-[var(--tint)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_28%,transparent)]'
+                    : 'glass g-sec text-[var(--ct)] border-0',
+                ].join(' ')}
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <span>Activity</span>
-                  {getThreadCommentStats(
+                {syncing ? (
+                  <Loader2 size={14} strokeWidth={2.2} className="animate-spin" />
+                ) : trip.cloudId ? (
+                  <Cloud size={15} strokeWidth={2.1} />
+                ) : (
+                  <Share2 size={14} strokeWidth={2.1} />
+                )}
+              </button>
+
+              <button
+                type="button"
+                aria-label="Open trip map"
+                title="Map"
+                onClick={() => navigate(`/map?tripId=${trip.id}`)}
+                className="touch-target-44 glass g-sec inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 text-[var(--ct)] border-0 transition-transform duration-150 active:scale-95 cursor-pointer"
+              >
+                <MapIcon size={14} strokeWidth={2.1} />
+              </button>
+
+              <button
+                type="button"
+                aria-label="Activity and comments"
+                title={
+                  trip.cloudId
+                    ? 'Activity and comments'
+                    : 'Share trip to enable activity & comments'
+                }
+                onClick={() => {
+                  if (trip.cloudId) {
+                    setActivitySheetOpen(true);
+                  } else {
+                    setToastMessage('Share this trip to unlock live activity & comments.');
+                  }
+                }}
+                className={[
+                  'touch-target-44 relative glass g-sec inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 border-0 transition-transform duration-150 active:scale-95 cursor-pointer',
+                  trip.cloudId ? 'text-[var(--ct)]' : 'text-[var(--ct2)] opacity-75',
+                ].join(' ')}
+              >
+                <History size={14} strokeWidth={2.1} />
+                {trip.cloudId &&
+                  getThreadCommentStats(
                     tripComments,
                     trip.cloudId,
                     'trip',
@@ -1106,37 +1175,11 @@ export const TripDetailPage: React.FC = () => {
                   ).hasUnread && (
                     <span
                       aria-label="Unread comments"
-                      className="w-1.5 h-1.5 rounded-full bg-[var(--danger)] shrink-0"
+                      className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--danger)] ring-2 ring-[var(--bg)]"
                     />
                   )}
-                </span>
-              </EL01Button>
-            )}
-
-            <EL01Button
-              variant={trip.cloudId ? 'tinted' : 'glass'}
-              size="sm"
-              loading={syncing}
-              startIcon={
-                trip.cloudId ? (
-                  <Cloud size={14} strokeWidth={2} />
-                ) : (
-                  <Share2 size={14} strokeWidth={2} />
-                )
-              }
-              onClick={() => void handleShareClick()}
-            >
-              {trip.cloudId ? 'Shared' : 'Share'}
-            </EL01Button>
-
-            <EL01Button
-              variant="glass"
-              size="sm"
-              startIcon={<MapIcon size={14} strokeWidth={2} />}
-              onClick={() => navigate(`/map?tripId=${trip.id}`)}
-            >
-              Map
-            </EL01Button>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1238,19 +1281,21 @@ export const TripDetailPage: React.FC = () => {
               </>
             )}
 
-            <div className="relative z-10 flex flex-col gap-5">
-              <div className="flex items-start justify-between gap-4 flex-wrap">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h1 className="title text-[var(--ct)]">{trip.name}</h1>
+            <div className="relative z-10 flex flex-col gap-4">
+              <div className="flex flex-col gap-2.5">
+                {/* Fitted 1-2 line Trip Name */}
+                <h1
+                  className="text-[var(--ct)] min-w-0"
+                  style={getFittedTripTitleStyle(trip.name, true)}
+                >
+                  {trip.name}
+                </h1>
+
+                {/* Uniform row for both shared & unshared: meta bottom-aligned on left, vertical Share/Map/Activity on right */}
+                <div className="flex items-stretch justify-between gap-4">
+                  <div className="min-w-0 flex-1 flex flex-col gap-2">
                     {trip.cloudId && (
-                      <>
-                        <EL02Chip
-                          tone="accent"
-                          className="!bg-[var(--tint)]"
-                          icon={<Cloud size={12} strokeWidth={2} />}
-                          label="Shared"
-                        />
+                      <div className="flex items-center gap-2 flex-wrap">
                         {(role === 'viewer' || role === 'editor') && (
                           <EL02Chip
                             tone={role === 'editor' ? 'accent' : 'neutral'}
@@ -1279,75 +1324,125 @@ export const TripDetailPage: React.FC = () => {
                           }
                           ariaLabel="Open trip members and roles"
                         />
-                      </>
+                      </div>
+                    )}
+
+                    {(heroMeta.destinationText || heroMeta.dateText || timeZoneInfo) && (
+                      <div className="mt-auto pb-1 flex flex-col gap-1.5 text-[14px] font-medium text-[var(--ct2)]">
+                        {heroMeta.destinationText && (
+                          <p className="flex items-center gap-1.5 min-w-0 leading-snug">
+                            <MapPin
+                              size={14}
+                              strokeWidth={2.1}
+                              className="shrink-0 text-[var(--accent)]"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{heroMeta.destinationText}</span>
+                          </p>
+                        )}
+                        {heroMeta.dateText && (
+                          <p className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums">
+                            <Calendar
+                              size={14}
+                              strokeWidth={2.1}
+                              className="shrink-0 text-[var(--accent)]"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{heroMeta.dateText}</span>
+                          </p>
+                        )}
+                        {timeZoneInfo && (
+                          <p
+                            className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums"
+                            title={timeZoneInfo.ianaZone ?? undefined}
+                          >
+                            <Clock
+                              size={14}
+                              strokeWidth={2.1}
+                              className="shrink-0 text-[var(--accent)]"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{timeZoneInfo.fullLabel}</span>
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
-                  {(heroMeta.destinationText || heroMeta.dateText || timeZoneInfo) && (
-                    <div className="mt-1.5 flex flex-col gap-1 text-[14px] font-medium text-[var(--ct2)]">
-                      {heroMeta.destinationText && (
-                        <p className="flex items-center gap-1.5 min-w-0 leading-snug">
-                          <MapPin
-                            size={14}
-                            strokeWidth={2.1}
-                            className="shrink-0 text-[var(--accent)]"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{heroMeta.destinationText}</span>
-                        </p>
+
+                  {/* Vertical right-aligned action stack: Share, Map, Activity */}
+                  <div className="flex flex-col items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      aria-label={trip.cloudId ? 'Shared trip — manage sharing' : 'Share trip'}
+                      title={trip.cloudId ? 'Shared trip — manage sharing' : 'Share trip'}
+                      disabled={syncing}
+                      onClick={() => void handleShareClick()}
+                      className={[
+                        'touch-target-44 inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer disabled:opacity-50',
+                        trip.cloudId
+                          ? 'bg-[var(--tint)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_28%,transparent)]'
+                          : 'glass g-sec text-[var(--ct)] border-0',
+                      ].join(' ')}
+                    >
+                      {syncing ? (
+                        <Loader2 size={15} strokeWidth={2.2} className="animate-spin" />
+                      ) : trip.cloudId ? (
+                        <Cloud size={16} strokeWidth={2.1} />
+                      ) : (
+                        <Share2 size={15} strokeWidth={2.1} />
                       )}
-                      {heroMeta.dateText && (
-                        <p className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums">
-                          <Calendar
-                            size={14}
-                            strokeWidth={2.1}
-                            className="shrink-0 text-[var(--accent)]"
-                            aria-hidden="true"
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label="Open trip map"
+                      title="View Map"
+                      onClick={() => navigate(`/map?tripId=${trip.id}`)}
+                      className="touch-target-44 glass g-sec inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 text-[var(--ct)] border-0 transition-transform duration-150 active:scale-95 cursor-pointer"
+                    >
+                      <MapIcon size={15} strokeWidth={2.1} />
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label="Activity and comments"
+                      title={
+                        trip.cloudId
+                          ? 'Activity and comments'
+                          : 'Share trip to enable activity & comments'
+                      }
+                      onClick={() => {
+                        if (trip.cloudId) {
+                          setActivitySheetOpen(true);
+                        } else {
+                          setToastMessage('Share this trip to unlock live activity & comments.');
+                        }
+                      }}
+                      className={[
+                        'touch-target-44 relative glass g-sec inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 border-0 transition-transform duration-150 active:scale-95 cursor-pointer',
+                        trip.cloudId ? 'text-[var(--ct)]' : 'text-[var(--ct2)] opacity-75',
+                      ].join(' ')}
+                    >
+                      <History size={15} strokeWidth={2.1} />
+                      {trip.cloudId &&
+                        getThreadCommentStats(
+                          tripComments,
+                          trip.cloudId,
+                          'trip',
+                          trip.cloudId,
+                          user?.uid
+                        ).hasUnread && (
+                          <span
+                            aria-label="Unread comments"
+                            className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--danger)] ring-2 ring-[var(--elevated)]"
                           />
-                          <span className="truncate">{heroMeta.dateText}</span>
-                        </p>
-                      )}
-                      {timeZoneInfo && (
-                        <p
-                          className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums"
-                          title={timeZoneInfo.ianaZone ?? undefined}
-                        >
-                          <Clock
-                            size={14}
-                            strokeWidth={2.1}
-                            className="shrink-0 text-[var(--accent)]"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{timeZoneInfo.fullLabel}</span>
-                        </p>
-                      )}
-                    </div>
-                  )}
+                        )}
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                  <EL01Button
-                    variant="primary"
-                    size="sm"
-                    loading={syncing}
-                    startIcon={
-                      trip.cloudId ? (
-                        <Cloud size={16} strokeWidth={2} />
-                      ) : (
-                        <Share2 size={16} strokeWidth={2} />
-                      )
-                    }
-                    onClick={() => void handleShareClick()}
-                  >
-                    {trip.cloudId ? 'Shared' : 'Share'}
-                  </EL01Button>
-                  <EL01Button
-                    variant="glass"
-                    size="sm"
-                    startIcon={<MapIcon size={16} strokeWidth={2} />}
-                    onClick={() => navigate(`/map?tripId=${trip.id}`)}
-                  >
-                    View Map
-                  </EL01Button>
+                {/* Secondary quick actions */}
+                <div className="flex items-center gap-2 flex-wrap pt-0.5">
                   <EL01Button
                     variant="glass"
                     size="sm"

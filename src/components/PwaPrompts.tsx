@@ -200,6 +200,21 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             if (reg.waiting) {
               setUpdateAvailable(true);
               setNeedRefresh(true); // open centered update dialog when a waiting SW is ready
+            } else if (reg.installing) {
+              const installingWorker = reg.installing;
+              const onStateChange = () => {
+                if (
+                  installingWorker.state === 'installed' &&
+                  navigator.serviceWorker.controller &&
+                  isMountedRef.current
+                ) {
+                  setUpdateAvailable(true);
+                  setNeedRefresh(true);
+                  setUpdateStatus('available');
+                  installingWorker.removeEventListener('statechange', onStateChange);
+                }
+              };
+              installingWorker.addEventListener('statechange', onStateChange);
             }
             setLastCheckedAt(new Date());
             setUpdateStatus('available');
@@ -218,6 +233,7 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       if (needRefreshRef.current || updateAvailableRef.current) {
         if (isMountedRef.current) {
+          setNeedRefresh(true);
           setUpdateStatus('available');
         }
         return 'available';
@@ -287,25 +303,30 @@ export const PwaUpdatePrompt: React.FC = () => {
       compact
       showCloseButton={false}
       maxWidth={380}
-      headerIcon={<Smartphone size={18} strokeWidth={2} />}
+      headerIcon={
+        <EL14IconTile>
+          <Smartphone size={18} strokeWidth={2} />
+        </EL14IconTile>
+      }
       title="Update available"
+      subtitle="A new version is ready to install"
       footer={
-        <>
-          <EL01Button variant="glass" onClick={dismissRefresh}>
+        <div className="grid grid-cols-2 gap-2.5 w-full">
+          <EL01Button variant="glass" fullWidth onClick={dismissRefresh}>
             Later
           </EL01Button>
           <EL01Button
             variant="primary"
+            fullWidth
             onClick={() => updateServiceWorker(true)}
           >
             Update
           </EL01Button>
-        </>
+        </div>
       }
     >
       <p className="text-[14px] text-[var(--ct2)] leading-relaxed py-1">
-        A new version of Tripmate is ready to install. Choose{' '}
-        <strong className="text-[var(--ct)]">Update</strong> to reload now, or{' '}
+        Choose <strong className="text-[var(--ct)]">Update</strong> to reload now, or{' '}
         <strong className="text-[var(--ct)]">Later</strong> to keep it in Notifications.
       </p>
     </EL15GlassDialog>

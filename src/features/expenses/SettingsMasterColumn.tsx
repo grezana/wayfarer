@@ -63,6 +63,7 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
     accentPaletteId,
     materialYouEnabled,
     glassIntensity,
+    glassOpacity,
   } = useThemePreference();
   const { defaultCurrency } = useCurrencyPreference();
   const { trips } = useTrips();
@@ -141,7 +142,7 @@ export const SettingsMasterColumn: React.FC<SettingsMasterColumnProps> = ({
     {
       id: 'appearance',
       title: 'Appearance',
-      subtitle: `${modeLabel} · ${activeDarkLabel} · ${themeLabel} · ${glassIntensity}% blur`,
+      subtitle: `${modeLabel} · ${activeDarkLabel} · ${themeLabel} · ${glassIntensity}% blur · ${glassOpacity}% opacity`,
       icon: <Palette size={18} strokeWidth={2} />,
       tileColor: 'var(--thm-6, #6A1B9A)',
       path: '/settings/appearance',
