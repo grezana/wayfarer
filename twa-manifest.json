@@ -1,5 +1,5 @@
 {
-  "host": "<my-domain>",
+  "host": "https://wayfarer-jh7ubg.fly.dev/",
   "name": "Tripmate",
   "launcherName": "Tripmate",
   "packageId": "app.tripmate.twa",
@@ -14,22 +14,22 @@
   "backgroundColor": "#000000",
   "enableNotifications": true,
   "fallbackType": "customtabs",
-  "iconUrl": "https://<my-domain>/pwa-512x512.png",
-  "maskableIconUrl": "https://<my-domain>/pwa-maskable-512x512.png",
-  "monochromeIconUrl": "https://<my-domain>/monochrome-512.svg",
+  "iconUrl": "https://https://wayfarer-jh7ubg.fly.dev/pwa-512x512.png",
+  "maskableIconUrl": "https://wayfarer-jh7ubg.fly.dev/pwa-maskable-512x512.png",
+  "monochromeIconUrl": "https://wayfarer-jh7ubg.fly.dev/monochrome-512.svg",
   "splashScreenFadeOutDuration": 300,
   "shortcuts": [
     {
       "name": "Add expense",
       "short_name": "Expense",
       "url": "/?action=add-expense",
-      "chosenIconUrl": "https://<my-domain>/pwa-192x192.png"
+      "chosenIconUrl": "https://wayfarer-jh7ubg.fly.dev/pwa-192x192.png"
     },
     {
       "name": "New trip",
       "short_name": "New trip",
       "url": "/?action=new-trip",
-      "chosenIconUrl": "https://<my-domain>/pwa-192x192.png"
+      "chosenIconUrl": "https://wayfarer-jh7ubg.fly.dev/pwa-192x192.png"
     }
   ]
 }

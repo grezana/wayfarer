@@ -4,7 +4,7 @@ import WebKit
 // Thin iOS WKWebView wrapper (Snippet F) with optional JS bridge for theme/status-bar sync.
 final class WebViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
   private var web: WKWebView!
-  private let home = URL(string: "https://<my-domain>/?source=ios")!
+  private let home = URL(string: "https://wayfarer-jh7ubg.fly.dev/?source=ios")!
   private var statusBarStyle: UIStatusBarStyle = .lightContent
 
   deinit {
