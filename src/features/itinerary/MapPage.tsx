@@ -464,7 +464,21 @@ export const MapPage: React.FC = () => {
 
   const [selectedDay, setSelectedDay] = useState<number | 'all'>(1);
   const [selectedPlaceId, setSelectedPlaceId] = useState<number | null>(null);
-  const [mobileSheetExpanded, setMobileSheetExpanded] = useState(true);
+  const [mobileSheetDetent, setMobileSheetDetent] = useState<'collapsed' | 'half' | 'full'>('half');
+  const [sheetDragDeltaY, setSheetDragDeltaY] = useState(0);
+  const [isSheetDragging, setIsSheetDragging] = useState(false);
+  const routeSheetRef = useRef<HTMLElement | null>(null);
+  const routeSheetHeaderRef = useRef<HTMLButtonElement | null>(null);
+  const sheetSuppressClickRef = useRef(false);
+  const sheetDragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startTime: number;
+    startHeight: number;
+    minHeight: number;
+    viewportHeight: number;
+    captured: boolean;
+  } | null>(null);
 
   const totalDays = useMemo(() => {
     if (!activeTrip) return 1;
@@ -740,6 +754,9 @@ export const MapPage: React.FC = () => {
                 onClick={() => {
                   if (place.id !== undefined) {
                     setSelectedPlaceId(place.id);
+                    if (mobileSheetDetent === 'full') {
+                      setMobileSheetDetent('half');
+                    }
                   }
                 }}
                 style={
@@ -887,73 +904,227 @@ export const MapPage: React.FC = () => {
           )}
         </EL05Card>
 
-        {/* Phone (< 700px): Docked full-screen Glass Route Sheet above floating bottom TabBar */}
-        <section
-          aria-label="Route stops sheet"
-          className="min-[700px]:hidden fixed inset-x-0 bottom-0 z-20 glass g-sheet soft-shadow rounded-t-[var(--r-sheet)] rounded-b-none overflow-hidden flex flex-col pb-[calc(76px+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
-        >
-          <button
-            type="button"
-            onClick={() => setMobileSheetExpanded((prev) => !prev)}
-            aria-expanded={mobileSheetExpanded}
-            aria-label={mobileSheetExpanded ? 'Collapse route sheet' : 'Expand route sheet'}
-            className="w-full px-4 pt-2.5 pb-2.5 flex flex-col gap-2 cursor-pointer bg-transparent border-0 text-left"
-          >
-            <span className="w-9 h-1 rounded-full bg-[var(--ct3)] self-center" aria-hidden="true" />
+        {/* Phone (< 700px): Pull-up / pull-down Glass Route Sheet (collapsed, half, full screen) */}
+        {(() => {
+          const isFull = mobileSheetDetent === 'full';
+          const isCollapsed = mobileSheetDetent === 'collapsed';
+          const dragState = sheetDragRef.current;
 
-            <div className="w-full flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <span className="caption font-bold uppercase tracking-wide truncate">
-                  {routeHeaderTitle}
-                </span>
-                {mobileSheetExpanded ? (
-                  <ChevronDown size={15} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
-                ) : (
-                  <ChevronUp size={15} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
-                )}
-              </div>
+          const liveHeightPx =
+            isSheetDragging && dragState
+              ? Math.max(
+                  dragState.minHeight,
+                  Math.min(dragState.viewportHeight, dragState.startHeight - sheetDragDeltaY)
+                )
+              : null;
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {typeof selectedDay === 'number' && selectedDay > 0 && selectedDayWeather && (
-                  <WeatherChip
-                    weather={selectedDayWeather}
-                    dateISO={selectedDayIsoDate}
-                    isOffline={isWeatherOffline}
-                    isRefreshing={isWeatherRefreshing}
-                    compact
-                  />
-                )}
-                {!canEdit && (
-                  <EL02Chip
-                    tone="neutral"
-                    className="!bg-[var(--field)]"
-                    icon={<Eye size={11} strokeWidth={2.2} />}
-                    label="View only"
-                  />
-                )}
-                <EL02Chip
-                  tone="accent"
-                  className="!bg-[var(--tint)]"
-                  label={
-                    <span className="tabular-nums">
-                      {filteredPlaces.length} {filteredPlaces.length === 1 ? 'stop' : 'stops'}
+          const fullProgress =
+            isSheetDragging && dragState && liveHeightPx !== null
+              ? Math.max(
+                  0,
+                  Math.min(
+                    1,
+                    (liveHeightPx - dragState.viewportHeight * 0.52) /
+                      Math.max(120, dragState.viewportHeight * 0.48)
+                  )
+                )
+              : isFull
+                ? 1
+                : 0;
+
+          const elevatedFullLayer = isFull || fullProgress > 0.25;
+          const borderRadiusPx = Math.round(36 * (1 - fullProgress));
+
+          const handleSheetPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            const sheetEl = routeSheetRef.current;
+            const headerEl = routeSheetHeaderRef.current;
+            if (!sheetEl || !headerEl) return;
+            const viewportHeight =
+              window.visualViewport?.height ?? window.innerHeight ?? 760;
+            const startHeight = sheetEl.getBoundingClientRect().height;
+            const headerHeight = headerEl.getBoundingClientRect().height;
+            const bottomNavPad = elevatedFullLayer ? 24 : 84;
+
+            sheetDragRef.current = {
+              pointerId: e.pointerId,
+              startY: e.clientY,
+              startTime: Date.now(),
+              startHeight,
+              minHeight: Math.max(96, headerHeight + bottomNavPad),
+              viewportHeight,
+              captured: false,
+            };
+          };
+
+          const handleSheetPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+            const state = sheetDragRef.current;
+            if (!state || state.pointerId !== e.pointerId) return;
+            const rawDelta = e.clientY - state.startY;
+            if (!state.captured && Math.abs(rawDelta) > 6) {
+              state.captured = true;
+              setIsSheetDragging(true);
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+            }
+            if (state.captured) {
+              setSheetDragDeltaY(rawDelta);
+            }
+          };
+
+          const handleSheetPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+            const state = sheetDragRef.current;
+            if (!state || state.pointerId !== e.pointerId) return;
+            const rawDelta = e.clientY - state.startY;
+            const elapsed = Math.max(1, Date.now() - state.startTime);
+            const velocity = rawDelta / elapsed; // + down, - up
+            const wasCaptured = state.captured;
+
+            sheetDragRef.current = null;
+            setIsSheetDragging(false);
+            setSheetDragDeltaY(0);
+
+            if (wasCaptured) {
+              sheetSuppressClickRef.current = true;
+              window.requestAnimationFrame(() => {
+                sheetSuppressClickRef.current = false;
+              });
+              try {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              } catch {
+                // ignore
+              }
+
+              if (rawDelta < -180 || velocity < -0.95) {
+                setMobileSheetDetent('full');
+              } else if (rawDelta > 200 || velocity > 0.95) {
+                setMobileSheetDetent('collapsed');
+              } else if (rawDelta < -52 || velocity < -0.4) {
+                setMobileSheetDetent((prev) => (prev === 'collapsed' ? 'half' : 'full'));
+              } else if (rawDelta > 52 || velocity > 0.4) {
+                setMobileSheetDetent((prev) => (prev === 'full' ? 'half' : 'collapsed'));
+              }
+            }
+          };
+
+          return (
+            <section
+              ref={routeSheetRef}
+              aria-label="Route stops sheet"
+              style={{
+                height:
+                  liveHeightPx !== null
+                    ? `${liveHeightPx}px`
+                    : isFull
+                      ? '100dvh'
+                      : undefined,
+                maxHeight: isFull || liveHeightPx !== null ? '100dvh' : 'calc(52dvh + 76px)',
+                borderTopLeftRadius: `${borderRadiusPx}px`,
+                borderTopRightRadius: `${borderRadiusPx}px`,
+                paddingTop:
+                  fullProgress > 0.01
+                    ? `calc(var(--sat, 0px) * ${fullProgress.toFixed(3)})`
+                    : undefined,
+                paddingBottom: elevatedFullLayer
+                  ? 'max(20px, var(--sab, 0px))'
+                  : 'calc(76px + var(--sab, 0px))',
+                zIndex: elevatedFullLayer ? 50 : 20,
+                transition: isSheetDragging
+                  ? 'none'
+                  : 'height var(--t-page) var(--spring-press), max-height var(--t-page) var(--spring-press), border-radius var(--t-page) var(--spring-press), padding-top var(--t-page) var(--spring-press), padding-bottom var(--t-page) var(--spring-press)',
+              }}
+              className="min-[700px]:hidden fixed inset-x-0 bottom-0 glass g-sheet soft-shadow rounded-b-none overflow-hidden flex flex-col pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+            >
+              <button
+                ref={routeSheetHeaderRef}
+                type="button"
+                onPointerDown={handleSheetPointerDown}
+                onPointerMove={handleSheetPointerMove}
+                onPointerUp={handleSheetPointerUp}
+                onPointerCancel={handleSheetPointerUp}
+                onClick={() => {
+                  if (sheetSuppressClickRef.current) return;
+                  setMobileSheetDetent((prev) =>
+                    prev === 'collapsed' ? 'half' : prev === 'full' ? 'half' : 'collapsed'
+                  );
+                }}
+                aria-expanded={!isCollapsed}
+                aria-label={
+                  isFull
+                    ? 'Collapse route sheet'
+                    : isCollapsed
+                      ? 'Expand route sheet'
+                      : 'Pull up for full screen or tap to collapse route sheet'
+                }
+                className="w-full px-4 pt-2.5 pb-2.5 flex flex-col gap-2 shrink-0 touch-none cursor-grab active:cursor-grabbing bg-transparent border-0 text-left"
+              >
+                <span className="w-9 h-1 rounded-full bg-[var(--ct3)] self-center" aria-hidden="true" />
+
+                <div className="w-full flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="caption font-bold uppercase tracking-wide truncate">
+                      {routeHeaderTitle}
                     </span>
-                  }
-                />
-              </div>
-            </div>
-            {timeZoneInfo && (
-              <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--ct2)] tabular-nums truncate">
-                <Clock size={12} strokeWidth={2} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                <span className="truncate">{timeZoneInfo.fullLabel}</span>
-              </div>
-            )}
-          </button>
+                    {isCollapsed ? (
+                      <ChevronUp size={15} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
+                    ) : (
+                      <ChevronDown size={15} strokeWidth={2} className="text-[var(--ct2)] shrink-0" />
+                    )}
+                  </div>
 
-          {mobileSheetExpanded && (
-            <div className="max-h-[30dvh] flex flex-col min-h-0">{routeListBody}</div>
-          )}
-        </section>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {typeof selectedDay === 'number' && selectedDay > 0 && selectedDayWeather && (
+                      <WeatherChip
+                        weather={selectedDayWeather}
+                        dateISO={selectedDayIsoDate}
+                        isOffline={isWeatherOffline}
+                        isRefreshing={isWeatherRefreshing}
+                        compact
+                      />
+                    )}
+                    {!canEdit && (
+                      <EL02Chip
+                        tone="neutral"
+                        className="!bg-[var(--field)]"
+                        icon={<Eye size={11} strokeWidth={2.2} />}
+                        label="View only"
+                      />
+                    )}
+                    <EL02Chip
+                      tone="accent"
+                      className="!bg-[var(--tint)]"
+                      label={
+                        <span className="tabular-nums">
+                          {filteredPlaces.length} {filteredPlaces.length === 1 ? 'stop' : 'stops'}
+                        </span>
+                      }
+                    />
+                  </div>
+                </div>
+                {timeZoneInfo && (
+                  <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--ct2)] tabular-nums truncate">
+                    <Clock size={12} strokeWidth={2} className="shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    <span className="truncate">{timeZoneInfo.fullLabel}</span>
+                  </div>
+                )}
+              </button>
+
+              {(!isCollapsed || isSheetDragging) && (
+                <div
+                  className={[
+                    'flex flex-col min-h-0',
+                    isFull || liveHeightPx !== null ? 'flex-1' : 'max-h-[30dvh]',
+                  ].join(' ')}
+                >
+                  {routeListBody}
+                </div>
+              )}
+            </section>
+          );
+        })()}
 
         {/* Tablet & Desktop Side Pane: Active Trip Card + Numbered Route List with Travel-Time Connectors */}
         <div className="hidden min-[700px]:flex flex-col gap-4 min-h-0">

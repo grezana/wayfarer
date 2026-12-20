@@ -459,10 +459,11 @@ const ShellContent: React.FC = () => {
             aria-hidden="true"
             style={{
               opacity: Math.max(0, 1 - topBlurProgress),
-              background:
-                'linear-gradient(180deg, color-mix(in srgb, var(--bg) 52%, transparent) 0%, color-mix(in srgb, var(--bg) 18%, transparent) 62%, transparent 100%)',
+              background: isTripDetail
+                ? 'linear-gradient(180deg, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0.06) 58%, transparent 100%)'
+                : 'linear-gradient(180deg, color-mix(in srgb, var(--bg) 52%, transparent) 0%, color-mix(in srgb, var(--bg) 18%, transparent) 62%, transparent 100%)',
             }}
-            className="pointer-events-none fixed inset-x-0 top-0 z-20 min-[700px]:hidden h-[max(36px,calc(env(safe-area-inset-top)+20px))]"
+            className="pointer-events-none fixed inset-x-0 top-0 z-20 min-[700px]:hidden h-[max(44px,calc(env(safe-area-inset-top)+24px))]"
           />
         )}
 

@@ -1162,7 +1162,19 @@ export function useTripComments(tripId: number | undefined): TripComment[] {
   const rows = useLiveQuery(async () => {
     if (tripId === undefined) return [] as TripComment[];
     const items = await db.tripComments.where('tripId').equals(tripId).toArray();
-    return items
+    const deduped = new Map<string, TripComment>();
+    const localOnly: TripComment[] = [];
+    for (const item of items) {
+      if (item.cloudId) {
+        const prev = deduped.get(item.cloudId);
+        if (!prev || (item.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) {
+          deduped.set(item.cloudId, item);
+        }
+      } else {
+        localOnly.push(item);
+      }
+    }
+    return [...deduped.values(), ...localOnly]
       .filter((c) => !c.deleted)
       .sort((a, b) => a.createdAt - b.createdAt);
   }, [tripId]);
@@ -1213,19 +1225,42 @@ export function useCommentActions(trip: Trip | undefined) {
     );
 
     const now = Date.now();
-    await db.tripComments.put({
-      cloudId: commentCloudId,
-      tripId: trip.id,
-      targetType,
-      targetId,
-      authorId: user.uid,
-      authorName,
-      authorPhoto: user.photoURL ?? undefined,
-      text: trimmed,
-      createdAt: now,
-      updatedAt: now,
-      updatedBy: user.uid,
-      deleted: false,
+    await db.transaction('rw', db.tripComments, async () => {
+      const existing = await db.tripComments
+        .where('cloudId')
+        .equals(commentCloudId)
+        .toArray();
+      const payload: Omit<TripComment, 'id'> = {
+        cloudId: commentCloudId,
+        tripId: trip.id!,
+        targetType,
+        targetId,
+        authorId: user.uid,
+        authorName,
+        authorPhoto: user.photoURL ?? undefined,
+        text: trimmed,
+        createdAt: now,
+        updatedAt: now,
+        updatedBy: user.uid,
+        deleted: false,
+      };
+      if (existing.length > 0 && existing[0].id !== undefined) {
+        const keepId = existing[0].id;
+        await db.tripComments.update(keepId, {
+          ...payload,
+          id: keepId,
+          createdAt: existing[0].createdAt || now,
+        });
+        const extraIds = existing
+          .slice(1)
+          .map((row) => row.id)
+          .filter((id): id is number => id !== undefined);
+        if (extraIds.length > 0) {
+          await db.tripComments.bulkDelete(extraIds);
+        }
+      } else {
+        await db.tripComments.add(payload);
+      }
     });
   };
 
@@ -1237,10 +1272,31 @@ export function useCommentActions(trip: Trip | undefined) {
       throw new Error('Only the comment author or trip owner can remove this comment.');
     }
 
-    await db.tripComments.update(comment.id, {
-      deleted: true,
-      updatedAt: Date.now(),
-      updatedBy: user.uid,
+    const now = Date.now();
+    await db.transaction('rw', db.tripComments, async () => {
+      const matching = await db.tripComments
+        .where('cloudId')
+        .equals(comment.cloudId!)
+        .toArray();
+      if (matching.length > 0) {
+        await Promise.all(
+          matching
+            .filter((row): row is TripComment & { id: number } => row.id !== undefined)
+            .map((row) =>
+              db.tripComments.update(row.id, {
+                deleted: true,
+                updatedAt: now,
+                updatedBy: user.uid,
+              })
+            )
+        );
+      } else {
+        await db.tripComments.update(comment.id!, {
+          deleted: true,
+          updatedAt: now,
+          updatedBy: user.uid,
+        });
+      }
     });
     await softDeleteTripCommentCloud(trip.cloudId, comment.cloudId, user.uid);
   };

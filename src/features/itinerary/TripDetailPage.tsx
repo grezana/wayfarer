@@ -41,6 +41,7 @@ import {
 } from '../../firebase/syncStatusStore';
 import { useMemberProfiles } from '../../firebase/useMemberProfiles';
 import { useTripPresence } from '../../firebase/useTripPresence';
+import { useThemePreference } from '../../theme/ThemePreferenceContext';
 import {
   EL01Button,
   EL02Chip,
@@ -159,6 +160,93 @@ function resolveHeroTheme(cover?: string): {
   return { themeVar: 'var(--thm-1)', customGradient: null, imageUrl: null };
 }
 
+const heroLuminanceCache = new Map<string, number>();
+
+function sampleHeroLuminance(img: HTMLImageElement): number | null {
+  try {
+    const width = 32;
+    const height = 24;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return null;
+
+    const targetRatio = width / height;
+    const imgRatio = iw / ih;
+    let sx = 0;
+    let sy = 0;
+    let sw = iw;
+    let sh = ih;
+    if (imgRatio > targetRatio) {
+      sw = ih * targetRatio;
+      sx = (iw - sw) / 2;
+    } else {
+      sh = iw / targetRatio;
+      sy = (ih - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
+    // Sample lower-middle region where title/location/date/time sit
+    const { data } = ctx.getImageData(0, 8, width, 12);
+    let totalLum = 0;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 20) continue;
+      totalLum += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255;
+      count += 1;
+    }
+    return count > 0 ? totalLum / count : null;
+  } catch {
+    return null;
+  }
+}
+
+function useHeroImageTextTone(imageUrl: string | null): 'light' | 'dark' | null {
+  const [luminance, setLuminance] = useState<number | null>(() =>
+    imageUrl ? heroLuminanceCache.get(imageUrl) ?? null : null
+  );
+
+  useEffect(() => {
+    if (!imageUrl) {
+      setLuminance(null);
+      return;
+    }
+    const cached = heroLuminanceCache.get(imageUrl);
+    if (cached !== undefined) {
+      setLuminance(cached);
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      if (cancelled) return;
+      const lum = sampleHeroLuminance(img);
+      if (lum !== null) {
+        heroLuminanceCache.set(imageUrl, lum);
+        setLuminance(lum);
+      }
+    };
+    img.onerror = () => {
+      if (!cancelled) setLuminance(null);
+    };
+    img.src = imageUrl;
+    return () => {
+      cancelled = true;
+    };
+  }, [imageUrl]);
+
+  if (!imageUrl) return null;
+  // Exceptionally bright snow/white sky images use dark ink; all others use crisp white ink
+  return luminance !== null && luminance > 0.72 ? 'dark' : 'light';
+}
+
 function getFittedTripTitleStyle(name: string, isWide: boolean): React.CSSProperties {
   const len = (name ?? '').trim().length;
   let fontSize: string;
@@ -207,6 +295,7 @@ export const TripDetailPage: React.FC = () => {
   } = useTrip(numericTripId);
   const { updateTrip } = useTrips();
   const { user, signingIn, syncing, signInWithGoogle, shareTrip } = useAuth();
+  const { glassIntensity, glassOpacity, resolvedMode } = useThemePreference();
   const { defaultCurrency } = useCurrencyPreference();
   const {
     places,
@@ -229,6 +318,33 @@ export const TripDetailPage: React.FC = () => {
 
   const [section, setSection] = useState<TripSection>('itinerary');
   const [selectedDay, setSelectedDay] = useState<number>(1);
+  const [heroScrollProgress, setHeroScrollProgress] = useState(0);
+  const resolvedHeroUrl = resolveHeroTheme(trip?.cover).imageUrl;
+  const heroTextTone = useHeroImageTextTone(resolvedHeroUrl);
+
+  useEffect(() => {
+    const scrollEl = document.getElementById('app-scroll');
+    if (!scrollEl) return;
+
+    let rafId: number | null = null;
+    const syncHeroBlur = () => {
+      rafId = null;
+      const y = Math.max(0, scrollEl.scrollTop);
+      const next = Math.round(Math.min(1, y / 160) * 100) / 100;
+      setHeroScrollProgress((prev) => (prev === next ? prev : next));
+    };
+
+    syncHeroBlur();
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(syncHeroBlur);
+    };
+    scrollEl.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      scrollEl.removeEventListener('scroll', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [numericTripId]);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -610,6 +726,94 @@ export const TripDetailPage: React.FC = () => {
   const heroMeta = formatHeroMeta(trip.destination, trip.startDate, trip.endDate);
   const ideasCount = places.filter((p) => p.day === 0).length;
 
+  const blurFactor = Math.max(0, glassIntensity) / 100;
+  const heroBtnBlurPx = Math.round(32 * blurFactor);
+  const heroBtnSaturate =
+    glassIntensity <= 0 ? 1 : Number((1 + 0.85 * Math.min(1.25, blurFactor)).toFixed(2));
+  const heroBtnBackdrop =
+    heroBtnBlurPx > 0 ? `blur(${heroBtnBlurPx}px) saturate(${heroBtnSaturate})` : 'none';
+  const opacityFactor = Math.max(0, Math.min(1, glassOpacity / 100));
+
+  const heroOverlayGlassStyle: React.CSSProperties = hero.imageUrl
+    ? heroTextTone === 'dark'
+      ? {
+          backgroundColor: `rgba(255, 255, 255, ${(opacityFactor * 0.56).toFixed(3)})`,
+          color: '#0F172A',
+          border: '1px solid rgba(255, 255, 255, 0.54)',
+          backdropFilter: heroBtnBackdrop,
+          WebkitBackdropFilter: heroBtnBackdrop,
+          boxShadow:
+            'inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 4px 12px rgba(15, 23, 42, 0.08)',
+        }
+      : {
+          backgroundColor: `rgba(18, 22, 32, ${(opacityFactor * 0.42).toFixed(3)})`,
+          color: '#FFFFFF',
+          border: '1px solid rgba(255, 255, 255, 0.24)',
+          backdropFilter: heroBtnBackdrop,
+          WebkitBackdropFilter: heroBtnBackdrop,
+          boxShadow:
+            'inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.18)',
+        }
+    : resolvedMode === 'light'
+      ? {
+          backgroundColor: `rgba(255, 255, 255, ${(opacityFactor * 0.50).toFixed(3)})`,
+          color: 'var(--ct)',
+          border: '1px solid rgba(15, 23, 42, 0.08)',
+          backdropFilter: heroBtnBackdrop,
+          WebkitBackdropFilter: heroBtnBackdrop,
+          boxShadow:
+            'inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 4px 12px -2px rgba(15, 23, 42, 0.08)',
+        }
+      : {
+          backgroundColor: `rgba(38, 42, 54, ${(opacityFactor * 0.50).toFixed(3)})`,
+          color: 'var(--ct)',
+          border: '1px solid rgba(255, 255, 255, 0.16)',
+          backdropFilter: heroBtnBackdrop,
+          WebkitBackdropFilter: heroBtnBackdrop,
+          boxShadow:
+            'inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.28)',
+        };
+
+  const heroSharedBtnStyle: React.CSSProperties =
+    hero.imageUrl && heroTextTone !== 'dark'
+      ? {
+          backgroundColor: `color-mix(in srgb, var(--accent) ${Math.round(opacityFactor * 76)}%, transparent)`,
+          color: 'var(--on-accent)',
+          border: '1px solid rgba(255, 255, 255, 0.28)',
+          backdropFilter: heroBtnBackdrop,
+          WebkitBackdropFilter: heroBtnBackdrop,
+          boxShadow:
+            'inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 4px 14px rgba(0, 0, 0, 0.16)',
+        }
+      : {
+          backgroundColor: `color-mix(in srgb, var(--accent) ${Math.round(opacityFactor * 22)}%, transparent)`,
+          color: 'var(--accent)',
+          border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
+          backdropFilter: heroBtnBackdrop,
+          WebkitBackdropFilter: heroBtnBackdrop,
+        };
+
+  const heroQuickActionGlassStyle: React.CSSProperties =
+    resolvedMode === 'light'
+      ? {
+          backgroundColor: `rgba(255, 255, 255, ${(opacityFactor * 0.48).toFixed(3)})`,
+          color: 'var(--ct)',
+          border: '1px solid rgba(15, 23, 42, 0.08)',
+          backdropFilter: heroBtnBackdrop,
+          WebkitBackdropFilter: heroBtnBackdrop,
+          boxShadow:
+            'inset 0 1px 0 rgba(255, 255, 255, 0.72), 0 4px 14px -2px rgba(15, 23, 42, 0.08)',
+        }
+      : {
+          backgroundColor: `rgba(38, 42, 54, ${(opacityFactor * 0.50).toFixed(3)})`,
+          color: 'var(--ct)',
+          border: '1px solid rgba(255, 255, 255, 0.16)',
+          backdropFilter: heroBtnBackdrop,
+          WebkitBackdropFilter: heroBtnBackdrop,
+          boxShadow:
+            'inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 14px -2px rgba(0, 0, 0, 0.28)',
+        };
+
   const activeDayIsoDate =
     activeDay > 0 ? getISODateForTripDay(trip.startDate, activeDay) : '';
   const activeDayWeather = activeDayIsoDate
@@ -975,10 +1179,10 @@ export const TripDetailPage: React.FC = () => {
 
   return (
     <div className="relative flex flex-1 flex-col gap-5 pt-[calc(var(--h-topbar)+max(10px,env(safe-area-inset-top))+8px)] min-[700px]:pt-0">
-      {/* Phone (< 700px): Upper trip cover gradient / image backdrop bleeding from y = 0 behind overlay status bar */}
+      {/* Phone (< 700px): Full-color vibrant city cover bleeding from y = 0 behind status bar & blurring on scroll */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 -left-[max(16px,env(safe-area-inset-left))] -right-[max(16px,env(safe-area-inset-right))] h-[calc(280px+env(safe-area-inset-top))] min-[700px]:hidden overflow-hidden"
+        className="pointer-events-none absolute top-0 -left-[max(16px,env(safe-area-inset-left))] -right-[max(16px,env(safe-area-inset-right))] h-[calc(296px+env(safe-area-inset-top))] min-[700px]:hidden overflow-hidden"
       >
         {!hero.imageUrl && (
           <div
@@ -1001,20 +1205,24 @@ export const TripDetailPage: React.FC = () => {
         {hero.imageUrl && (
           <>
             <div
-              className="absolute inset-0 bg-cover bg-center opacity-50 dark:opacity-55"
+              className="absolute inset-0 bg-cover bg-center will-change-transform"
               style={{
                 backgroundImage: `url("${hero.imageUrl}")`,
-                maskImage:
-                  'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.58) 52%, rgba(0,0,0,0) 100%)',
-                WebkitMaskImage:
-                  'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.58) 52%, rgba(0,0,0,0) 100%)',
+                filter:
+                  heroScrollProgress > 0.01
+                    ? `blur(${(heroScrollProgress * 16).toFixed(2)}px) saturate(${(1 + heroScrollProgress * 0.22).toFixed(2)})`
+                    : 'none',
+                transform: `scale(${(1 + heroScrollProgress * 0.08).toFixed(3)})`,
+                transformOrigin: 'center top',
               }}
             />
             <div
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, color-mix(in srgb, var(--bg) 22%, transparent) 0%, color-mix(in srgb, var(--bg) 62%, transparent) 66%, var(--bg) 100%)',
+                  heroTextTone === 'dark'
+                    ? 'linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.24) 40%, color-mix(in srgb, var(--bg) 76%, transparent) 78%, var(--bg) 100%)'
+                    : 'linear-gradient(180deg, rgba(0,0,0,0.14) 0%, rgba(0,0,0,0.06) 28%, rgba(0,0,0,0.46) 64%, color-mix(in srgb, var(--bg) 82%, transparent) 88%, var(--bg) 100%)',
               }}
             />
           </>
@@ -1026,8 +1234,15 @@ export const TripDetailPage: React.FC = () => {
         <div className="flex flex-col gap-2">
           {/* Fitted 1-2 line Trip Name */}
           <h1
-            className="text-[var(--ct)] min-w-0"
-            style={getFittedTripTitleStyle(trip.name, false)}
+            className="min-w-0 transition-colors duration-200"
+            style={{
+              ...getFittedTripTitleStyle(trip.name, false),
+              ...(hero.imageUrl
+                ? heroTextTone === 'dark'
+                  ? { color: '#0F172A', textShadow: '0 1px 10px rgba(255,255,255,0.55)' }
+                  : { color: '#FFFFFF', textShadow: '0 2px 12px rgba(0,0,0,0.52)' }
+                : { color: 'var(--ct)' }),
+            }}
           >
             {trip.name}
           </h1>
@@ -1040,7 +1255,15 @@ export const TripDetailPage: React.FC = () => {
                   {(role === 'viewer' || role === 'editor') && (
                     <EL02Chip
                       tone={role === 'editor' ? 'accent' : 'neutral'}
-                      className={role === 'editor' ? '!bg-[var(--tint)]' : '!bg-[var(--field)]'}
+                      className={
+                        hero.imageUrl
+                          ? heroTextTone === 'dark'
+                            ? '!bg-white/78 !text-[#0F172A] !backdrop-blur-md'
+                            : '!bg-black/42 !text-white !backdrop-blur-md !border !border-white/20'
+                          : role === 'editor'
+                            ? '!bg-[var(--tint)]'
+                            : '!bg-[var(--field)]'
+                      }
                       icon={
                         role === 'viewer' ? (
                           <Eye size={11} strokeWidth={2.2} />
@@ -1055,6 +1278,11 @@ export const TripDetailPage: React.FC = () => {
                     profiles={memberProfiles}
                     currentUid={user?.uid}
                     activeUids={activeUids}
+                    ringColor={
+                      hero.imageUrl && heroTextTone !== 'dark'
+                        ? 'rgba(255,255,255,0.88)'
+                        : undefined
+                    }
                     maxVisible={4}
                     size={24}
                     onClick={() =>
@@ -1069,13 +1297,28 @@ export const TripDetailPage: React.FC = () => {
               )}
 
               {(heroMeta.destinationText || heroMeta.dateText || timeZoneInfo) && (
-                <div className="mt-auto pb-0.5 flex flex-col gap-1.5 text-[13px] font-medium text-[var(--ct2)]">
+                <div
+                  className="mt-auto pb-0.5 flex flex-col gap-1.5 text-[13px] font-semibold transition-colors duration-200"
+                  style={
+                    hero.imageUrl
+                      ? heroTextTone === 'dark'
+                        ? { color: 'rgba(15,23,42,0.88)', textShadow: '0 1px 8px rgba(255,255,255,0.5)' }
+                        : { color: 'rgba(255,255,255,0.95)', textShadow: '0 1px 10px rgba(0,0,0,0.58)' }
+                      : { color: 'var(--ct2)' }
+                  }
+                >
                   {heroMeta.destinationText && (
                     <p className="flex items-center gap-1.5 min-w-0 leading-snug">
                       <MapPin
                         size={14}
-                        strokeWidth={2.1}
-                        className="shrink-0 text-[var(--accent)]"
+                        strokeWidth={2.2}
+                        className="shrink-0"
+                        style={{
+                          color:
+                            hero.imageUrl && heroTextTone !== 'dark'
+                              ? 'color-mix(in srgb, var(--accent) 68%, #FFFFFF)'
+                              : 'var(--accent)',
+                        }}
                         aria-hidden="true"
                       />
                       <span className="truncate">{heroMeta.destinationText}</span>
@@ -1085,8 +1328,14 @@ export const TripDetailPage: React.FC = () => {
                     <p className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums">
                       <Calendar
                         size={14}
-                        strokeWidth={2.1}
-                        className="shrink-0 text-[var(--accent)]"
+                        strokeWidth={2.2}
+                        className="shrink-0"
+                        style={{
+                          color:
+                            hero.imageUrl && heroTextTone !== 'dark'
+                              ? 'color-mix(in srgb, var(--accent) 68%, #FFFFFF)'
+                              : 'var(--accent)',
+                        }}
                         aria-hidden="true"
                       />
                       <span className="truncate">{heroMeta.dateText}</span>
@@ -1099,8 +1348,14 @@ export const TripDetailPage: React.FC = () => {
                     >
                       <Clock
                         size={14}
-                        strokeWidth={2.1}
-                        className="shrink-0 text-[var(--accent)]"
+                        strokeWidth={2.2}
+                        className="shrink-0"
+                        style={{
+                          color:
+                            hero.imageUrl && heroTextTone !== 'dark'
+                              ? 'color-mix(in srgb, var(--accent) 68%, #FFFFFF)'
+                              : 'var(--accent)',
+                        }}
                         aria-hidden="true"
                       />
                       <span className="truncate">{timeZoneInfo.fullLabel}</span>
@@ -1118,12 +1373,8 @@ export const TripDetailPage: React.FC = () => {
                 title={trip.cloudId ? 'Shared trip — manage sharing' : 'Share trip'}
                 disabled={syncing}
                 onClick={() => void handleShareClick()}
-                className={[
-                  'touch-target-44 inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer disabled:opacity-50',
-                  trip.cloudId
-                    ? 'bg-[var(--tint)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_28%,transparent)]'
-                    : 'glass g-sec text-[var(--ct)] border-0',
-                ].join(' ')}
+                style={trip.cloudId ? heroSharedBtnStyle : heroOverlayGlassStyle}
+                className="touch-target-44 inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer disabled:opacity-50"
               >
                 {syncing ? (
                   <Loader2 size={14} strokeWidth={2.2} className="animate-spin" />
@@ -1139,7 +1390,8 @@ export const TripDetailPage: React.FC = () => {
                 aria-label="Open trip map"
                 title="Map"
                 onClick={() => navigate(`/map?tripId=${trip.id}`)}
-                className="touch-target-44 glass g-sec inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 text-[var(--ct)] border-0 transition-transform duration-150 active:scale-95 cursor-pointer"
+                style={heroOverlayGlassStyle}
+                className="touch-target-44 inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer"
               >
                 <MapIcon size={14} strokeWidth={2.1} />
               </button>
@@ -1159,9 +1411,10 @@ export const TripDetailPage: React.FC = () => {
                     setToastMessage('Share this trip to unlock live activity & comments.');
                   }
                 }}
+                style={heroOverlayGlassStyle}
                 className={[
-                  'touch-target-44 relative glass g-sec inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 border-0 transition-transform duration-150 active:scale-95 cursor-pointer',
-                  trip.cloudId ? 'text-[var(--ct)]' : 'text-[var(--ct2)] opacity-75',
+                  'touch-target-44 relative inline-flex items-center justify-center w-8 h-8 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer',
+                  trip.cloudId ? '' : 'opacity-80',
                 ].join(' ')}
               >
                 <History size={14} strokeWidth={2.1} />
@@ -1190,6 +1443,7 @@ export const TripDetailPage: React.FC = () => {
             fullWidth
             startIcon={<WalletCards size={15} strokeWidth={2} />}
             onClick={() => setWalletOpen(true)}
+            style={heroQuickActionGlassStyle}
           >
             Trip Wallet
           </EL01Button>
@@ -1199,6 +1453,7 @@ export const TripDetailPage: React.FC = () => {
             fullWidth
             startIcon={<Award size={15} strokeWidth={2} />}
             onClick={() => setRecapOpen(true)}
+            style={heroQuickActionGlassStyle}
           >
             Trip Recap
           </EL01Button>
@@ -1236,57 +1491,68 @@ export const TripDetailPage: React.FC = () => {
       <div className="hidden min-[700px]:grid grid-cols-1 min-[900px]:grid-cols-[minmax(0,1fr)_300px] min-[1101px]:grid-cols-[minmax(0,1fr)_380px] gap-5 min-[1101px]:gap-7 items-start">
         {/* Main Pane: Hero Card with highlighted 4-up stat tiles + Active Section */}
         <div className="min-w-0 flex flex-col gap-5">
-          <EL05Card className="relative overflow-hidden">
-            {/* Upper trip cover gradient / image wash */}
-            {!hero.imageUrl && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-[170px]"
-                style={{
-                  background: hero.customGradient
-                    ? hero.customGradient
-                    : `linear-gradient(180deg, color-mix(in srgb, ${hero.themeVar} 30%, transparent) 0%, color-mix(in srgb, ${hero.themeVar} 10%, transparent) 58%, transparent 100%)`,
-                  ...(hero.customGradient
-                    ? {
-                        maskImage:
-                          'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.16) 60%, rgba(0,0,0,0) 100%)',
-                        WebkitMaskImage:
-                          'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.16) 60%, rgba(0,0,0,0) 100%)',
-                      }
-                    : {}),
-                }}
-              />
-            )}
-            {hero.imageUrl && (
-              <>
+          <EL05Card padding="none" className="relative overflow-hidden">
+            {/* Upper full-color hero banner matching Trip Card */}
+            <div className="relative p-5 overflow-hidden">
+              {!hero.imageUrl && (
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[210px] bg-cover bg-center opacity-45 dark:opacity-50"
+                  className="pointer-events-none absolute inset-0"
                   style={{
-                    backgroundImage: `url("${hero.imageUrl}")`,
-                    maskImage:
-                      'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.52) 55%, rgba(0,0,0,0) 100%)',
-                    WebkitMaskImage:
-                      'linear-gradient(180deg, rgba(0,0,0,0.98) 0%, rgba(0,0,0,0.52) 55%, rgba(0,0,0,0) 100%)',
+                    background: hero.customGradient
+                      ? hero.customGradient
+                      : `linear-gradient(180deg, color-mix(in srgb, ${hero.themeVar} 30%, transparent) 0%, color-mix(in srgb, ${hero.themeVar} 10%, transparent) 58%, transparent 100%)`,
+                    ...(hero.customGradient
+                      ? {
+                          maskImage:
+                            'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.16) 60%, rgba(0,0,0,0) 100%)',
+                          WebkitMaskImage:
+                            'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.16) 60%, rgba(0,0,0,0) 100%)',
+                        }
+                      : {}),
                   }}
                 />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-[210px]"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, color-mix(in srgb, var(--elevated) 16%, transparent) 0%, color-mix(in srgb, var(--elevated) 55%, transparent) 68%, transparent 100%)',
-                  }}
-                />
-              </>
-            )}
+              )}
+              {hero.imageUrl && (
+                <>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-cover bg-center will-change-transform"
+                    style={{
+                      backgroundImage: `url("${hero.imageUrl}")`,
+                      filter:
+                        heroScrollProgress > 0.01
+                          ? `blur(${(heroScrollProgress * 16).toFixed(2)}px) saturate(${(1 + heroScrollProgress * 0.22).toFixed(2)})`
+                          : 'none',
+                      transform: `scale(${(1 + heroScrollProgress * 0.08).toFixed(3)})`,
+                      transformOrigin: 'center center',
+                    }}
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        heroTextTone === 'dark'
+                          ? 'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.48) 58%, rgba(255,255,255,0.78) 100%)'
+                          : 'linear-gradient(180deg, rgba(0,0,0,0.16) 0%, rgba(0,0,0,0.34) 48%, rgba(0,0,0,0.72) 100%)',
+                    }}
+                  />
+                </>
+              )}
 
-            <div className="relative z-10 flex flex-col gap-4">
-              <div className="flex flex-col gap-2.5">
+              <div className="relative z-10 flex flex-col gap-3">
                 {/* Fitted 1-2 line Trip Name */}
                 <h1
-                  className="text-[var(--ct)] min-w-0"
-                  style={getFittedTripTitleStyle(trip.name, true)}
+                  className="min-w-0 transition-colors duration-200"
+                  style={{
+                    ...getFittedTripTitleStyle(trip.name, true),
+                    ...(hero.imageUrl
+                      ? heroTextTone === 'dark'
+                        ? { color: '#0F172A', textShadow: '0 1px 10px rgba(255,255,255,0.55)' }
+                        : { color: '#FFFFFF', textShadow: '0 2px 12px rgba(0,0,0,0.52)' }
+                      : { color: 'var(--ct)' }),
+                  }}
                 >
                   {trip.name}
                 </h1>
@@ -1299,7 +1565,15 @@ export const TripDetailPage: React.FC = () => {
                         {(role === 'viewer' || role === 'editor') && (
                           <EL02Chip
                             tone={role === 'editor' ? 'accent' : 'neutral'}
-                            className={role === 'editor' ? '!bg-[var(--tint)]' : '!bg-[var(--field)]'}
+                            className={
+                              hero.imageUrl
+                                ? heroTextTone === 'dark'
+                                  ? '!bg-white/78 !text-[#0F172A] !backdrop-blur-md'
+                                  : '!bg-black/42 !text-white !backdrop-blur-md !border !border-white/20'
+                                : role === 'editor'
+                                  ? '!bg-[var(--tint)]'
+                                  : '!bg-[var(--field)]'
+                            }
                             icon={
                               role === 'viewer' ? (
                                 <Eye size={12} strokeWidth={2.2} />
@@ -1314,6 +1588,11 @@ export const TripDetailPage: React.FC = () => {
                           profiles={memberProfiles}
                           currentUid={user?.uid}
                           activeUids={activeUids}
+                          ringColor={
+                            hero.imageUrl && heroTextTone !== 'dark'
+                              ? 'rgba(255,255,255,0.88)'
+                              : undefined
+                          }
                           maxVisible={4}
                           size={28}
                           onClick={() =>
@@ -1328,13 +1607,28 @@ export const TripDetailPage: React.FC = () => {
                     )}
 
                     {(heroMeta.destinationText || heroMeta.dateText || timeZoneInfo) && (
-                      <div className="mt-auto pb-1 flex flex-col gap-1.5 text-[14px] font-medium text-[var(--ct2)]">
+                      <div
+                        className="mt-auto pb-1 flex flex-col gap-1.5 text-[14px] font-semibold transition-colors duration-200"
+                        style={
+                          hero.imageUrl
+                            ? heroTextTone === 'dark'
+                              ? { color: 'rgba(15,23,42,0.88)', textShadow: '0 1px 8px rgba(255,255,255,0.5)' }
+                              : { color: 'rgba(255,255,255,0.95)', textShadow: '0 1px 10px rgba(0,0,0,0.58)' }
+                            : { color: 'var(--ct2)' }
+                        }
+                      >
                         {heroMeta.destinationText && (
                           <p className="flex items-center gap-1.5 min-w-0 leading-snug">
                             <MapPin
                               size={14}
-                              strokeWidth={2.1}
-                              className="shrink-0 text-[var(--accent)]"
+                              strokeWidth={2.2}
+                              className="shrink-0"
+                              style={{
+                                color:
+                                  hero.imageUrl && heroTextTone !== 'dark'
+                                    ? 'color-mix(in srgb, var(--accent) 68%, #FFFFFF)'
+                                    : 'var(--accent)',
+                              }}
                               aria-hidden="true"
                             />
                             <span className="truncate">{heroMeta.destinationText}</span>
@@ -1344,8 +1638,14 @@ export const TripDetailPage: React.FC = () => {
                           <p className="flex items-center gap-1.5 min-w-0 leading-snug tabular-nums">
                             <Calendar
                               size={14}
-                              strokeWidth={2.1}
-                              className="shrink-0 text-[var(--accent)]"
+                              strokeWidth={2.2}
+                              className="shrink-0"
+                              style={{
+                                color:
+                                  hero.imageUrl && heroTextTone !== 'dark'
+                                    ? 'color-mix(in srgb, var(--accent) 68%, #FFFFFF)'
+                                    : 'var(--accent)',
+                              }}
                               aria-hidden="true"
                             />
                             <span className="truncate">{heroMeta.dateText}</span>
@@ -1358,8 +1658,14 @@ export const TripDetailPage: React.FC = () => {
                           >
                             <Clock
                               size={14}
-                              strokeWidth={2.1}
-                              className="shrink-0 text-[var(--accent)]"
+                              strokeWidth={2.2}
+                              className="shrink-0"
+                              style={{
+                                color:
+                                  hero.imageUrl && heroTextTone !== 'dark'
+                                    ? 'color-mix(in srgb, var(--accent) 68%, #FFFFFF)'
+                                    : 'var(--accent)',
+                              }}
                               aria-hidden="true"
                             />
                             <span className="truncate">{timeZoneInfo.fullLabel}</span>
@@ -1377,12 +1683,8 @@ export const TripDetailPage: React.FC = () => {
                       title={trip.cloudId ? 'Shared trip — manage sharing' : 'Share trip'}
                       disabled={syncing}
                       onClick={() => void handleShareClick()}
-                      className={[
-                        'touch-target-44 inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer disabled:opacity-50',
-                        trip.cloudId
-                          ? 'bg-[var(--tint)] text-[var(--accent)] border border-[color-mix(in_srgb,var(--accent)_28%,transparent)]'
-                          : 'glass g-sec text-[var(--ct)] border-0',
-                      ].join(' ')}
+                      style={trip.cloudId ? heroSharedBtnStyle : heroOverlayGlassStyle}
+                      className="touch-target-44 inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer disabled:opacity-50"
                     >
                       {syncing ? (
                         <Loader2 size={15} strokeWidth={2.2} className="animate-spin" />
@@ -1398,7 +1700,8 @@ export const TripDetailPage: React.FC = () => {
                       aria-label="Open trip map"
                       title="View Map"
                       onClick={() => navigate(`/map?tripId=${trip.id}`)}
-                      className="touch-target-44 glass g-sec inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 text-[var(--ct)] border-0 transition-transform duration-150 active:scale-95 cursor-pointer"
+                      style={heroOverlayGlassStyle}
+                      className="touch-target-44 inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer"
                     >
                       <MapIcon size={15} strokeWidth={2.1} />
                     </button>
@@ -1418,9 +1721,10 @@ export const TripDetailPage: React.FC = () => {
                           setToastMessage('Share this trip to unlock live activity & comments.');
                         }
                       }}
+                      style={heroOverlayGlassStyle}
                       className={[
-                        'touch-target-44 relative glass g-sec inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 border-0 transition-transform duration-150 active:scale-95 cursor-pointer',
-                        trip.cloudId ? 'text-[var(--ct)]' : 'text-[var(--ct2)] opacity-75',
+                        'touch-target-44 relative inline-flex items-center justify-center w-9 h-9 rounded-full shrink-0 transition-transform duration-150 active:scale-95 cursor-pointer',
+                        trip.cloudId ? '' : 'opacity-80',
                       ].join(' ')}
                     >
                       <History size={15} strokeWidth={2.1} />
@@ -1442,12 +1746,13 @@ export const TripDetailPage: React.FC = () => {
                 </div>
 
                 {/* Secondary quick actions */}
-                <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                <div className="flex items-center gap-2 flex-wrap pt-1">
                   <EL01Button
                     variant="glass"
                     size="sm"
                     startIcon={<WalletCards size={16} strokeWidth={2} />}
                     onClick={() => setWalletOpen(true)}
+                    style={heroOverlayGlassStyle}
                   >
                     Wallet
                   </EL01Button>
@@ -1456,6 +1761,7 @@ export const TripDetailPage: React.FC = () => {
                     size="sm"
                     startIcon={<Award size={16} strokeWidth={2} />}
                     onClick={() => setRecapOpen(true)}
+                    style={heroOverlayGlassStyle}
                   >
                     Recap
                   </EL01Button>
@@ -1465,13 +1771,24 @@ export const TripDetailPage: React.FC = () => {
                       size="sm"
                       startIcon={<Plus size={16} strokeWidth={2} />}
                       onClick={handleOpenAdd}
+                      className={
+                        hero.imageUrl && heroTextTone !== 'dark'
+                          ? '!bg-[var(--accent)] !text-[var(--on-accent)] !shadow-sm'
+                          : undefined
+                      }
                     >
                       Add Place
                     </EL01Button>
                   )}
                 </div>
               </div>
+            </div>
 
+            {/* Clean frosted summary footer matching Trip Card split */}
+            <div
+              className="p-4 border-t border-[var(--divider)]"
+              style={{ background: 'var(--elevated)' }}
+            >
               <TripSummaryCard
                 trip={trip}
                 places={places}

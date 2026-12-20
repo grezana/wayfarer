@@ -1603,8 +1603,14 @@ export function acquireSharedTripChildrenSync(
                 .equals(localTripId)
                 .toArray();
               const byCloudId = new Map<string, TripComment>();
+              const duplicateIds: number[] = [];
               for (const row of current) {
-                if (row.cloudId) byCloudId.set(row.cloudId, row);
+                if (!row.cloudId) continue;
+                if (byCloudId.has(row.cloudId)) {
+                  if (row.id !== undefined) duplicateIds.push(row.id);
+                } else {
+                  byCloudId.set(row.cloudId, row);
+                }
               }
 
               for (const d of snapshot.docs) {
@@ -1634,6 +1640,10 @@ export function acquireSharedTripChildrenSync(
                 } else {
                   await db.tripComments.add(mapped);
                 }
+              }
+
+              if (duplicateIds.length > 0) {
+                await db.tripComments.bulkDelete(duplicateIds);
               }
             });
           })
