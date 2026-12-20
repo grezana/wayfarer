@@ -5,6 +5,8 @@ Your Android app is a Trusted Web Activity (TWA) wrapping:
   https://wayfarer-jh7ubg.fly.dev
   Package ID: app.tripmate.twa
   TWA project folder: tripmate-twa/
+SHA1: 5D:FE:10:23:82:54:4F:40:4A:AC:51:55:07:51:1D:2F:92:EB:1C:ED
+SHA256: 21:33:60:3E:1E:8D:4B:B6:A3:2B:72:66:4D:46:A4:F3:A0:92:F4:3A:C7:5A:22:72:2A:22:2D:A2:B5:6F:32:35
 
 
 1. WHEN YOU DO NOT NEED A NEW APK (most updates)
