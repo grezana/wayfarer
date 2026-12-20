@@ -32,11 +32,11 @@
     <!-- Value from default config. -->
     <string name="generatorApp" translatable="false">bubblewrap-cli</string>
     <!-- Value from default config. -->
-    <string name="hostName" translatable="false">wayfarer-jh7ubg.fly.dev/</string>
+    <string name="hostName" translatable="false">wayfarer-jh7ubg.fly.dev</string>
     <!-- Value from default config. -->
     <string name="launchHandlerClientMode" translatable="false">navigate-existing</string>
     <!-- Value from default config. -->
-    <string name="launchUrl" translatable="false">https://wayfarer-jh7ubg.fly.dev//?source=pwa</string>
+    <string name="launchUrl" translatable="false">https://wayfarer-jh7ubg.fly.dev/?source=pwa</string>
     <!-- Value from default config. -->
     <string name="launcherName" translatable="false">tripmate</string>
     <!-- Value from default config. -->
