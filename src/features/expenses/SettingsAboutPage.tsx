@@ -34,6 +34,7 @@ export const SettingsAboutContent: React.FC = () => {
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
   const {
     needRefresh,
+    updateAvailable: hasUpdateAvailable,
     checkingUpdate,
     updateStatus,
     lastCheckedAt,
@@ -50,7 +51,7 @@ export const SettingsAboutContent: React.FC = () => {
     }
   };
 
-  const updateAvailable = needRefresh || updateStatus === 'available';
+  const updateAvailable = hasUpdateAvailable || needRefresh || updateStatus === 'available';
 
   return (
     <div className="flex flex-col gap-8 min-w-0 max-w-[680px]">

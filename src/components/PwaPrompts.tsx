@@ -13,7 +13,6 @@ import {
   EL08IconButton,
   EL14IconTile,
   EL15GlassDialog,
-  EL16Toast,
 } from './glass';
 
 const INSTALL_BANNER_DISMISSED_KEY = 'tripmate_install_banner_dismissed_v1';
@@ -96,7 +95,9 @@ export type UpdateCheckStatus = 'idle' | 'checking' | 'up-to-date' | 'available'
 
 interface PwaUpdateContextValue {
   needRefresh: boolean;
+  updateAvailable: boolean;
   dismissRefresh: () => void;
+  clearUpdateNotification: () => void;
   updateServiceWorker: (reloadPage?: boolean) => Promise<void>;
   checkingUpdate: boolean;
   updateStatus: UpdateCheckStatus;
@@ -113,12 +114,15 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const updateSwRef = useRef<(reloadPage?: boolean) => Promise<void>>(async () => {});
 
   const [needRefresh, setNeedRefresh] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<UpdateCheckStatus>('idle');
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
 
   const needRefreshRef = useRef(needRefresh);
   needRefreshRef.current = needRefresh;
+  const updateAvailableRef = useRef(updateAvailable);
+  updateAvailableRef.current = updateAvailable;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -145,6 +149,7 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       immediate: true,
       onNeedRefresh() {
         if (cancelled || !isMountedRef.current) return;
+        setUpdateAvailable(true);
         setNeedRefresh(true);
         setUpdateStatus('available');
       },
@@ -192,7 +197,10 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         await reg.update();
         if (reg.waiting || reg.installing) {
           if (isMountedRef.current) {
-            if (reg.waiting) setNeedRefresh(true); // reopen toast if previously dismissed
+            if (reg.waiting) {
+              setUpdateAvailable(true);
+              setNeedRefresh(true); // open centered update dialog when a waiting SW is ready
+            }
             setLastCheckedAt(new Date());
             setUpdateStatus('available');
           }
@@ -208,7 +216,7 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (isMountedRef.current) {
         setLastCheckedAt(new Date());
       }
-      if (needRefreshRef.current) {
+      if (needRefreshRef.current || updateAvailableRef.current) {
         if (isMountedRef.current) {
           setUpdateStatus('available');
         }
@@ -232,14 +240,22 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const dismissRefresh = useCallback(() => {
+    // Closing via "Later" hides the dialog while keeping the update inside Notifications
     setNeedRefresh(false);
+  }, []);
+
+  const clearUpdateNotification = useCallback(() => {
+    setNeedRefresh(false);
+    setUpdateAvailable(false);
   }, []);
 
   return (
     <PwaUpdateContext.Provider
       value={{
         needRefresh,
+        updateAvailable,
         dismissRefresh,
+        clearUpdateNotification,
         updateServiceWorker,
         checkingUpdate,
         updateStatus,
@@ -264,27 +280,35 @@ export const PwaUpdatePrompt: React.FC = () => {
   const { needRefresh, dismissRefresh, updateServiceWorker } = usePwaUpdate();
 
   return (
-    <EL16Toast
+    <EL15GlassDialog
       open={needRefresh}
       onClose={dismissRefresh}
-      autoHideDuration={0}
-      icon={<Smartphone size={18} strokeWidth={2} />}
-      message="New version of Tripmate is ready"
-      action={
-        <div className="flex items-center gap-1.5">
+      phoneCentered
+      compact
+      showCloseButton={false}
+      maxWidth={380}
+      headerIcon={<Smartphone size={18} strokeWidth={2} />}
+      title="Update available"
+      footer={
+        <>
+          <EL01Button variant="glass" onClick={dismissRefresh}>
+            Later
+          </EL01Button>
           <EL01Button
             variant="primary"
-            size="sm"
             onClick={() => updateServiceWorker(true)}
           >
             Update
           </EL01Button>
-          <EL01Button variant="ghost" size="sm" onClick={dismissRefresh}>
-            Later
-          </EL01Button>
-        </div>
+        </>
       }
-    />
+    >
+      <p className="text-[14px] text-[var(--ct2)] leading-relaxed py-1">
+        A new version of Tripmate is ready to install. Choose{' '}
+        <strong className="text-[var(--ct)]">Update</strong> to reload now, or{' '}
+        <strong className="text-[var(--ct)]">Later</strong> to keep it in Notifications.
+      </p>
+    </EL15GlassDialog>
   );
 };
 

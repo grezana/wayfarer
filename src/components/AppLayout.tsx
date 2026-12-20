@@ -18,11 +18,13 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Trash2,
   User,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
+import { SwipeableNotificationItem } from './SwipeableNotificationItem';
 import {
   InstallBanner,
   IosInstallHelpDialog,
@@ -124,12 +126,35 @@ function getPageTitle(pathname: string): string {
   return 'Trips';
 }
 
+const DISMISSED_NOTIFICATIONS_KEY = 'tripmate_dismissed_notifications_v1';
+
+function readDismissedNotificationKeys(): string[] {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(DISMISSED_NOTIFICATIONS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeDismissedNotificationKeys(keys: string[]): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(DISMISSED_NOTIFICATIONS_KEY, JSON.stringify(keys.slice(-100)));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const ShellContent: React.FC = () => {
   const location = useLocation();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const { canInstall, promptInstall } = usePwaInstall();
-  const { needRefresh, updateServiceWorker } = usePwaUpdate();
+  const { updateAvailable, clearUpdateNotification, updateServiceWorker } = usePwaUpdate();
   const { trips, addTrip } = useTrips();
   const {
     user,
@@ -152,6 +177,10 @@ const ShellContent: React.FC = () => {
   const [conflictToast, setConflictToast] = useState<CollabConflictToastEvent | null>(null);
   const [conflictUndoing, setConflictUndoing] = useState(false);
   const [topBlurProgress, setTopBlurProgress] = useState(0);
+  const [dismissedNotifKeys, setDismissedNotifKeys] = useState<string[]>(() =>
+    readDismissedNotificationKeys()
+  );
+  const [offlineNotifDismissed, setOfflineNotifDismissed] = useState(false);
 
   const syncStatus = useSyncStatus();
   const appLockConfig = useAppLockConfig();
@@ -268,6 +297,12 @@ const ShellContent: React.FC = () => {
       .slice(0, 6);
   }, [trips, searchQuery]);
 
+  useEffect(() => {
+    if (isOnline) {
+      setOfflineNotifDismissed(false);
+    }
+  }, [isOnline]);
+
   const upcomingTrips = useMemo(() => {
     const today = getLocalISODate(0);
     return trips
@@ -277,7 +312,44 @@ const ShellContent: React.FC = () => {
       .slice(0, 3);
   }, [trips]);
 
-  const hasBellNotification = needRefresh || !isOnline;
+  const getTripNotifKey = (trip: (typeof upcomingTrips)[number]) =>
+    `trip:${trip.id ?? trip.name}:${trip.startDate ?? ''}`;
+
+  const visibleUpcomingTrips = useMemo(
+    () => upcomingTrips.filter((t) => !dismissedNotifKeys.includes(getTripNotifKey(t))),
+    [upcomingTrips, dismissedNotifKeys]
+  );
+
+  const showOfflineAlert = !isOnline && !offlineNotifDismissed;
+  const totalNotifications =
+    (updateAvailable ? 1 : 0) + (showOfflineAlert ? 1 : 0) + visibleUpcomingTrips.length;
+  const hasBellNotification = updateAvailable || showOfflineAlert;
+
+  const dismissNotificationKey = (key: string) => {
+    setDismissedNotifKeys((prev) => {
+      if (prev.includes(key)) return prev;
+      const next = [...prev, key];
+      writeDismissedNotificationKeys(next);
+      return next;
+    });
+  };
+
+  const handleClearAllNotifications = () => {
+    if (updateAvailable) {
+      clearUpdateNotification();
+    }
+    if (!isOnline) {
+      setOfflineNotifDismissed(true);
+    }
+    const tripKeys = visibleUpcomingTrips.map(getTripNotifKey);
+    if (tripKeys.length > 0) {
+      setDismissedNotifKeys((prev) => {
+        const next = Array.from(new Set([...prev, ...tripKeys]));
+        writeDismissedNotificationKeys(next);
+        return next;
+      });
+    }
+  };
 
   const handleInstallClick = async () => {
     const result = await promptInstall();
@@ -642,75 +714,122 @@ const ShellContent: React.FC = () => {
                   <span className="caption font-bold uppercase tracking-wide">
                     Activity &amp; Status
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Close notifications"
-                    onClick={() => setBellOpen(false)}
-                    className="touch-target-44 inline-flex items-center justify-center px-2.5 h-8 -mr-2 rounded-[var(--r-pill)] text-[12px] font-bold text-[var(--accent)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer shrink-0"
-                  >
-                    Close
-                  </button>
+                  <div className="flex items-center gap-0.5 -mr-1.5 shrink-0">
+                    {totalNotifications > 0 && (
+                      <button
+                        type="button"
+                        aria-label="Clear all notifications"
+                        title="Clear all notifications"
+                        onClick={handleClearAllNotifications}
+                        className="touch-target-44 inline-flex items-center justify-center w-8 h-8 rounded-full text-[var(--ct2)] hover:text-[var(--danger)] hover:bg-[var(--surface)] bg-transparent border-0 transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={15} strokeWidth={2} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      aria-label="Close notifications"
+                      onClick={() => setBellOpen(false)}
+                      className="touch-target-44 inline-flex items-center justify-center px-2.5 h-8 rounded-[var(--r-pill)] text-[12px] font-bold text-[var(--accent)] bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer shrink-0"
+                    >
+                      Close
+                    </button>
+                  </div>
                 </div>
 
-                {needRefresh && (
-                  <div className="!h-auto !p-3 !rounded-[var(--r-field)] card flex items-center justify-between !gap-2.5 w-full">
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13px] font-bold text-[var(--ct)]">
-                        App update ready
+                {updateAvailable && (
+                  <SwipeableNotificationItem onDismiss={clearUpdateNotification}>
+                    <div className="!h-auto !p-3 !rounded-[var(--r-field)] card flex items-center justify-between !gap-2.5 w-full">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-bold text-[var(--ct)]">
+                          App update ready
+                        </div>
+                        <div className="caption leading-snug">
+                          Reload to apply the latest version
+                        </div>
                       </div>
-                      <div className="caption leading-snug">
-                        Reload to apply the latest version
-                      </div>
+                      <EL01Button
+                        variant="primary"
+                        size="sm"
+                        startIcon={<RefreshCw size={13} strokeWidth={2} />}
+                        onClick={() => updateServiceWorker(true)}
+                      >
+                        Update
+                      </EL01Button>
                     </div>
-                    <EL01Button
-                      variant="primary"
-                      size="sm"
-                      startIcon={<RefreshCw size={13} strokeWidth={2} />}
-                      onClick={() => updateServiceWorker(true)}
-                    >
-                      Update
-                    </EL01Button>
-                  </div>
+                  </SwipeableNotificationItem>
                 )}
 
-                {upcomingTrips.length > 0 ? (
+                {showOfflineAlert && (
+                  <SwipeableNotificationItem onDismiss={() => setOfflineNotifDismissed(true)}>
+                    <div className="!h-auto !p-3 !rounded-[var(--r-field)] card flex items-center !gap-2.5 w-full">
+                      <EL14IconTile style={{ background: '#F2A33A', color: '#12151F' }}>
+                        <CloudOff size={15} strokeWidth={2} />
+                      </EL14IconTile>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-bold text-[var(--ct)]">
+                          Offline mode
+                        </div>
+                        <div className="caption leading-snug">
+                          Changes stay saved on this device
+                        </div>
+                      </div>
+                    </div>
+                  </SwipeableNotificationItem>
+                )}
+
+                {visibleUpcomingTrips.length > 0 ? (
                   <div className="!h-auto !p-0 !rounded-none flex !flex-col !items-stretch !gap-1 w-full">
                     <span className="caption font-bold uppercase tracking-wide px-2 pt-0.5">
                       Upcoming Trips
                     </span>
-                    {upcomingTrips.map((trip) => (
-                      <button
-                        key={trip.id}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          if (trip.id !== undefined) {
-                            navigate(`/trips/${trip.id}`);
-                            setBellOpen(false);
-                          }
-                        }}
-                        className="flex items-center gap-2.5 w-full min-h-[52px] py-1.5 px-2 rounded-[14px] text-left bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
-                      >
-                        <EL14IconTile>
-                          <Calendar size={14} strokeWidth={2} />
-                        </EL14IconTile>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[13px] font-bold text-[var(--ct)] truncate">
-                            {trip.name}
-                          </div>
-                          <div className="caption truncate">
-                            {trip.destination} · {formatDatePreference(trip.startDate)}
-                          </div>
-                        </div>
-                      </button>
-                    ))}
+                    {visibleUpcomingTrips.map((trip) => {
+                      const notifKey = getTripNotifKey(trip);
+                      return (
+                        <SwipeableNotificationItem
+                          key={notifKey}
+                          onDismiss={() => dismissNotificationKey(notifKey)}
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              if (trip.id !== undefined) {
+                                navigate(`/trips/${trip.id}`);
+                                setBellOpen(false);
+                              }
+                            }}
+                            className="flex items-center gap-2.5 w-full min-h-[52px] py-1.5 px-2 rounded-[14px] text-left bg-transparent border-0 hover:bg-[var(--surface)] transition-colors cursor-pointer"
+                          >
+                            <EL14IconTile>
+                              <Calendar size={14} strokeWidth={2} />
+                            </EL14IconTile>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-[13px] font-bold text-[var(--ct)] truncate">
+                                {trip.name}
+                              </div>
+                              <div className="caption truncate">
+                                {trip.destination} · {formatDatePreference(trip.startDate)}
+                              </div>
+                            </div>
+                          </button>
+                        </SwipeableNotificationItem>
+                      );
+                    })}
                   </div>
                 ) : (
-                  !needRefresh && (
+                  !updateAvailable &&
+                  !showOfflineAlert && (
                     <div className="!h-auto !py-4 !px-2 !rounded-none w-full justify-center text-center caption">
                       No upcoming alerts.
                     </div>
                   )
+                )}
+
+                {totalNotifications > 0 && (
+                  <div className="caption text-center opacity-70 !h-auto !py-0 !px-2 !rounded-none w-full">
+                    Swipe an item left or right to clear
+                  </div>
                 )}
 
                 <div className="!h-[1px] !p-0 !rounded-none divider w-full" />

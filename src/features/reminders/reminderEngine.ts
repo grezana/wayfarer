@@ -440,13 +440,37 @@ export async function dispatchLocalNotification(
   title: string,
   body: string,
   tag?: string,
-  onClick?: () => void
+  onClick?: () => void,
+  targetUrl = '/'
 ): Promise<boolean> {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return false;
   }
   if (Notification.permission !== 'granted') {
     return false;
+  }
+
+  // Prefer ServiceWorkerRegistration.showNotification so Android TWA delegates natively under Tripmate
+  if ('serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        const options = {
+          body,
+          tag,
+          icon: '/pwa-192x192.png',
+          badge: '/monochrome-512.svg',
+          renotify: Boolean(tag),
+          vibrate: [120, 40, 120],
+          timestamp: Date.now(),
+          data: { url: targetUrl },
+        } as NotificationOptions;
+        await reg.showNotification(title, options);
+        return true;
+      }
+    } catch {
+      // Fall back to window Notification below
+    }
   }
 
   try {
@@ -464,20 +488,6 @@ export async function dispatchLocalNotification(
     }
     return true;
   } catch {
-    try {
-      if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.ready;
-        // Android Chrome/TWA delegates SW notifications under the TWA app name
-        await reg.showNotification(title, {
-          body,
-          tag,
-          icon: '/pwa-192x192.png',
-        });
-        return true;
-      }
-    } catch {
-      // Ignore environments without SW notification support
-    }
     return false;
   }
 }

@@ -399,19 +399,28 @@ export const OnboardingAndRemindersProvider: React.FC<{
       activeReminders.forEach((reminder) => {
         if (!runtimeState.notifiedKeys[reminder.dedupKey]) {
           let body = '';
+          let targetUrl = '/';
           if (reminder.type === 'checkin') {
             body = `${reminder.hotelName} · ${reminder.trip.name}`;
+            targetUrl = reminder.trip.id !== undefined ? `/trips/${reminder.trip.id}?day=${reminder.day}` : '/trips';
           } else if (reminder.type === 'packing') {
             body = `${reminder.unpackedCount} items still unpacked for ${reminder.trip.name}`;
+            targetUrl = reminder.trip.id !== undefined ? `/trips/${reminder.trip.id}?tab=packing` : '/trips';
           } else if (reminder.type === 'budget') {
             body = `${reminder.pctUsed}% of ${reminder.trip.name} budget used (${reminder.perDayAmountFormatted}/day left)`;
+            targetUrl = reminder.trip.id !== undefined ? `/budget?tripId=${reminder.trip.id}` : '/budget';
           } else {
             body = `${reminder.tripCount} active ${
               reminder.tripCount === 1 ? 'trip' : 'trips'
             } stored · ${reminder.lastBackupText}`;
+            targetUrl = '/settings/backup';
           }
-          void dispatchLocalNotification(reminder.title, body, reminder.dedupKey, () =>
-            navigateToReminderScreen(reminder)
+          void dispatchLocalNotification(
+            reminder.title,
+            body,
+            reminder.dedupKey,
+            () => navigateToReminderScreen(reminder),
+            targetUrl
           );
           void markReminderNotified(reminder.dedupKey);
         }

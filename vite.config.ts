@@ -91,6 +91,7 @@ export default defineConfig(({ mode }) => {
           'pwa-512x512.svg',
           'pwa-maskable-512x512.svg',
           'offline.html',
+          'sw-notifications.js',
         ],
         manifest: {
           id: '/',
@@ -186,6 +187,7 @@ export default defineConfig(({ mode }) => {
           globIgnores: ['screenshot-*.png'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           cleanupOutdatedCaches: true,
+          importScripts: ['/sw-notifications.js'], // handle notificationclick for TWA/PWA
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [
             /^\/__/,
