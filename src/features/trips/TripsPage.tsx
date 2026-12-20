@@ -386,7 +386,7 @@ export const TripsPage: React.FC = () => {
               <div
                 role="group"
                 aria-label="Filter trips by date"
-                className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-0.5 min-w-0"
+                className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-3 -my-3 px-2 -mx-2 min-w-0"
               >
                 {DATE_FILTER_OPTIONS.map((option) => (
                   <EL02Chip
@@ -400,7 +400,7 @@ export const TripsPage: React.FC = () => {
                 ))}
               </div>
 
-              <div className="min-[700px]:hidden shrink-0">
+              <div className="min-[700px]:hidden shrink-0 relative z-10">
                 <EL08IconButton
                   variant={searchOpen || normalizedQuery ? 'tinted' : 'glass'}
                   aria-label={searchOpen ? 'Close search' : 'Search trips'}
