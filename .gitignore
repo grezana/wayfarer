@@ -1,0 +1,12 @@
+# Ignore system files
+.DS_Store
+
+# Ignore dependency folders (trailing slash targets folders)
+node_modules/
+android/app/google-services.json
+
+# Ignore environment/secret files
+.env
+
+# Ignore all log files (asterisk acts as a wildcard)
+*.log

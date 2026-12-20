@@ -1,13 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192">
   <defs>
-    <linearGradient id="bg192" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#006A6A" />
-      <stop offset="100%" stop-color="#003737" />
+    <linearGradient id="tmWhiteBg192" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#F2F6FC" />
+    </linearGradient>
+    <linearGradient id="tmPinGrad192" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#0EA5E9" />
+      <stop offset="55%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
     </linearGradient>
   </defs>
-  <rect width="192" height="192" rx="44" fill="url(#bg192)" />
-  <circle cx="96" cy="96" r="56" fill="none" stroke="#CCE8E7" stroke-width="6" opacity="0.35" />
-  <path d="M96 42 C72.8 42 54 60.8 54 84 C54 114.5 96 152 96 152 C96 152 138 114.5 138 84 C138 60.8 119.2 42 96 42 Z" fill="#4DDADA" />
-  <polygon points="96,62 108,84 96,106 84,84" fill="#002020" />
-  <circle cx="96" cy="84" r="5" fill="#FFFFFF" />
+  <rect width="192" height="192" rx="44" fill="url(#tmWhiteBg192)" />
+  <rect x="2" y="2" width="188" height="188" rx="42" fill="none" stroke="#E2E8F0" stroke-width="2" />
+  <ellipse cx="96" cy="154" rx="22" ry="5.5" fill="#2563EB" opacity="0.14" />
+  <path
+    d="M96 32 C67.5 32 45 54.5 45 83 C45 117 96 151 96 151 C96 151 147 117 147 83 C147 54.5 124.5 32 96 32 Z"
+    fill="url(#tmPinGrad192)"
+  />
+  <circle cx="96" cy="81" r="28" fill="#FFFFFF" opacity="0.16" />
+  <path
+    d="M119.5 61.5 C121.2 63.2 120.4 66.5 118.2 68.7 L107.6 79.3 L113.8 103.5 L109.1 108.2 L99.1 87.8 L89.5 97.4 L91.8 105.6 L88.2 109.2 L82.6 101.4 L74.8 95.8 L78.4 92.2 L86.6 94.5 L96.2 84.9 L75.8 74.9 L80.5 70.2 L104.7 76.4 L115.3 65.8 C117.5 63.6 117.8 59.8 119.5 61.5 Z"
+    fill="#FFFFFF"
+  />
 </svg>
