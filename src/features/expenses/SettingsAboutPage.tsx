@@ -138,7 +138,7 @@ export const SettingsAboutContent: React.FC = () => {
       {/* App Brand Colophon Directly on Background (No Card UI) */}
       <div className="flex flex-col items-center text-center px-4 pt-1 pb-6 gap-3.5">
         <img
-          src={`${import.meta.env.BASE_URL}pwa-192x192.svg`}
+          src="/pwa-192x192.svg"
           alt="Tripmate app icon"
           className="w-16 h-16 rounded-[var(--r-card)] soft-shadow select-none"
         />

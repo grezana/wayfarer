@@ -99,6 +99,13 @@ function createFirestoreInstance() {
     firestoreDatabaseId && firestoreDatabaseId !== '(default)'
       ? firestoreDatabaseId
       : undefined;
+  const transportOptions =
+    typeof window !== 'undefined'
+      ? {
+          experimentalForceLongPolling: true,
+          experimentalLongPollingOptions: { timeoutSeconds: 25 },
+        }
+      : {};
   try {
     return initializeFirestore(
       app,
@@ -106,7 +113,7 @@ function createFirestoreInstance() {
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
         }),
-        experimentalAutoDetectLongPolling: true,
+        ...transportOptions,
       },
       dbId
     );
@@ -116,7 +123,7 @@ function createFirestoreInstance() {
         app,
         {
           localCache: persistentLocalCache(),
-          experimentalAutoDetectLongPolling: true,
+          ...transportOptions,
         },
         dbId
       );
