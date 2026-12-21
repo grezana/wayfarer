@@ -10,7 +10,6 @@ dist
 firestore.rules.test.ts
 security_spec.md
 !.well-known
-tripmate-twa
 android
 ios
 *.keystore

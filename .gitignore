@@ -1,12 +1,32 @@
-# Ignore system files
+# OS & IDE files
 .DS_Store
-
-# Ignore dependency folders (trailing slash targets folders)
-node_modules/
-android/app/google-services.json
-
-# Ignore environment/secret files
-.env
-
-# Ignore all log files (asterisk acts as a wildcard)
+Thumbs.db
+android/.idea/
+android/local.properties
 *.log
+
+# Dependencies & build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Native signing & Firebase configs
+*.keystore
+*.jks
+key.properties
+*.apk
+*.aab
+android/app/google-services.json
+ios/App/App/GoogleService-Info.plist
+
+# Gradle / native build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+ios/App/Pods/
