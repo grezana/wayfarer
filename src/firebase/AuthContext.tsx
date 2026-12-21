@@ -127,7 +127,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthError(null);
     try {
       if (isCapacitorNative()) {
-        const result = await FirebaseAuthentication.signInWithGoogle();
+        let result;
+        try {
+          result = await FirebaseAuthentication.signInWithGoogle();
+        } catch (nativeErr) {
+          const nativeMsg = nativeErr instanceof Error ? nativeErr.message : String(nativeErr);
+          if (/\[16\]|reauth/i.test(nativeMsg)) {
+            result = await FirebaseAuthentication.signInWithGoogle({
+              useCredentialManager: false,
+            });
+          } else {
+            throw nativeErr;
+          }
+        }
         const idToken = result.credential?.idToken;
         if (!idToken) {
           throw new Error('Google sign-in did not return an ID token.');
@@ -150,6 +162,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           typeof window !== 'undefined' ? window.location.hostname : 'this domain';
         setAuthError(
           `Domain "${host}" is not authorized in Firebase Auth. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (/\[16\]|reauth/i.test(message) || /\b10\b/.test(message)) {
+        setAuthError(
+          `Google Sign-In failed on this Android build (${message}). Verify that com.tripmate.app has this build's SHA-1 & SHA-256 added in Firebase Console, re-download google-services.json into android/app/, and rebuild.`
         );
       } else if (
         code !== 'auth/popup-closed-by-user' &&
