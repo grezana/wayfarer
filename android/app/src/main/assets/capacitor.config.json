@@ -5,7 +5,7 @@
 	"server": {
 		"androidScheme": "https",
 		"allowNavigation": [
-			"wayfarer-jh7ubg.fly.dev"
+			"tripmate.fly.dev"
 		]
 	},
 	"plugins": {

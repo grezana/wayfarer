@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
     // Keep external auth/maps/web links working properly while serving dist/ locally
-    allowNavigation: ['wayfarer-jh7ubg.fly.dev'],
+    allowNavigation: ['tripmate.fly.dev'],
   },
   plugins: {
     FirebaseAuthentication: {
