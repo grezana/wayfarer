@@ -144,10 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!idToken) {
           throw new Error('Google sign-in did not return an ID token.');
         }
-        const credential = GoogleAuthProvider.credential(
-          idToken,
-          result.credential?.accessToken
-        );
+        const credential = GoogleAuthProvider.credential(idToken);
         const cred = await signInWithCredential(auth, credential);
         return cred.user;
       }
