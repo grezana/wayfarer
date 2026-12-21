@@ -47,6 +47,11 @@ import {
 } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
 import { isMyCollabEntity, markMyCollabEntity } from '../../firebase/syncStatusStore';
+import { isCapacitorNative } from '../../native/native';
+import {
+  checkNativePushPermission,
+  requestAndRegisterNativePush,
+} from '../../native/pushNotifications';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
   EL01Button,
@@ -137,6 +142,9 @@ const OnboardingAndRemindersContext =
   createContext<OnboardingAndRemindersContextValue | null>(null);
 
 function readBrowserPermission(): BrowserPermissionState {
+  if (isCapacitorNative()) {
+    return 'default';
+  }
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported';
   }
@@ -187,6 +195,19 @@ export const OnboardingAndRemindersProvider: React.FC<{
   const [permissionState, setPermissionState] = useState<BrowserPermissionState>(
     () => readBrowserPermission()
   );
+
+  useEffect(() => {
+    if (!isCapacitorNative()) return;
+    let cancelled = false;
+    void checkNativePushPermission().then((perm) => {
+      if (!cancelled) {
+        setPermissionState(perm);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [sessionState, setSessionState] = useState<ReminderSessionState>(() =>
     readReminderSessionState('local')
@@ -307,6 +328,11 @@ export const OnboardingAndRemindersProvider: React.FC<{
 
   const requestBrowserNotifications =
     useCallback(async (): Promise<BrowserPermissionState> => {
+      if (isCapacitorNative()) {
+        const result = await requestAndRegisterNativePush();
+        setPermissionState(result);
+        return result;
+      }
       if (typeof window === 'undefined' || !('Notification' in window)) {
         setPermissionState('unsupported');
         return 'unsupported';

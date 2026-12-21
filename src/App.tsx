@@ -4,6 +4,7 @@ import { App as CapApp } from '@capacitor/app';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { Loader2 } from 'lucide-react';
 import { isCapacitorNative, tryCloseTopOverlay } from './native/native';
+import { initNativePushListeners } from './native/pushNotifications';
 import { getAppTheme } from './theme/theme';
 import {
   ThemePreferenceProvider,
@@ -117,7 +118,12 @@ const CapacitorBridge: React.FC = () => {
       }
     });
 
+    const removePushListeners = initNativePushListeners((path) => {
+      navigate(path);
+    });
+
     return () => {
+      removePushListeners();
       void backPromise.then((h) => h.remove()).catch(() => {});
       void urlPromise.then((h) => h.remove()).catch(() => {});
     };
