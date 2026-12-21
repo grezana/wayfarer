@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -22,6 +23,7 @@ import {
   useDisplayPreferences,
 } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
+import { isCapacitorNative } from '../../native/native';
 import { useOnboardingAndReminders } from '../onboarding/OnboardingAndRemindersProvider';
 import { SettingsSplitLayout } from './SettingsMasterColumn';
 
@@ -42,7 +44,30 @@ export const SettingsAboutContent: React.FC = () => {
     updateServiceWorker,
   } = usePwaUpdate();
 
+  const isNative = isCapacitorNative();
   const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [nativeVersion, setNativeVersion] = useState<{ version: string; build: string } | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (!isNative) return;
+    let cancelled = false;
+    void CapApp.getInfo()
+      .then((info) => {
+        if (!cancelled) {
+          setNativeVersion({ version: info.version, build: info.build });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isNative]);
+
+  const displayedVersion = nativeVersion
+    ? `${nativeVersion.version} (${nativeVersion.build})`
+    : APP_VERSION;
 
   const handleInstallApp = async () => {
     const result = await promptInstall();
@@ -51,7 +76,8 @@ export const SettingsAboutContent: React.FC = () => {
     }
   };
 
-  const updateAvailable = hasUpdateAvailable || needRefresh || updateStatus === 'available';
+  const updateAvailable =
+    !isNative && (hasUpdateAvailable || needRefresh || updateStatus === 'available');
 
   return (
     <div className="flex flex-col gap-8 min-w-0 max-w-[680px]">
@@ -67,9 +93,11 @@ export const SettingsAboutContent: React.FC = () => {
         <p className="text-[13px] text-[var(--ct2)] leading-relaxed">
           Current installed version is{' '}
           <strong className="text-[var(--ct)] tabular-nums">
-            v{APP_VERSION}
+            v{displayedVersion}
           </strong>
-          . Check for the latest updates and offline cache improvements.
+          {isNative
+            ? '. Updates for this app are delivered as a new APK or app store release.'
+            : '. Check for the latest updates and offline cache improvements.'}
         </p>
 
         {updateAvailable && (
@@ -83,16 +111,16 @@ export const SettingsAboutContent: React.FC = () => {
           </div>
         )}
 
-        {!updateAvailable && updateStatus === 'up-to-date' && (
+        {!isNative && !updateAvailable && updateStatus === 'up-to-date' && (
           <div className="flex items-center gap-2 text-[var(--accent)]">
             <CheckCircle2 size={17} strokeWidth={2} />
             <span className="text-[13px] font-bold tabular-nums">
-              You&apos;re up to date (v{APP_VERSION})
+              You&apos;re up to date (v{displayedVersion})
             </span>
           </div>
         )}
 
-        {updateStatus === 'error' && (
+        {!isNative && updateStatus === 'error' && (
           <div
             role="alert"
             className="rounded-[var(--r-field)] bg-[var(--field)] p-3.5 flex items-center gap-3"
@@ -106,34 +134,36 @@ export const SettingsAboutContent: React.FC = () => {
           </div>
         )}
 
-        <div className="flex flex-col gap-2.5 pt-1">
-          {updateAvailable ? (
-            <EL01Button
-              variant="primary"
-              fullWidth
-              startIcon={<Smartphone size={16} strokeWidth={2} />}
-              onClick={() => updateServiceWorker(true)}
-            >
-              Update &amp; Reload Now
-            </EL01Button>
-          ) : (
-            <EL01Button
-              variant="primary"
-              fullWidth
-              loading={checkingUpdate}
-              startIcon={<RefreshCw size={16} strokeWidth={2} />}
-              onClick={checkForUpdate}
-            >
-              {checkingUpdate ? 'Checking for Updates...' : 'Check for Update'}
-            </EL01Button>
-          )}
+        {!isNative && (
+          <div className="flex flex-col gap-2.5 pt-1">
+            {updateAvailable ? (
+              <EL01Button
+                variant="primary"
+                fullWidth
+                startIcon={<Smartphone size={16} strokeWidth={2} />}
+                onClick={() => updateServiceWorker(true)}
+              >
+                Update &amp; Reload Now
+              </EL01Button>
+            ) : (
+              <EL01Button
+                variant="primary"
+                fullWidth
+                loading={checkingUpdate}
+                startIcon={<RefreshCw size={16} strokeWidth={2} />}
+                onClick={checkForUpdate}
+              >
+                {checkingUpdate ? 'Checking for Updates...' : 'Check for Update'}
+              </EL01Button>
+            )}
 
-          {lastCheckedAt && (
-            <span className="caption font-medium text-center tabular-nums">
-              Last checked: {formatClockDatePreference(lastCheckedAt)}
-            </span>
-          )}
-        </div>
+            {lastCheckedAt && (
+              <span className="caption font-medium text-center tabular-nums">
+                Last checked: {formatClockDatePreference(lastCheckedAt)}
+              </span>
+            )}
+          </div>
+        )}
       </EL05Card>
 
       {/* App Brand Colophon Directly on Background (No Card UI) */}
@@ -147,7 +177,7 @@ export const SettingsAboutContent: React.FC = () => {
         <div className="flex flex-col items-center gap-1">
           <h2 className="label text-[var(--ct)] leading-tight">Tripmate</h2>
           <span className="caption font-semibold tabular-nums">
-            Version {APP_VERSION}
+            Version {displayedVersion}
           </span>
         </div>
 
