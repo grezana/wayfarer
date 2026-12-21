@@ -1,0 +1,56 @@
+{
+  "project_info": {
+    "project_number": "914197120348",
+    "project_id": "gen-lang-client-0584436813",
+    "storage_bucket": "gen-lang-client-0584436813.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:914197120348:android:eb290d44bd28f863d9ed99",
+        "android_client_info": {
+          "package_name": "com.tripmate.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "914197120348-f3c3slp5sd00duh7clj2s06iknhogbsq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tripmate.app",
+            "certificate_hash": "73c903d054c224d79127d3544ef6ec02bad27308"
+          }
+        },
+	{
+          "client_id": "914197120348-f3c3slp5sd00duh7clj2s06iknhogbsq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.tripmate.app",
+            "certificate_hash": "B2799193265DD5774504A3D2E4359B667B45291A7827F1EF5A7116D0334BD8BD"
+          }
+        },
+
+        {
+          "client_id": "914197120348-ag3t5jr3afrik2bl08m9jssfl79m3n8e.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA8RKFiR3ivMv2uppJpZ-3bkDFkRIEjqBo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "914197120348-ag3t5jr3afrik2bl08m9jssfl79m3n8e.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
