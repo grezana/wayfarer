@@ -46,11 +46,16 @@ import {
   type ReminderType,
 } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
+import { upsertUserDeviceToken } from '../../firebase/deviceTokens';
 import { isMyCollabEntity, markMyCollabEntity } from '../../firebase/syncStatusStore';
 import { isCapacitorNative } from '../../native/native';
 import {
   checkNativePushPermission,
+  getNativePlatformName,
+  getStoredFcmToken,
   requestAndRegisterNativePush,
+  subscribeFcmToken,
+  subscribeForegroundNotification,
 } from '../../native/pushNotifications';
 import { useCurrencyPreference } from '../../theme/CurrencyPreferenceContext';
 import {
@@ -84,6 +89,7 @@ interface OnboardingAndRemindersContextValue {
   openReminderPreview: (target: 'permission' | ReminderType) => void;
   requestBrowserNotifications: () => Promise<BrowserPermissionState>;
   permissionState: BrowserPermissionState;
+  devicePushSynced: boolean;
 }
 
 interface ReminderSessionState {
@@ -195,6 +201,8 @@ export const OnboardingAndRemindersProvider: React.FC<{
   const [permissionState, setPermissionState] = useState<BrowserPermissionState>(
     () => readBrowserPermission()
   );
+  const [fcmToken, setFcmToken] = useState<string | null>(() => getStoredFcmToken());
+  const [devicePushSynced, setDevicePushSynced] = useState(false);
 
   useEffect(() => {
     if (!isCapacitorNative()) return;
@@ -204,10 +212,79 @@ export const OnboardingAndRemindersProvider: React.FC<{
         setPermissionState(perm);
       }
     });
+    const unsubToken = subscribeFcmToken((token) => {
+      if (!cancelled) {
+        setFcmToken(token);
+      }
+    });
+    const unsubForeground = subscribeForegroundNotification((event) => {
+      if (cancelled) return;
+      setCollabToastQueue((prev) => {
+        if (prev.some((item) => item.dedupKey === event.id)) return prev;
+        return [
+          ...prev,
+          {
+            dedupKey: event.id,
+            kind: 'item' as const,
+            title: event.title,
+            body: event.body,
+            route: event.route ?? '/trips',
+          },
+        ].slice(0, 6);
+      });
+    });
+    return () => {
+      cancelled = true;
+      unsubToken();
+      unsubForeground();
+    };
+  }, []);
+
+  // Sync native FCM token & notification opt-in preferences to users/{uid}/devices/{deviceId}
+  useEffect(() => {
+    if (!isCapacitorNative() || !authReady || !user?.uid || !fcmToken || !prefsReady) {
+      if (!user?.uid) {
+        setDevicePushSynced(false);
+      }
+      return;
+    }
+    let cancelled = false;
+    void upsertUserDeviceToken({
+      uid: user.uid,
+      token: fcmToken,
+      platform: getNativePlatformName(),
+      prefs: {
+        enabled: permissionState === 'granted' && prefs.masterEnabled,
+        collabNewMember: prefs.collabNewMember,
+        collabCommentOnMyStop: prefs.collabCommentOnMyStop,
+        collabChangesToMyItems: prefs.collabChangesToMyItems,
+      },
+    })
+      .then((ok) => {
+        if (!cancelled) {
+          setDevicePushSynced(ok);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDevicePushSynced(false);
+        }
+        console.error('Failed to sync device push token:', err);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [
+    authReady,
+    user?.uid,
+    fcmToken,
+    prefsReady,
+    permissionState,
+    prefs.masterEnabled,
+    prefs.collabNewMember,
+    prefs.collabCommentOnMyStop,
+    prefs.collabChangesToMyItems,
+  ]);
 
   const [sessionState, setSessionState] = useState<ReminderSessionState>(() =>
     readReminderSessionState('local')
@@ -697,11 +774,24 @@ export const OnboardingAndRemindersProvider: React.FC<{
     const perm = await requestBrowserNotifications();
     setPermissionDialogOpen(false);
     if (perm === 'granted') {
-      void dispatchLocalNotification(
-        'Tripmate reminders enabled',
-        'You will receive gentle alerts for check-ins, packing, budgets, and backups.',
-        'tripmate-reminders-enabled'
-      );
+      if (isCapacitorNative()) {
+        setCollabToastQueue((prev) => [
+          ...prev,
+          {
+            dedupKey: `push-enabled-${Date.now()}`,
+            kind: 'item',
+            title: 'Tripmate notifications enabled',
+            body: 'You will receive alerts for reminders and shared trip updates.',
+            route: '/settings/reminders',
+          },
+        ]);
+      } else {
+        void dispatchLocalNotification(
+          'Tripmate reminders enabled',
+          'You will receive gentle alerts for check-ins, packing, budgets, and backups.',
+          'tripmate-reminders-enabled'
+        );
+      }
     }
   };
 
@@ -791,6 +881,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
       openReminderPreview,
       requestBrowserNotifications,
       permissionState,
+      devicePushSynced,
     }),
     [
       onboardingOpen,
@@ -798,6 +889,7 @@ export const OnboardingAndRemindersProvider: React.FC<{
       openReminderPreview,
       requestBrowserNotifications,
       permissionState,
+      devicePushSynced,
     ]
   );
 
@@ -836,9 +928,9 @@ export const OnboardingAndRemindersProvider: React.FC<{
       >
         <div className="rounded-[var(--r-field)] bg-[var(--field)] p-4">
           <p className="text-[13.5px] font-medium text-[var(--ct2)] leading-relaxed">
-            Tripmate uses gentle local reminders only for upcoming check-ins, unpacked
-            bags, 80% budget milestones, and JSON backups. Customize them anytime in
-            Settings &gt; Reminders.
+            {isCapacitorNative()
+              ? 'Tripmate sends gentle push and in-app alerts for upcoming check-ins, unpacked bags, budget milestones, backups, and shared trip updates. Customize them anytime in Settings > Reminders.'
+              : 'Tripmate uses gentle local reminders only for upcoming check-ins, unpacked bags, 80% budget milestones, and JSON backups. Customize them anytime in Settings > Reminders.'}
           </p>
         </div>
       </EL15GlassDialog>

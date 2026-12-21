@@ -11,6 +11,7 @@ import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { waitForPendingWrites } from 'firebase/firestore';
 import { isCapacitorNative } from '../native/native';
 import { auth, firestoreDb, googleProvider } from './config';
+import { removeUserDeviceToken } from './deviceTokens';
 import {
   shareLocalTripToCloud,
   syncSharedTripsCollectionToCache,
@@ -180,11 +181,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOutUser = useCallback(async () => {
     setAuthError(null);
     clearAllPendingOps();
+    const activeUid = user?.uid ?? auth.currentUser?.uid;
     if (isCapacitorNative()) {
+      if (activeUid) {
+        await removeUserDeviceToken(activeUid).catch(() => {});
+      }
       await FirebaseAuthentication.signOut().catch(() => {});
     }
     await signOut(auth);
-  }, []);
+  }, [user?.uid]);
 
   const shareTrip = useCallback(
     async (localTripId: number): Promise<string | null> => {

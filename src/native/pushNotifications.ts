@@ -12,13 +12,31 @@ const FCM_TOKEN_STORAGE_KEY = 'tripmate_fcm_token';
 
 export type NativePushPermission = 'granted' | 'denied' | 'default' | 'unsupported';
 
+export interface ForegroundPushEvent {
+  id: string;
+  title: string;
+  body: string;
+  route: string | null;
+}
+
 let listenersInitialized = false;
 let channelCreated = false;
+
+const tokenListeners = new Set<(token: string) => void>();
+const foregroundListeners = new Set<(event: ForegroundPushEvent) => void>();
 
 function mapPermissionState(state: string): NativePushPermission {
   if (state === 'granted') return 'granted';
   if (state === 'denied') return 'denied';
   return 'default';
+}
+
+export function getNativePlatformName(): 'android' | 'ios' | 'web' {
+  if (!isCapacitorNative()) return 'web';
+  const platform = Capacitor.getPlatform();
+  if (platform === 'android') return 'android';
+  if (platform === 'ios') return 'ios';
+  return 'web';
 }
 
 export function getStoredFcmToken(): string | null {
@@ -39,6 +57,27 @@ function storeFcmToken(token: string): void {
   } catch {
     // Ignore storage quota / privacy mode errors
   }
+  tokenListeners.forEach((cb) => cb(token));
+}
+
+export function subscribeFcmToken(cb: (token: string) => void): () => void {
+  tokenListeners.add(cb);
+  const existing = getStoredFcmToken();
+  if (existing) {
+    cb(existing);
+  }
+  return () => {
+    tokenListeners.delete(cb);
+  };
+}
+
+export function subscribeForegroundNotification(
+  cb: (event: ForegroundPushEvent) => void
+): () => void {
+  foregroundListeners.add(cb);
+  return () => {
+    foregroundListeners.delete(cb);
+  };
 }
 
 export async function ensureNotificationChannel(): Promise<void> {
@@ -138,6 +177,14 @@ export function initNativePushListeners(
     'pushNotificationReceived',
     (notification: PushNotificationSchema) => {
       onForegroundNotification?.(notification);
+      const data = notification.data as Record<string, unknown> | undefined;
+      const event: ForegroundPushEvent = {
+        id: notification.id || `push_${Date.now()}`,
+        title: notification.title || 'Tripmate',
+        body: notification.body || '',
+        route: resolveNotificationRoute(data),
+      };
+      foregroundListeners.forEach((cb) => cb(event));
     }
   );
 

@@ -347,6 +347,66 @@
       },
       "required": ["uid", "displayName", "updatedAt"]
     },
+    "UserDevice": {
+      "title": "UserDevice",
+      "description": "Private FCM device registration token and notification opt-in preferences for a signed-in user's device.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 512
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android", "ios", "web"]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "collabNewMember": {
+          "type": "boolean"
+        },
+        "collabCommentOnMyStop": {
+          "type": "boolean"
+        },
+        "collabChangesToMyItems": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "deviceId",
+        "token",
+        "platform",
+        "enabled",
+        "collabNewMember",
+        "collabCommentOnMyStop",
+        "collabChangesToMyItems",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "InviteLinkPreview": {
       "title": "InviteLinkPreview",
       "description": "Token-keyed unenumerable invite preview document allowing invited recipients to preview trip metadata and join.",
@@ -441,6 +501,10 @@
     "/users/{userId}/public/profile": {
       "schema": { "$ref": "#/entities/PublicUserProfile" },
       "description": "Non-PII display name and avatar URL readable by verified signed-in collaborators."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/UserDevice" },
+      "description": "Private FCM device push tokens and opt-in collaboration notification preferences owned strictly by the user."
     },
     "/inviteLinks/{token}": {
       "schema": { "$ref": "#/entities/InviteLinkPreview" },

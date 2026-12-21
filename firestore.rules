@@ -656,5 +656,52 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'defaultCurrency', 'updatedAt']);
       allow delete: if isVerifiedSignedIn() && request.auth.uid == userId && isValidId(userId);
     }
+
+    // Private FCM device tokens & notification opt-in preferences (owner-only)
+    match /users/{userId}/devices/{deviceId} {
+      function isValidDevice(data) {
+        return data.keys().hasAll([
+            'uid', 'deviceId', 'token', 'platform', 'enabled',
+            'collabNewMember', 'collabCommentOnMyStop', 'collabChangesToMyItems',
+            'createdAt', 'updatedAt'
+          ]) &&
+          data.keys().hasOnly([
+            'uid', 'deviceId', 'token', 'platform', 'enabled',
+            'collabNewMember', 'collabCommentOnMyStop', 'collabChangesToMyItems',
+            'createdAt', 'updatedAt'
+          ]) &&
+          data.uid == userId &&
+          data.uid == request.auth.uid &&
+          data.deviceId == deviceId &&
+          isValidId(data.deviceId) &&
+          data.token is string && data.token.size() >= 16 && data.token.size() <= 512 &&
+          data.platform in ['android', 'ios', 'web'] &&
+          data.enabled is bool &&
+          data.collabNewMember is bool &&
+          data.collabCommentOnMyStop is bool &&
+          data.collabChangesToMyItems is bool &&
+          data.createdAt is timestamp &&
+          data.updatedAt is timestamp;
+      }
+
+      allow get: if isVerifiedSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(deviceId);
+      allow list: if isVerifiedSignedIn() && request.auth.uid == userId && resource.data.uid == request.auth.uid;
+      allow create: if isVerifiedSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(deviceId) &&
+        isValidDevice(request.resource.data) &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+      allow update: if isVerifiedSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(deviceId) &&
+        isValidDevice(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.deviceId == resource.data.deviceId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'token', 'platform', 'enabled',
+          'collabNewMember', 'collabCommentOnMyStop', 'collabChangesToMyItems',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(deviceId);
+    }
   }
 }
