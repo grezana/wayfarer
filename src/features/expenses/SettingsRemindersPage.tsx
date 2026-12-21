@@ -19,6 +19,7 @@ import {
   type ReminderType,
 } from '../../db/settingsStorage';
 import { useAuth } from '../../firebase/AuthContext';
+import { isCapacitorNative } from '../../native/native';
 import { formatLastBackupLabel } from '../reminders/reminderEngine';
 import { useOnboardingAndReminders } from '../onboarding/OnboardingAndRemindersProvider';
 import {
@@ -39,7 +40,9 @@ export const SettingsRemindersContent: React.FC = () => {
     openReminderPreview,
     requestBrowserNotifications,
     permissionState,
+    devicePushSynced,
   } = useOnboardingAndReminders();
+  const isNative = isCapacitorNative();
   const [requesting, setRequesting] = useState(false);
 
   const handleMasterToggle = async (checked: boolean) => {
@@ -81,10 +84,13 @@ export const SettingsRemindersContent: React.FC = () => {
       <EL02Chip
         tone="success"
         icon={<CheckCircle2 size={13} strokeWidth={2} />}
-        label="Browser alerts allowed"
+        label={isNative ? 'Push alerts allowed' : 'Browser alerts allowed'}
       />
     ) : permissionState === 'denied' ? (
-      <EL02Chip tone="warning" label="Blocked in browser" />
+      <EL02Chip
+        tone="warning"
+        label={isNative ? 'Blocked in device settings' : 'Blocked in browser'}
+      />
     ) : permissionState === 'unsupported' ? (
       <EL02Chip tone="neutral" className="!bg-[var(--field)]" label="In-app glass alerts" />
     ) : (
@@ -103,7 +109,9 @@ export const SettingsRemindersContent: React.FC = () => {
             <div>
               <h2 className="label text-[var(--ct)]">Reminders</h2>
               <p className="caption">
-                Local notifications &amp; glass alert prompts
+                {isNative
+                  ? 'Native push notifications & glass alert prompts'
+                  : 'Local notifications & glass alert prompts'}
               </p>
             </div>
           </div>
@@ -114,7 +122,11 @@ export const SettingsRemindersContent: React.FC = () => {
           checked={prefs.masterEnabled}
           onChange={(checked) => void handleMasterToggle(checked)}
           label="Enable Tripmate reminders"
-          description="Show in-app glass reminders and browser notifications when permitted"
+          description={
+            isNative
+              ? 'Show in-app glass reminders and native push notifications when permitted'
+              : 'Show in-app glass reminders and browser notifications when permitted'
+          }
         />
 
         {permissionState === 'default' && (
@@ -125,7 +137,7 @@ export const SettingsRemindersContent: React.FC = () => {
             startIcon={<Bell size={16} strokeWidth={2} />}
             onClick={handleRequestPermission}
           >
-            Allow Browser Notifications
+            {isNative ? 'Allow Push Notifications' : 'Allow Browser Notifications'}
           </EL01Button>
         )}
       </EL05Card>
@@ -261,9 +273,13 @@ export const SettingsRemindersContent: React.FC = () => {
           <span className="text-[12px] font-bold text-[var(--ct2)]">
             Shared Trip Alerts (Opt-in)
           </span>
-          {!user && (
-            <span className="caption">Sign in to sync alerts</span>
-          )}
+          {!user ? (
+            <span className="caption">
+              {isNative ? 'Sign in to receive push alerts' : 'Sign in to sync alerts'}
+            </span>
+          ) : isNative && permissionState === 'granted' && devicePushSynced ? (
+            <span className="caption">Synced to this device</span>
+          ) : null}
         </div>
         <GroupedList className="soft-shadow">
           <div className="list-item !h-auto !min-h-[64px] !py-3 flex items-center gap-3.5">
