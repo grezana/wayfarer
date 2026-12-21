@@ -10,6 +10,34 @@ export function isCapacitorNative(): boolean {
   }
 }
 
+const DEFAULT_PUBLIC_APP_ORIGIN = 'https://tripmate.fly.dev';
+
+/**
+ * Public web origin used for shareable invite links and QR codes.
+ * Inside Capacitor native shells, window.location.origin is https://localhost
+ * (Android) or capacitor://localhost (iOS), so fall back to the deployed origin.
+ */
+export function getPublicAppOrigin(): string {
+  const configured = (import.meta.env.VITE_PUBLIC_APP_URL as string | undefined)
+    ?.trim()
+    .replace(/\/+$/, '');
+  if (configured) {
+    return configured;
+  }
+
+  if (typeof window !== 'undefined') {
+    const { origin, protocol, hostname } = window.location;
+    const isNativeLocalOrigin =
+      isCapacitorNative() &&
+      (protocol === 'capacitor:' || protocol === 'ionic:' || hostname === 'localhost');
+    if (!isNativeLocalOrigin && origin && origin !== 'null') {
+      return origin.replace(/\/+$/, '');
+    }
+  }
+
+  return DEFAULT_PUBLIC_APP_ORIGIN;
+}
+
 export async function nativeShare(options: {
   title?: string;
   text?: string;

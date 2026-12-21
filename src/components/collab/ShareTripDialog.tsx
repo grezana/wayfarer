@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { isCapacitorNative, nativeShare } from '../../native/native';
+import { getPublicAppOrigin, isCapacitorNative, nativeShare } from '../../native/native';
 import {
   Check,
   Copy,
@@ -127,8 +127,8 @@ export const ShareTripDialog: React.FC<ShareTripDialogProps> = ({
   }, [invites, inviteRole, expiresIn7Days]);
 
   const shareUrl = useMemo(() => {
-    if (!matchingInvite?.token || typeof window === 'undefined') return '';
-    return `${window.location.origin}/join/${matchingInvite.token}`;
+    if (!matchingInvite?.token) return '';
+    return `${getPublicAppOrigin()}/join/${matchingInvite.token}`;
   }, [matchingInvite?.token]);
 
   useEffect(() => {

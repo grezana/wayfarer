@@ -29,6 +29,7 @@ import {
   type TripRole,
 } from '../../db';
 import { readInviteDefaultsSync } from '../../db/settingsStorage';
+import { getPublicAppOrigin } from '../../native/native';
 import { useAuth } from '../../firebase/AuthContext';
 import {
   changeTripMemberRoleCloud,
@@ -184,8 +185,8 @@ export const TripMembersPage: React.FC = () => {
   }, [invites, inviteRole]);
 
   const inviteLinkUrl = useMemo(() => {
-    if (!activeInviteForRole?.token || typeof window === 'undefined') return '';
-    return `${window.location.origin}/join/${activeInviteForRole.token}`;
+    if (!activeInviteForRole?.token) return '';
+    return `${getPublicAppOrigin()}/join/${activeInviteForRole.token}`;
   }, [activeInviteForRole?.token]);
 
   useEffect(() => {

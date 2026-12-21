@@ -5,7 +5,7 @@ import {
   type PushNotificationSchema,
   type Token,
 } from '@capacitor/push-notifications';
-import { isCapacitorNative } from './native';
+import { getPublicAppOrigin, isCapacitorNative } from './native';
 
 export const DEFAULT_NOTIFICATION_CHANNEL_ID = 'tripmate_default';
 const FCM_TOKEN_STORAGE_KEY = 'tripmate_fcm_token';
@@ -101,7 +101,7 @@ function resolveNotificationRoute(data: Record<string, unknown> | undefined): st
   }
   if (typeof data.url === 'string') {
     try {
-      const parsed = new URL(data.url, 'https://wayfarer-jh7ubg.fly.dev');
+      const parsed = new URL(data.url, getPublicAppOrigin());
       const path = `${parsed.pathname}${parsed.search}${parsed.hash}`;
       if (path.startsWith('/')) return path;
     } catch {
