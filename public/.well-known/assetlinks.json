@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.tripmate.app",
+      "sha256_cert_fingerprints": [
+        "B2:79:91:93:26:5D:D5:77:45:04:A3:D2:E4:35:9B:66:7B:45:29:1A:78:27:F1:EF:5A:71:16:D0:33:4B:D8:BD"
+      ]
+    }
+  }
+]
