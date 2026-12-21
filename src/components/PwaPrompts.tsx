@@ -4,6 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import {
   getDeferredInstallPrompt,
   getPlatformInfo,
+  isCapacitorNative,
   promptNativeInstall,
   subscribeInstallPrompt,
   type DeferredInstallPromptEvent,
@@ -128,7 +129,7 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     isMountedRef.current = true;
     let cancelled = false;
 
-    if (import.meta.env.DEV) {
+    if (import.meta.env.DEV || isCapacitorNative()) {
       if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
         navigator.serviceWorker
           .getRegistrations()
@@ -184,6 +185,13 @@ export const PwaUpdateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, []);
 
   const checkForUpdate = useCallback(async (): Promise<'available' | 'up-to-date' | 'error'> => {
+    if (isCapacitorNative()) {
+      setLastCheckedAt(new Date());
+      setUpdateStatus('up-to-date');
+      setCheckingUpdate(false);
+      return 'up-to-date';
+    }
+
     setCheckingUpdate(true);
     setUpdateStatus('checking');
     try {
