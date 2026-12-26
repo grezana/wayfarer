@@ -5,8 +5,10 @@ const config: CapacitorConfig = {
   appName: 'Tripmate',
   webDir: 'dist',
   server: {
+    url: 'https://tripmate.fly.dev',
     androidScheme: 'https',
-    // Keep external auth/maps/web links working properly while serving dist/ locally
+    cleartext: false,
+    // Keep external auth/maps/web links working properly while loading from live URL
     allowNavigation: ['tripmate.fly.dev'],
   },
   plugins: {

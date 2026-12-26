@@ -3,7 +3,9 @@
 	"appName": "Tripmate",
 	"webDir": "dist",
 	"server": {
+		"url": "https://tripmate.fly.dev",
 		"androidScheme": "https",
+		"cleartext": false,
 		"allowNavigation": [
 			"tripmate.fly.dev"
 		]
